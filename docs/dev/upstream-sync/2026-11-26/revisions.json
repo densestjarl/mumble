@@ -1,0 +1,10 @@
+{
+  "origin_master": "bc1ef1ed40072d163a781284ea859996e775b104",
+  "upstream_master": "fd5dad42c617556e550fbe916eb55a768d16f4c3",
+  "candidate_head": "1541ac507ae217ee78b47853067adda5d2a3a8b1",
+  "original_pr_head": "9db2f782a052005c43a38cd02249024cef482809",
+  "initial_ahead": 173,
+  "initial_behind": 89,
+  "pr_branch_behind_upstream": 49,
+  "latest_stable": "v1.5.939"
+}

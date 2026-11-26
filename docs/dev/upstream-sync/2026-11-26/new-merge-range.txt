@@ -1,0 +1,49 @@
+fd5dad42c Merge PR #7517: FIX(client): Iterate over a copy in UserModel::removeAll/removeChannel
+e8ea23d55 FIX(client): Iterate over a copy in UserModel::removeAll/removeChannel
+0e2a06547 Merge PR #7501: FIX(windows): update mingw typedef to latest version
+c838263dc Merge PR #7500: FIX: use _WIN32 to accomodate for mingw
+1e06c0feb FIX(windows): update mingw typedef to latest version
+c4a93baa8 FIX: use _WIN32 to accomodate for mingw
+909225328 Merge PR #7452: Translations update from Hosted Weblate
+a9c5aef7e TRANSLATION: Update Swedish translation
+114a51ee0 TRANSLATION: Update English (United Kingdom) translation
+78648795a TRANSLATION: Update Portuguese (Brazil) translation
+9c9c18c6e Merge PR #7524: CI: Install latest LLVM on Windows
+5d85a327a CI: Install latest LLVM on Windows
+28c1373f6 Merge PR #7503: FIX(mumble): undefined nullptr_t
+933440c4d Merge PR #7502: FIX(build): add missing libraries for mingw
+263fa3dc3 Merge PR #7471: FIX(server): Update existing groups instead of purging on msgACL
+56b0c474d BUILD(mumble): add missing cstddef
+ae8b38a54 REFAC(mumble): undefined nullptr
+886caaf49 Merge PR #7504: FIX(server): Password-authentication issues
+8ff15c211 Merge PR #7505: FIX(db): Postgresql extension + schema issues
+1ab6407a7 FIX(server): Consistently enforce SuperUser requires password
+31c81db70 FIX(db): Consistently restrict queries to current schema
+2fd567195 FIX(db): Handle cases in which current schema != public
+3ac4d8453 FIX(db): Handle errors w.r.t. extension installation better
+dd08cecb9 DOCS(server): Remove duplicate comment
+a57741072 FIX(server): Don't fail auth due to inapplicable PW
+1714ca71e FIX(server): Properly enforce PW-based auth for SuperUser
+4a9c228d2 FIX(build): add missing libraries for mingw
+abb803cf0 Merge PR #7464: Add "arch" to VersionCheck parameters, replace Win* with "Windows"
+8c538851b Merge PR #7405: FIX(shared): Check TCP packet length before buffering the body
+5d91b26d5 FIX(ice): Apply group ACL validation on setACL and getACL in ICE implementation
+bed90f91e FIX(server): Drop ACLs from query, if their groups have been removed
+e49aa4268 FIX(server): Fix crash when trying to add ACL with unknown group
+7b7be62a4 FIX(server): Correctly deal with certificate hash ($) ACLs
+bae60b1be Merge PR #7487: FIX(server): Use meta->db in ICE when active server is not required
+c274fb87b FIX(server): Use meta->db in ICE when active server is not required
+940616ca2 Merge PR #7483: FIX(server): Prevent server startup if (self-signed) certificate is empty
+a75276796 FIX(server): Prevent server startup if (self-signed) certificate is empty
+d62333caa Merge PR #7479: FIX(plugins): add missing exception include
+1c8533627 Merge PR #7455: BUILD(murmur): Fix sfinae-incomplete warnings with GCC 16
+73eead150 FIX(plugins): add missing exception include
+76425c831 Merge PR #7477: FIX(database): add missing exception include
+00c988743 FIX(database): add missing exception include
+540f16fc5 REFAC: Add validateGroupACL method to Server for convenience
+64a18fd1f FIX(server): Update existing groups instead of purging on msgACL
+d18515898 REFAC: Switch to string "Windows" from "Win32" and "WinX64" in VersionCheck
+d64c39b29 FEAT(client): Add "arch" query param to VersionCheck.cpp
+0c1e5755d BUILD(cmake): Remove sfinae-incomplete warning demotion
+64eebdbed BUILD(murmur): Fix sfinae-incomplete warnings with GCC 16
+16b1d21a9 FIX(shared): Check TCP packet length before buffering the body

@@ -1,0 +1,20 @@
+START master-client
+START master-server
+FINISH master-client exit=0
+START stable-client
+FINISH master-server exit=0
+START stable-server
+FINISH stable-client exit=0
+START fork-positive
+FINISH stable-server exit=0
+FINISH fork-positive exit=0
+START master-to-fork
+START fork-to-master
+FINISH master-to-fork exit=0
+FINISH fork-to-master exit=0
+START stable-to-fork
+START fork-to-stable
+FINISH fork-to-stable exit=1
+START master-to-stable
+FINISH master-to-stable exit=1
+FINISH stable-to-fork exit=0
