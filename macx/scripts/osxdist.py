@@ -82,7 +82,9 @@ def prodsign(inf, outf):
 def adhocsign(path):
 	'''Call the codesign executable on app bundle to perform an "ad-hoc" sign.'''
 
-	p = Popen(('codesign', '-s', '-', path))
+	# --force replaces an existing signature, so the script can run again on a bundle it
+	# already prepared (the preview installer workflow does this after build.sh).
+	p = Popen(('codesign', '--force', '-s', '-', path))
 	retval = p.wait()
 	return retval
 
