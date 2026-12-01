@@ -1,0 +1,27 @@
+{
+  "timestamp_utc": "2026-12-01T01:34:42Z",
+  "platform": "Linux-6.8.0-147-generic-x86_64-with-glibc2.39",
+  "cpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           48 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  8\nOn-line CPU(s) list:                     0-7\nVendor ID:                               AuthenticAMD\nModel name:                              AMD Ryzen 7 8745HS w/ Radeon 780M Graphics\nCPU family:                              25\nModel:                                   117\nThread(s) per core:                      1\nCore(s) per socket:                      8\nSocket(s):                               1\nStepping:                                2\nBogoMIPS:                                7585.78\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm rep_good nopl cpuid extd_apicid tsc_known_freq pni pclmulqdq ssse3 fma cx16 sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm cmp_legacy svm cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw perfctr_core ssbd perfmon_v2 ibrs ibpb stibp ibrs_enhanced vmmcall fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves user_shstk avx512_bf16 clzero xsaveerptr wbnoinvd arat npt lbrv nrip_save tsc_scale vmcb_clean flushbyasid pausefilter pfthreshold vgif vnmi avx512vbmi umip pku ospke avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid overflow_recov succor fsrm flush_l1d\nVirtualization:                          AMD-V\nHypervisor vendor:                       KVM\nVirtualization type:                     full\nL1d cache:                               512 KiB (8 instances)\nL1i cache:                               512 KiB (8 instances)\nL2 cache:                                4 MiB (8 instances)\nL3 cache:                                128 MiB (8 instances)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0-7\nVulnerability Gather data sampling:      Not affected\nVulnerability Indirect target selection: Not affected\nVulnerability Itlb multihit:             Not affected\nVulnerability L1tf:                      Not affected\nVulnerability Mds:                       Not affected\nVulnerability Meltdown:                  Not affected\nVulnerability Mmio stale data:           Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Not affected\nVulnerability Spec rstack overflow:      Mitigation; Safe RET\nVulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Enhanced / Automatic IBRS; IBPB conditional; STIBP disabled; PBRSB-eIBRS Not affected; BHI Not affected\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Mitigation; Clear CPU buffers\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Not affected",
+  "cmake": "cmake version 3.28.3",
+  "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "qt": "6.4.2",
+  "ffmpeg": "60.31.102",
+  "base": "bc1ef1ed40072d163a781284ea859996e775b104",
+  "upstream": "0d30a6da86c4b2ffd42db13bba62abbed0618ff6",
+  "merge_base": "c7a8993caa4b657c93d3c2456e6cf2eaaafe9e85",
+  "submodules": "62358ba2123abd17fccf2a108a301d4b52c01a7c 3rdparty/argon2 (62358ba)\n c0e8552d47be4270a1c31b0be693c43faff51537 3rdparty/cmake-compiler-flags (v2.0.0)\n 38dbe5f294c9692804d3516d617b3dd991c17ecc 3rdparty/flag-icons (v7.2.1-1-g38dbe5f2)\n 5a1a854b0dc9f2141bdc771c555ee60c37950183 3rdparty/liboqs (5a1a854b)\n 8b972409bd85f851b280f5334c16aecb7f131e76 3rdparty/minhook (heads/master)\n d98345814b0531e61bf10d463be21fa94b352f9c 3rdparty/rnnoise-src (v0.2-14-gd983458)\n 738e17905e1ca2a1fa932ddd9c2a85d089f4e845 3rdparty/speexdsp (SpeexDSP-1.2.1-8-g738e179)\n 897aec5b062664d2485f4f9a213715d2e527e0ca 3rdparty/tracy (v0.9.1)",
+  "loadavg": "7.50 5.09 2.20 5/728 1924507",
+  "build_jobs": 4,
+  "ctest_jobs": 2,
+  "build": "Debug, non-unity, no LTO, no compiler cache; assertions and project warnings-as-errors enabled",
+  "services": "SQLite ON; MySQL/PostgreSQL/online tests OFF",
+  "source_dependencies": "Cached from ~/.cache/mumble-sync-build/2026-10-21/_deps (SOCI, spdlog, RNNoise model)",
+  "excluded_prs": [
+    63,
+    66,
+    67,
+    71,
+    72,
+    80
+  ]
+}

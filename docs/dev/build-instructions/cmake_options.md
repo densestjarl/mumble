@@ -313,6 +313,14 @@ Try to query install paths from pkgconf - this is incompatible to using CMAKE_IN
 Allow using compile-time timestamps
 (Default: ON)
 
+### video-pipeline-benchmark
+
+Build the opt-in Linux/glibc screen-streaming measurement tools. Requires
+`client`, `tests` and `screen-sharing`; running the loopback harness also needs
+a server executable and Xvfb. See the
+[measurement instructions](../../../src/tests/video-pipeline-benchmark/README.md).
+(Default: OFF)
+
 ### warnings-as-errors
 
 All warnings are treated as errors.

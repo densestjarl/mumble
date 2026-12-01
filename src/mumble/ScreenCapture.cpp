@@ -248,8 +248,24 @@ void ScreenCapture::encodeImage(const QImage &srcImage) {
 	QImage image = srcImage;
 	if (image.size() != encodedSize)
 		image = image.scaled(encodedSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-	// Convert to RGBA for mapping to AV_PIX_FMT_RGBA.
-	image            = image.convertToFormat(QImage::Format_RGBA8888);
+	// Map the native capture format directly where possible. RGB32/ARGB32 store
+	// 0xAARRGGBB words, matching FFmpeg's endian-dependent RGB32 alias. Premultiplied
+	// and other formats still go through Qt's RGBA conversion.
+	AVPixelFormat pixelFormat = AV_PIX_FMT_RGBA;
+	switch (image.format()) {
+		case QImage::Format_RGB32:
+		case QImage::Format_ARGB32:
+			pixelFormat = AV_PIX_FMT_RGB32;
+			break;
+		case QImage::Format_RGB888:
+			pixelFormat = AV_PIX_FMT_RGB24;
+			break;
+		case QImage::Format_RGBA8888:
+			break;
+		default:
+			image = image.convertToFormat(QImage::Format_RGBA8888);
+			break;
+	}
 	const int width  = image.width();
 	const int height = image.height();
 
@@ -262,8 +278,8 @@ void ScreenCapture::encodeImage(const QImage &srcImage) {
 		}
 	}
 
-	// Colour-space conversion: RGBA24 to YUV420P.
-	m_swsCtx = sws_getCachedContext(m_swsCtx, width, height, AV_PIX_FMT_RGBA, width, height, AV_PIX_FMT_YUV420P,
+	// Colour-space conversion from the captured pixels to YUV420P.
+	m_swsCtx = sws_getCachedContext(m_swsCtx, width, height, pixelFormat, width, height, AV_PIX_FMT_YUV420P,
 									SWS_BICUBIC, nullptr, nullptr, nullptr);
 	if (!m_swsCtx) {
 		scheduleCaptureAbort();
@@ -279,7 +295,7 @@ void ScreenCapture::encodeImage(const QImage &srcImage) {
 	int srcLinesize[1]        = { static_cast< int >(image.bytesPerLine()) };
 	sws_scale(m_swsCtx, srcData, srcLinesize, 0, height, m_frame->data, m_frame->linesize);
 
-	m_frame->pts = static_cast< int64_t >(m_frameNumber);
+	m_frame->pts       = static_cast< int64_t >(m_frameNumber);
 	m_frame->pict_type = m_keyframeRequested.exchange(false) ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_NONE;
 
 	if (avcodec_send_frame(m_codecCtx, m_frame) < 0) {
@@ -435,8 +451,8 @@ void ScreenCapture::captureFrame() {
 		return;
 	}
 
-	// Ensure Format_RGB888 (24-bit RGB, no alpha) for AV_PIX_FMT_RGB24 mapping.
-	encodeImage(image.convertToFormat(QImage::Format_RGB888));
+	// Keep the capture's native format; encodeImage handles scaling and any required conversion.
+	encodeImage(image);
 #endif
 }
 

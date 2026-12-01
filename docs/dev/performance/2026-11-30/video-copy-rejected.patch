@@ -1,0 +1,7 @@
+--- a/src/mumble/ScreenCapture.cpp
++++ b/src/mumble/ScreenCapture.cpp
+@@ -438,2 +438,2 @@
+-	// Ensure Format_RGB888 (24-bit RGB, no alpha) for AV_PIX_FMT_RGB24 mapping.
+-	encodeImage(image.convertToFormat(QImage::Format_RGB888));
++	// The platform grab already returns RGBA.
++	encodeImage(image);
