@@ -47,6 +47,7 @@ extern "C" {
 /// Requires the build option -Dscreen-sharing=ON (links libavcodec/libswscale).
 class ScreenCapture : public QObject {
 private:
+	friend class TestScreenCapture;
 	Q_OBJECT
 	Q_DISABLE_COPY(ScreenCapture)
 
