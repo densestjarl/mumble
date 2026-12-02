@@ -1,0 +1,29 @@
+fd5dad42c Merge PR #7517: FIX(client): Iterate over a copy in UserModel::removeAll/removeChannel
+0e2a06547 Merge PR #7501: FIX(windows): update mingw typedef to latest version
+c838263dc Merge PR #7500: FIX: use _WIN32 to accomodate for mingw
+909225328 Merge PR #7452: Translations update from Hosted Weblate
+9c9c18c6e Merge PR #7524: CI: Install latest LLVM on Windows
+28c1373f6 Merge PR #7503: FIX(mumble): undefined nullptr_t
+933440c4d Merge PR #7502: FIX(build): add missing libraries for mingw
+263fa3dc3 Merge PR #7471: FIX(server): Update existing groups instead of purging on msgACL
+886caaf49 Merge PR #7504: FIX(server): Password-authentication issues
+8ff15c211 Merge PR #7505: FIX(db): Postgresql extension + schema issues
+abb803cf0 Merge PR #7464: Add "arch" to VersionCheck parameters, replace Win* with "Windows"
+8c538851b Merge PR #7405: FIX(shared): Check TCP packet length before buffering the body
+bae60b1be Merge PR #7487: FIX(server): Use meta->db in ICE when active server is not required
+940616ca2 Merge PR #7483: FIX(server): Prevent server startup if (self-signed) certificate is empty
+d62333caa Merge PR #7479: FIX(plugins): add missing exception include
+1c8533627 Merge PR #7455: BUILD(murmur): Fix sfinae-incomplete warnings with GCC 16
+76425c831 Merge PR #7477: FIX(database): add missing exception include
+08ac9b7ee Merge PR #7473: FIX(macos-client): request local network permission
+1baeccd8b Merge PR #7469: FIX(ipc): Append UID at the end of fallback runtime directory
+704d1f4e3 Merge PR #7466: FIX(ipc): Fall back to temp directory when XDG_RUNTIME_DIR is not set
+d4e96f651 Merge PR #7457: BUILD: Find protobuf in config mode
+be323b222 Merge PR #7453: DOCS: Add missing dependencies for macOS build instructions
+d706fd5b9 Merge PR #7454: REFAC(macos): Replace deprecated Q_OS_MAC macro with Q_OS_MACOS
+23b6c6638 Merge PR #7458: FIX(client): Use codesign to "ad-hoc" sign the app bundle on macOS
+df5fda6d1 Merge PR #7456: CI: Restore static Linux builds and reduce number of jobs
+162f42805 Merge PR #7410: Translations update from Hosted Weblate
+fcde49380 Merge PR #7442: FEAT(positional-audio): Plugin for Remnant II
+3fd00bcae Merge PR #7443: FIX(positional-audio): Support Teardown 2.1.0
+344b808af Merge PR #7444: FIX(positional-audio): Update Grounded plugin author

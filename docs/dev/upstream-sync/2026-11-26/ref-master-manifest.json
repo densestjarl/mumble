@@ -1,0 +1,10 @@
+{
+  "sha": "fd5dad42c617556e550fbe916eb55a768d16f4c3",
+  "source_clean": true,
+  "label": "official master",
+  "configuration": "Linux Debug, non-unity, client/server, plugins/tests off, warnings-as-errors on, overlay cross-compile/LTO off",
+  "binaries": {
+    "mumble": "246b55b251eb9ef701a375cb34d321ac53cb109ab9b0fcab1c9644fa38dc911f",
+    "mumble-server": "9eede1d74991fa2c747b6f60de17eb2f338a75f1a962abbc89d64b561dbd865f"
+  }
+}

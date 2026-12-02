@@ -1,0 +1,15 @@
+{
+  "sha": "dfbac8d3d9c967003e74b4ffc5610f7d45e8f666",
+  "label": "official stable v1.5.939",
+  "verified": true,
+  "binaries": {
+    "mumble": {
+      "manifest": "4f37f3db06b4811f9b373b7d7e3ab2125c3742678c56f8127ed97234a7b38fc0",
+      "actual": "4f37f3db06b4811f9b373b7d7e3ab2125c3742678c56f8127ed97234a7b38fc0"
+    },
+    "mumble-server": {
+      "manifest": "2f8b1012665b546b017878912e03097cebb8878e2f648a29fd1766432e5eb0b0",
+      "actual": "2f8b1012665b546b017878912e03097cebb8878e2f648a29fd1766432e5eb0b0"
+    }
+  }
+}

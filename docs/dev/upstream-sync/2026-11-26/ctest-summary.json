@@ -1,0 +1,18 @@
+{
+  "passed": 42,
+  "failed": [
+    "TestChatWebM",
+    "TestFileTransferEngine",
+    "TestServerResolver"
+  ],
+  "disabled": [
+    "OverlayTest"
+  ],
+  "baseline_failures": [
+    "TestChatWebM",
+    "TestFileTransferEngine"
+  ],
+  "environment_failures": [
+    "TestServerResolver (SRV fixtures NXDOMAIN)"
+  ]
+}
