@@ -1,0 +1,11 @@
+0d30a6da8 Merge PR #7415: FIX: Race conditions around UDP encryption (client and server)
+783dfcfa7 Merge PR #7529: REFAC(shared): Remove redundant Net{.cpp,.h}
+9a5b10277 REFAC(shared): Remove unused Net{.cpp,.h}
+21a327401 REFAC(shared): Named constant for default port number
+ae09c011b REFAC(shared): Add missing <QMap> header
+4debc6eb5 Merge PR #7521: FIX(server): Escape the hyphen in the default name patterns
+35cb8d2c1 DOCS(server): Show the current default username pattern in the ini
+45e34c10d FIX(server): Escape the hyphen in the default name patterns
+4aec648d7 FIX(server): Give each thread its own UDP encryption buffer
+98c0f3b6c FIX(client): Guard the UDP crypt state against concurrent access
+0e89bbbd7 FIX(client): Guard UDP encryption buffer against concurrent senders

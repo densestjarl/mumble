@@ -1,0 +1,5 @@
+Fork build: Linux Debug; CMake 3.28.3; Ninja; client/server/plugins/tests ON; unity OFF; warnings-as-errors ON; SQLite tests ON; MySQL/PostgreSQL tests OFF; online tests ON; overlay cross-compile/LTO OFF; -j4.
+Source: fresh git worktree at ~/.cache/mumble-sync-worktrees/2026-12-02, with recursive submodules initialized. The 2026-11-04 source-path symlink points only to this fresh worktree so the documented ~/.cache/mumble-sync-build/2026-10-21 build cache remains reusable.
+Reference: same Debug/non-unity client/server configuration, plugins/tests OFF, warnings-as-errors ON; -j2; dependencies reused from the documented cache. Reference build artifacts remain in ~/.cache/mumble-upstream-ref/<sha>.
+CTest: QT_QPA_PLATFORM=offscreen ctest --test-dir ~/.cache/mumble-sync-build/2026-10-21 -j2 --output-on-failure --output-junit ~/.cache/mumble-sync-evidence/2026-12-02/ctest.xml
+GUI/database checks: run_checks.py, which runs the repository's scripts/compatibility under isolated dbus sessions and Xvfb, 125 seconds per fixture, two fixtures at a time.
