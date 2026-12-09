@@ -822,6 +822,11 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 	msg.set_session(pDstServerUser->uiSession);
 	msg.set_actor(uSource->uiSession);
 
+	// These are only ever set by the server
+	msg.clear_comment_hash();
+	msg.clear_texture_hash();
+	msg.clear_hash();
+
 	if (msg.has_name()) {
 		PERM_DENIED_TYPE(UserName);
 		return;
@@ -831,11 +836,22 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 		RATELIMIT(uSource);
 	}
 
+	// Prevent self-targeting state changes from being applied to others
+	if ((pDstServerUser != uSource)
+		&& (msg.has_self_deaf() || msg.has_self_mute() || msg.has_plugin_context() || msg.has_plugin_identity()
+			|| msg.has_recording() || msg.has_screen_sharing() || msg.has_file_transfer_capable()
+			|| msg.has_file_transfer_delivery_receipts() || msg.listening_channel_add_size() > 0
+			|| msg.listening_channel_remove_size() > 0 || msg.listening_volume_adjustment_size() > 0)) {
+		return;
+	}
+
 	// Handle potential temporary access tokens
 	QStringList temporaryAccessTokens;
 	for (int i = 0; i < msg.temporary_access_tokens_size(); i++) {
 		temporaryAccessTokens << u8(msg.temporary_access_tokens(i));
 	}
+	// The message gets forwarded to other users, who must not learn the tokens
+	msg.clear_temporary_access_tokens();
 	TemporaryAccessTokenHelper tempTokenHelper(uSource, temporaryAccessTokens, this);
 
 	if (msg.has_channel_id()) {
@@ -981,15 +997,6 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 			PERM_DENIED_HASH(pDstServerUser);
 			return;
 		}
-	}
-
-	// Prevent self-targeting state changes from being applied to others
-	if ((pDstServerUser != uSource)
-		&& (msg.has_self_deaf() || msg.has_self_mute() || msg.has_plugin_context() || msg.has_plugin_identity()
-			|| msg.has_recording() || msg.has_screen_sharing() || msg.has_file_transfer_capable()
-			|| msg.has_file_transfer_delivery_receipts() || msg.listening_channel_add_size() > 0
-			|| msg.listening_channel_remove_size() > 0)) {
-		return;
 	}
 
 	/*
