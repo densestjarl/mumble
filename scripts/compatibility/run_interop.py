@@ -164,6 +164,22 @@ def main():
         wait(lambda: find(lambda n: n.getRoleName() == "table cell" and "GuiInterop" in n.name))
         wait(lambda: find(lambda n: n.getRoleName() == "table cell" and "SuperUser" in n.name))
         result["user_list"] = True
+        if args.fork_server:
+            # Even SuperUser must not set another client's self-only fields.
+            # Combine each with a valid move to prove rejection is atomic, then
+            # use a text response as a barrier for ordered TCP processing.
+            protected = ("screen_sharing", "file_transfer_capable", "file_transfer_delivery_receipts")
+            for field in protected:
+                original = getattr(peer.users[user.session], field)
+                change = proto.UserState(session=user.session, channel_id=channel.channel_id)
+                setattr(change, field, not original)
+                peer.send(9, change)
+                marker = "self-only-state-barrier-" + field
+                peer.send(11, proto.TextMessage(session=[peer.session], message=marker))
+                wait(lambda: any(m.message == marker for m in list(peer.texts)))
+                assert peer.users[user.session].channel_id == 0, (field, "partial channel move")
+                assert getattr(peer.users[user.session], field) == original, (field, "spoofed state")
+            result["self_only_extension_state_rejected"] = True
         # Use Mumble's supported desktop RPC: Qt 6.4's accessible cell rectangles
         # can point at a different row after the model inserts users/channels.
         desktop_rpc = dbus.Interface(dbus.SessionBus().get_object("net.sourceforge.mumble.mumble", "/"), "net.sourceforge.mumble.Mumble")
