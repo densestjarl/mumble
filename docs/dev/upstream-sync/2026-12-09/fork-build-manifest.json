@@ -1,0 +1,9 @@
+{
+  "sha": "403fc6a8788a42f947a8dd0403218df63a918f93",
+  "source_clean": true,
+  "configuration": "Linux Debug, non-unity, client/server/plugins/tests on, warnings-as-errors on, assertions on, SQLite tests on; MySQL/PostgreSQL tests, overlay cross-compile and LTO off",
+  "binaries": {
+    "mumble": "4bfa6ef91a38587ec756027faf8b6ebbe51034f89ae4d3c115c33da1c153eb2c",
+    "mumble-server": "fa464f1cb62b616876c5b4621175850c785a05855aba954518f6ccab921bac82"
+  }
+}
