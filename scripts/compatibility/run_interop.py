@@ -167,16 +167,16 @@ def main():
         if args.fork_server:
             # Even SuperUser must not set another client's self-only fields.
             # Combine each with a valid move to prove rejection is atomic, then
-            # use a text response as a barrier for ordered TCP processing.
+            # use a ping response as a barrier for ordered TCP processing.
             protected = ("screen_sharing", "file_transfer_capable", "file_transfer_delivery_receipts")
             for field in protected:
                 original = getattr(peer.users[user.session], field)
                 change = proto.UserState(session=user.session, channel_id=channel.channel_id)
                 setattr(change, field, not original)
                 peer.send(9, change)
-                marker = "self-only-state-barrier-" + field
-                peer.send(11, proto.TextMessage(session=[peer.session], message=marker))
-                wait(lambda: any(m.message == marker for m in list(peer.texts)))
+                marker = time.monotonic_ns()
+                peer.send(3, proto.Ping(timestamp=marker))
+                wait(lambda: marker in peer.ping_timestamps)
                 assert peer.users[user.session].channel_id == 0, (field, "partial channel move")
                 assert getattr(peer.users[user.session], field) == original, (field, "spoofed state")
             result["self_only_extension_state_rejected"] = True
