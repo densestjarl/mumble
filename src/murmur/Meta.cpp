@@ -8,7 +8,7 @@
 #include "Connection.h"
 #include "EnvUtils.h"
 #include "FFDHE.h"
-#include "Net.h"
+#include "MumbleConstants.h"
 #include "OSInfo.h"
 #include "PBKDF2.h"
 #include "SSL.h"
@@ -91,7 +91,7 @@ static HANDLE loadQoS() {
 
 MetaParams::MetaParams() {
 	qsPassword       = QString();
-	usPort           = DEFAULT_MUMBLE_PORT;
+	usPort           = Mumble::DEFAULT_PORT;
 	iTimeout         = 30;
 	handshakeTimeout = std::chrono::seconds(10);
 	// This represents the maximum possible bandwidth using 10 ms audio TCP packets with position data
@@ -151,8 +151,8 @@ MetaParams::MetaParams() {
 	iChannelNestingLimit = 10;
 	iChannelCountLimit   = 1000;
 
-	userNamePattern    = QLatin1String("[ -=\\w\\[\\]\\{\\}\\(\\)\\@\\|\\.]+");
-	channelNamePattern = QLatin1String("[ -=\\w\\#\\[\\]\\{\\}\\(\\)\\@\\|]+");
+	userNamePattern    = QLatin1String("[ \\-=\\w\\[\\]\\{\\}\\(\\)\\@\\|\\.]+");
+	channelNamePattern = QLatin1String("[ \\-=\\w\\#\\[\\]\\{\\}\\(\\)\\@\\|]+");
 
 	iMessageLimit = 1;
 	iMessageBurst = 5;
@@ -231,7 +231,7 @@ void MetaParams::read(QString fname) {
 		datapaths << QDir::homePath() + QLatin1String("/.config/Mumble");
 #endif
 
-#if defined(Q_OS_MAC)
+#if defined(Q_OS_MACOS)
 		/* Old Mac data path. */
 		datapaths << QDir::homePath() + QLatin1String("/Library/Preferences/Mumble/");
 #endif
