@@ -95,6 +95,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QMimeDatabase>
 #include <QtCore/QPointer>
+#include <QtCore/QScopedValueRollback>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QUrlQuery>
 #include <QtGui/QClipboard>
@@ -852,11 +853,24 @@ void MainWindow::hideEvent(QHideEvent *e) {
 		return;
 	}
 #endif
+	if (m_chatWindow && !m_updatingView && !e->spontaneous() && m_chatWindow->isVisible()) {
+		m_chatWindowHiddenWithMain = true;
+		m_chatWindow->hide();
+	}
 	QMainWindow::hideEvent(e);
 }
 
 void MainWindow::showEvent(QShowEvent *e) {
 	QMainWindow::showEvent(e);
+#ifdef USE_OVERLAY
+	if (Global::get().ocIntercept) {
+		return;
+	}
+#endif
+	if (m_chatWindow && m_chatWindowHiddenWithMain) {
+		m_chatWindowHiddenWithMain = false;
+		m_chatWindow->show();
+	}
 }
 
 void MainWindow::changeEvent(QEvent *e) {
@@ -911,28 +925,42 @@ void MainWindow::keyPressEvent(QKeyEvent *e) {
 /// The main widgets are qteLog (the log view), qteChat (chat input bar)
 /// and qtvUsers (users tree view).
 void MainWindow::focusNextMainWidget() {
-	QWidget *mainFocusWidgets[] = {
+	QWidget *allMainFocusWidgets[] = {
 		qteLog,
 		qteChat,
 		qtvUsers,
 	};
-	const int numMainFocusWidgets = sizeof(mainFocusWidgets) / sizeof(mainFocusWidgets[0]);
+	QVector< QWidget * > mainFocusWidgets;
+	mainFocusWidgets.reserve(3);
+	for (QWidget *candidate : allMainFocusWidgets) {
+		if (candidate && candidate->window() == this) {
+			mainFocusWidgets.push_back(candidate);
+		}
+	}
+	if (mainFocusWidgets.isEmpty()) {
+		return;
+	}
 
-	int currentMainFocusWidgetIndex = -1;
+	qsizetype currentMainFocusWidgetIndex = -1;
 
 	QWidget *w = focusWidget();
-	for (int i = 0; i < numMainFocusWidgets; i++) {
-		QWidget *mainFocusWidget = mainFocusWidgets[i];
-		if (w == mainFocusWidget || w->isAncestorOf(mainFocusWidget)) {
-			currentMainFocusWidgetIndex = i;
-			break;
+	if (w) {
+		for (qsizetype i = 0; i < mainFocusWidgets.size(); i++) {
+			QWidget *mainFocusWidget = mainFocusWidgets[i];
+			if (w == mainFocusWidget || w->isAncestorOf(mainFocusWidget)) {
+				currentMainFocusWidgetIndex = i;
+				break;
+			}
 		}
 	}
 
-	Q_ASSERT(currentMainFocusWidgetIndex != -1);
+	if (currentMainFocusWidgetIndex == -1) {
+		mainFocusWidgets.first()->setFocus();
+		return;
+	}
 
-	int nextMainFocusWidgetIndex = (currentMainFocusWidgetIndex + 1) % numMainFocusWidgets;
-	QWidget *nextMainFocusWidget = mainFocusWidgets[nextMainFocusWidgetIndex];
+	qsizetype nextMainFocusWidgetIndex = (currentMainFocusWidgetIndex + 1) % mainFocusWidgets.size();
+	QWidget *nextMainFocusWidget       = mainFocusWidgets[nextMainFocusWidgetIndex];
 	nextMainFocusWidget->setFocus();
 }
 
@@ -1597,6 +1625,10 @@ void MainWindow::loadState(const bool minimalView) {
 	// Write everything back as we did not crash during the restore
 	Global::get().s.preventWindowStates = false;
 	storeState(minimalView);
+	if (m_chatWindow) {
+		qdwLog->hide();
+		qdwChat->hide();
+	}
 	Global::get().s.save();
 }
 
@@ -1624,6 +1656,7 @@ void MainWindow::storeState(const bool minimalView) {
 }
 
 void MainWindow::setupView(bool toggle_minimize) {
+	QScopedValueRollback< bool > updatingView(m_updatingView, true);
 	bool showit = !Global::get().s.bMinimalView;
 
 	switch (Global::get().s.wlWindowLayout) {
@@ -2472,6 +2505,10 @@ void MainWindow::sendChatbarMessage(QString qsMessage) {
 /// users to move focus to the previous widget in
 /// MainWindow.
 void MainWindow::on_qteChat_backtabPressed() {
+	if (m_chatWindow && qteChat->window() == m_chatWindow) {
+		m_chatWindow->focusPreviousWidget();
+		return;
+	}
 	focusPreviousChild();
 }
 
@@ -2495,6 +2532,11 @@ void MainWindow::on_qteChat_tabPressed() {
 		return;
 	}
 
+	if (m_chatWindow && qteChat->window() == m_chatWindow) {
+		m_chatWindow->focusNextWidget();
+		return;
+	}
+
 	focusNextMainWidget();
 }
 
@@ -2508,31 +2550,31 @@ void MainWindow::autocompleteUsername() {
 
 void MainWindow::on_qaConfigPopOutChat_triggered(bool checked) {
 	if (!checked) {
-		if (m_chatWindow) {
-			m_chatWindow->close();
-		}
+		restoreChatWidgets();
 		return;
 	}
 	if (m_chatWindow) {
+		m_chatWindowHiddenWithMain = false;
 		m_chatWindow->show();
 		m_chatWindow->raise();
 		m_chatWindow->activateWindow();
 		return;
 	}
 
-	m_chatLogWasVisible = !qdwLog->isHidden();
-	m_chatBarWasVisible = !qdwChat->isHidden();
-	m_chatWindow        = new ChatWindow(this);
+	m_chatLogWasVisible        = !qdwLog->isHidden();
+	m_chatBarWasVisible        = !qdwChat->isHidden();
+	m_chatWindowHiddenWithMain = false;
+	m_chatWindow               = new ChatWindow(this);
 	m_chatWindow->setWindowTitle(tr("Mumble Chat"));
-	m_chatWindow->setAttribute(Qt::WA_DeleteOnClose);
 	m_chatWindow->resize(600, 450);
-	// Moves qteLog and qwChatBar (the chat input plus the send-file button).
+	// Moves each dock's content widget (qteLog and the chat dock container holding the chat bar and password bar).
 	m_chatWindow->takeDockContents(qdwLog, qdwChat);
 	qdwLog->hide();
 	qdwChat->hide();
 	qdwLog->toggleViewAction()->setEnabled(false);
 	qdwChat->toggleViewAction()->setEnabled(false);
 	connect(m_chatWindow, &QDialog::finished, this, &MainWindow::restoreChatWidgets);
+	connect(m_chatWindow, &ChatWindow::activated, this, &MainWindow::windowActivated);
 	if (!m_chatWindowGeometry.isEmpty()) {
 		m_chatWindow->restoreGeometry(m_chatWindowGeometry);
 	}
@@ -2540,19 +2582,25 @@ void MainWindow::on_qaConfigPopOutChat_triggered(bool checked) {
 	qteChat->setFocus();
 }
 
+ChatWindow *MainWindow::chatWindow() const {
+	return m_chatWindow.data();
+}
+
 void MainWindow::restoreChatWidgets() {
 	if (!m_chatWindow) {
 		return;
 	}
-	m_chatWindowGeometry = m_chatWindow->saveGeometry();
-	m_chatWindow->restoreDockContents();
+	QPointer< ChatWindow > window = m_chatWindow;
+	m_chatWindow                  = nullptr;
+	m_chatWindowGeometry          = window->saveGeometry();
+	m_chatWindowHiddenWithMain    = false;
+	window->restoreDockContents();
 	qdwLog->setVisible(m_chatLogWasVisible && !Global::get().s.bMinimalView);
 	qdwChat->setVisible(m_chatBarWasVisible && !Global::get().s.bMinimalView);
 	qdwLog->toggleViewAction()->setEnabled(true);
 	qdwChat->toggleViewAction()->setEnabled(true);
-	m_chatWindow->hide();
-	m_chatWindow->deleteLater();
-	m_chatWindow = nullptr;
+	window->hide();
+	window->deleteLater();
 	qaConfigPopOutChat->setChecked(false);
 }
 
@@ -4243,7 +4291,7 @@ void MainWindow::on_qteLog_highlighted(const QUrl &url) {
 	if (!url.isValid())
 		QToolTip::hideText();
 	else {
-		if (isActiveWindow()) {
+		if (qteLog->window()->isActiveWindow()) {
 			QToolTip::showText(QCursor::pos(), url.toString(), qteLog, QRect());
 		}
 	}
@@ -5086,7 +5134,7 @@ void MainWindow::onFileCardClicked(const QByteArray &transferId) {
 			break;
 		}
 		case PQFT::FTTransferInfo::State::WaitingPassword: {
-			if (m_filePasswordBar && qdwChat->isVisible()) {
+			if (m_filePasswordBar && qteChat->isVisible()) {
 				requestFilePassword(info, true);
 				break;
 			}
