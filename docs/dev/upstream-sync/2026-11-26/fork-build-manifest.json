@@ -1,9 +1,0 @@
-{
-  "sha": "1541ac507ae217ee78b47853067adda5d2a3a8b1",
-  "label": "fork candidate",
-  "configuration": "Linux Debug, non-unity, client/server/plugins/tests, warnings-as-errors on, overlay cross-compile/LTO off",
-  "binaries": {
-    "mumble": "00e63af0027f420c00333ffc15b25d9a48cdc3a5217e2d288a6369ece33afede",
-    "mumble-server": "a3ff04ce627d82c24f58632e737e8e053df21c6c468626337f571e67e507d244"
-  }
-}

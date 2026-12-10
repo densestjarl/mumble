@@ -10,5 +10,5 @@
     "OverlayTest"
   ],
   "new_failures": [],
-  "baseline_failure_evidence": "../2026-12-02/ctest.log"
+  "baseline_failure_evidence": "baseline-failure-comparison.json"
 }
