@@ -72,8 +72,8 @@ private slots:
 
 		std::filesystem::path expected = temporaryDirectory.path().toStdString();
 #	ifdef MUMBLE_TEST_MACOS
-		// macOS uses its temporary directory even when XDG_RUNTIME_DIR is set.
-		expected /= "info.mumble.Mumble";
+		// macOS uses its temporary directory with a per-user UID suffix even when XDG_RUNTIME_DIR is set.
+		expected /= "info.mumble.Mumble_" + std::to_string(getuid());
 #	else
 		if (xdgValue.isEmpty()) {
 			expected /= "info.mumble.Mumble_" + std::to_string(getuid());

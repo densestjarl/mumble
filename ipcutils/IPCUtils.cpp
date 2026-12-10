@@ -21,7 +21,7 @@ std::filesystem::path getRuntimeDirectory() {
 	std::filesystem::path runtimeDir;
 
 #	ifdef __APPLE__
-	runtimeDir = std::filesystem::temp_directory_path() / "info.mumble.Mumble";
+	runtimeDir = std::filesystem::temp_directory_path() / std::format("info.mumble.Mumble_{}", getuid());
 #	else
 	const char *xdgRuntimeDir = std::getenv("XDG_RUNTIME_DIR");
 	if (xdgRuntimeDir != nullptr && xdgRuntimeDir[0] != '\0') {
