@@ -107,7 +107,7 @@ cmake -G Ninja \
 # Actually build
 cmake --build . --config $BUILD_TYPE
 
-if [[ "$os" = "macos" ]]; then
+if [[ "$os" = "macos" && "${MUMBLE_SKIP_MACOS_DMG:-}" != "ON" ]]; then
 	# Build the .dmg file
 	cd ..
 	RELEASE_VERSION="$(./scripts/mumble-version.py).${MUMBLE_BUILD_NUMBER}"

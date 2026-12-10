@@ -219,6 +219,7 @@ jobs:
         shell: bash
         env:
           MUMBLE_BUILD_NUMBER: ${{ github.run_number }}
+          MUMBLE_SKIP_MACOS_DMG: "ON"
         run: .github/workflows/build.sh "macos-15" "static" "arm64"
 
       - name: Gate installer publication on regression tests
