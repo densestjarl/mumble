@@ -94,7 +94,7 @@ jobs:
   codeql:
     name: CodeQL
     needs: CodeQL-Build
-    if: ${{ always() }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions: *codeql_permissions
 

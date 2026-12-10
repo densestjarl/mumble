@@ -749,8 +749,8 @@ jobs:
     # Ignoring a label must not create a passing/skipped required check with the
     # same name as the real installer gate for an in-flight or failed source run.
     name: ${{ needs.select-installers.outputs.run-checks == 'false' && 'Unrelated label ignored' || 'Preview installer checks' }}
-    # Explicitly run after skipped needs, and fail for failed/cancelled/unexpected skips.
-    if: always() && needs.select-installers.outputs.run-checks != 'false'
+    # Explicitly run after skipped/failed needs unless the run is cancelled, and validate every gate.
+    if: always() && !cancelled() && needs.select-installers.outputs.run-checks != 'false'
     needs: [select-installers, release-tests, windows, macos, ubuntu, debian, safety-qr]
     runs-on: ubuntu-latest
     steps:
