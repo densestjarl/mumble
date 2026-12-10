@@ -46,6 +46,24 @@ QByteArray mapBytes(const QCborMap &map, int key) {
 	return map.value(QCborValue(key)).toByteArray();
 }
 
+bool parseM1(const QByteArray &frame, QByteArray &ephA, QByteArray &peerPk) {
+	quint8 type = 0;
+	QCborValue value;
+	if (!FTFrame::decodeHeader(frame, type) || type != FTFrame::TypeM1 || !decodeCanonical(frame.mid(1), value)) {
+		return false;
+	}
+	const QCborMap m1 = value.toMap();
+	if (m1.size() != 5 || m1.value(QCborValue(KHsVersion)).toInteger() != Version
+		|| m1.value(QCborValue(KHsSuite)).toString() != QString::fromLatin1(SuiteId)) {
+		return false;
+	}
+	const QByteArray nonceA = mapBytes(m1, KNonce);
+	ephA                    = mapBytes(m1, KEphX25519);
+	peerPk                  = mapBytes(m1, KIdentityPk);
+	return nonceA.size() == HandshakeNonceSize && ephA.size() == X25519KeySize
+		   && peerPk.size() == SigMLDSA65::PublicKeySize;
+}
+
 } // namespace
 
 FileTransferSession::FileTransferSession(Role role, SessionIdentity identity,
@@ -81,10 +99,10 @@ QByteArray FileTransferSession::buildM1() {
 	if (!x25519GenerateKeyPair(m_ephemeral.x25519Public, m_ephemeral.x25519Secret))
 		return fail(), QByteArray();
 
-	m_nonceA = randomBytes(HandshakeNonceSize);
+	const QByteArray nonceA = randomBytes(HandshakeNonceSize);
 
 	MapEntries m1 = versionAndSuite();
-	m1.append({ QCborValue(KNonce), QCborValue(m_nonceA) });
+	m1.append({ QCborValue(KNonce), QCborValue(nonceA) });
 	m1.append({ QCborValue(KEphX25519), QCborValue(m_ephemeral.x25519Public) });
 	m1.append({ QCborValue(KIdentityPk), QCborValue(m_identity.publicKey) });
 
@@ -141,8 +159,7 @@ bool FileTransferSession::processM2(const QByteArray &frame) {
 			m_expectedPeerFingerprint = presented;
 		}
 	}
-	m_peerIdentityKey   = peerPk;
-	m_nonceB			= nonceB;
+	m_peerIdentityKey     = peerPk;
 	m_ephemeralPeerX25519 = ephB;
 	m_peerMlKemEk		= ekB;
 	m_m2Encoding		= frame.mid(1);
@@ -153,11 +170,11 @@ bool FileTransferSession::processM2(const QByteArray &frame) {
 	withoutSig.append({ QCborValue(KEphX25519), QCborValue(ephB) });
 	withoutSig.append({ QCborValue(KMlKemEk), QCborValue(ekB) });
 	withoutSig.append({ QCborValue(KIdentityPk), QCborValue(peerPk) });
-	m_m2WithoutSig = encodeCanonicalMap(withoutSig);
-	if (m_m2WithoutSig.isEmpty())
+	const QByteArray m2WithoutSig = encodeCanonicalMap(withoutSig);
+	if (m2WithoutSig.isEmpty())
 		return fail(), false;
 
-	const QByteArray th1 = sha384({ m_m1Encoding, m_m2WithoutSig });
+	const QByteArray th1 = sha384({ m_m1Encoding, m2WithoutSig });
 
 	SigMLDSA65 sig;
 	if (!sig.verify(peerPk, th1, sigB, QByteArray(LabelHandshakeCtx))) {
@@ -189,13 +206,13 @@ QByteArray FileTransferSession::buildM3() {
 		return fail(), QByteArray();
 	}
 
-	m_macA   = computeMacA();
-	m_thFull = sha384({ m_m1Encoding, m_m2Encoding, m_mlkemCiphertext, m_sigA, m_macA });
+	const QByteArray macA = computeMacA();
+	m_thFull              = sha384({ m_m1Encoding, m_m2Encoding, m_mlkemCiphertext, m_sigA, macA });
 
 	MapEntries m3;
 	m3.append({ QCborValue(K3Ciphertext), QCborValue(m_mlkemCiphertext) });
 	m3.append({ QCborValue(K3SigA), QCborValue(m_sigA) });
-	m3.append({ QCborValue(K3MacA), QCborValue(m_macA) });
+	m3.append({ QCborValue(K3MacA), QCborValue(macA) });
 	const QByteArray encoded = encodeCanonicalMap(m3);
 	if (encoded.isEmpty())
 		return fail(), QByteArray();
@@ -236,27 +253,9 @@ bool FileTransferSession::processM1(const QByteArray &frame) {
 		return fail(), false;
 	m_m1Processed = true;
 
-	quint8 type	  = 0;
-	QCborValue value;
-	if (!FTFrame::decodeHeader(frame, type) || type != FTFrame::TypeM1
-		|| !decodeCanonical(frame.mid(1), value)) {
-		return fail(), false;
-	}
-	const QCborMap m1 = value.toMap();
-	if (m1.size() != 5)
-		return fail(), false;
-
-	if (m1.value(QCborValue(KHsVersion)).toInteger() != Version
-		|| m1.value(QCborValue(KHsSuite)).toString() != QString::fromLatin1(SuiteId)) {
-		return fail(), false;
-	}
-
-	const QByteArray nonceA = mapBytes(m1, KNonce);
-	const QByteArray ephA   = mapBytes(m1, KEphX25519);
-	const QByteArray peerPk = mapBytes(m1, KIdentityPk);
-
-	if (nonceA.size() != HandshakeNonceSize || ephA.size() != X25519KeySize
-		|| peerPk.size() != SigMLDSA65::PublicKeySize) {
+	QByteArray ephA;
+	QByteArray peerPk;
+	if (!parseM1(frame, ephA, peerPk)) {
 		return fail(), false;
 	}
 
@@ -266,8 +265,7 @@ bool FileTransferSession::processM1(const QByteArray &frame) {
 			return fail(), false;
 		}
 	}
-	m_peerIdentityKey	  = peerPk;
-	m_nonceA			  = nonceA;
+	m_peerIdentityKey     = peerPk;
 	m_ephemeralPeerX25519 = ephA;
 	m_m1Encoding		  = frame.mid(1);
 	return true;
@@ -282,18 +280,18 @@ QByteArray FileTransferSession::buildM2() {
 		|| !kem.keypair(m_ephemeral.mlkemPublic, m_ephemeral.mlkemSecret)) {
 		return fail(), QByteArray();
 	}
-	m_nonceB = randomBytes(HandshakeNonceSize);
+	const QByteArray nonceB = randomBytes(HandshakeNonceSize);
 
 	MapEntries withoutSig = versionAndSuite();
-	withoutSig.append({ QCborValue(KNonce), QCborValue(m_nonceB) });
+	withoutSig.append({ QCborValue(KNonce), QCborValue(nonceB) });
 	withoutSig.append({ QCborValue(KEphX25519), QCborValue(m_ephemeral.x25519Public) });
 	withoutSig.append({ QCborValue(KMlKemEk), QCborValue(m_ephemeral.mlkemPublic) });
 	withoutSig.append({ QCborValue(KIdentityPk), QCborValue(m_identity.publicKey) });
-	m_m2WithoutSig = encodeCanonicalMap(withoutSig);
-	if (m_m2WithoutSig.isEmpty())
+	const QByteArray m2WithoutSig = encodeCanonicalMap(withoutSig);
+	if (m2WithoutSig.isEmpty())
 		return fail(), QByteArray();
 
-	const QByteArray th1 = sha384({ m_m1Encoding, m_m2WithoutSig });
+	const QByteArray th1 = sha384({ m_m1Encoding, m2WithoutSig });
 
 	QByteArray sigB;
 	if (!m_identity.sign(sigB, th1, QByteArray(LabelHandshakeCtx))) {
@@ -355,8 +353,7 @@ bool FileTransferSession::processM3(const QByteArray &frame) {
 
 	deriveEarlySecrets();
 
-	m_macA   = macA;
-	m_thFull = sha384({ m_m1Encoding, m_m2Encoding, m_mlkemCiphertext, m_sigA, m_macA });
+	m_thFull = sha384({ m_m1Encoding, m_m2Encoding, m_mlkemCiphertext, m_sigA, macA });
 	if (!constantTimeEquals(macA, computeMacA())) {
 		return fail(), false;
 	}
@@ -525,32 +522,14 @@ QByteArray FileTransferSession::computeMacA() const {
 }
 
 QByteArray extractM1IdentityKey(const QByteArray &m1Frame) {
-	quint8 type = 0;
-	QCborValue value;
-	if (!FTFrame::decodeHeader(m1Frame, type) || type != FTFrame::TypeM1
-		|| !decodeCanonical(m1Frame.mid(1), value)) {
-		return QByteArray();
-	}
-	const QCborMap m1 = value.toMap();
-	if (m1.size() != 5 || m1.value(QCborValue(KHsVersion)).toInteger() != Version
-		|| m1.value(QCborValue(KHsSuite)).toString() != QString::fromLatin1(SuiteId)) {
-		return QByteArray();
-	}
-	const QByteArray ephA   = mapBytes(m1, KEphX25519);
-	const QByteArray peerPk = mapBytes(m1, KIdentityPk);
-	const QByteArray nonceA = mapBytes(m1, KNonce);
-	if (ephA.size() != X25519KeySize || peerPk.size() != SigMLDSA65::PublicKeySize
-		|| nonceA.size() != HandshakeNonceSize) {
-		return QByteArray();
-	}
-	return peerPk;
+	QByteArray ephA;
+	QByteArray peerPk;
+	return parseM1(m1Frame, ephA, peerPk) ? peerPk : QByteArray();
 }
 
 QByteArray FileTransferSession::computeMacB() const {
-	// TH_full = H(M1 ‖ M2 ‖ ct ‖ sig_A ‖ MAC_A); MAC_B = HMAC(fk_b2a, TH_full)
-	const QByteArray thFull =
-		sha384({ m_m1Encoding, m_m2Encoding, m_mlkemCiphertext, m_sigA, m_macA });
-	return hmacSha384(m_finishedKeyB2A.toByteArray(), { thFull });
+	// MAC_B = HMAC(fk_b2a, TH_full)
+	return hmacSha384(m_finishedKeyB2A.toByteArray(), { m_thFull });
 }
 
 } // namespace PQFT

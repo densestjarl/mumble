@@ -24,7 +24,6 @@ namespace PQFT {
 
 struct FTManifest {
 	// common fields
-	quint8 version		  = 1;
 	QByteArray transferId;   // 16 B
 	QByteArray fpA;		  // sender fingerprint (48 B)
 	QByteArray fpB;		  // recipient fingerprint (48 B)
