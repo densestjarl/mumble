@@ -913,22 +913,15 @@ namespace Protocol {
 			return false;
 		}
 
-		// Sender
 		m_videoData.senderSession = m_videoMessage.sender_session();
-
-		// Codec (string, unlike Audio enum)
-		m_videoData.codec = m_videoMessage.codec();
-
-		// Resolution
-		m_videoData.width  = m_videoMessage.width();
-		m_videoData.height = m_videoMessage.height();
-
-		// Frame / fragmentation info
+		m_videoData.codec         = m_videoMessage.codec();
+		m_videoData.width         = m_videoMessage.width();
+		m_videoData.height        = m_videoMessage.height();
 		m_videoData.frameNumber   = m_videoMessage.frame_number();
 		m_videoData.fragmentIndex = m_videoMessage.fragment_index();
 		m_videoData.fragmentCount = m_videoMessage.fragment_count();
 		if (m_videoData.fragmentIndex >= m_videoData.fragmentCount) {
-			// Sending more fragments than the fargment count isn't supported.
+			// Sending more fragments than the fragment count isn't supported.
 			return false;
 		}
 
@@ -937,7 +930,6 @@ namespace Protocol {
 			return false;
 		}
 
-		// Payload
 		if (m_videoMessage.video_data().empty()) {
 			// Video packets without payload are invalid
 			return false;
@@ -945,8 +937,6 @@ namespace Protocol {
 
 		std::string &videoPayload = *m_videoMessage.mutable_video_data();
 		m_videoData.payload = std::span< byte >(reinterpret_cast< byte * >(&videoPayload[0]), videoPayload.size());
-
-		// Keyframe flag
 		m_videoData.isKeyFrame = m_videoMessage.is_keyframe();
 
 		return true;
