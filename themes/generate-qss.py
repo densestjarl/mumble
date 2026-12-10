@@ -115,7 +115,6 @@ def resolve(definition: dict) -> dict:
             if not VARIABLE_REFERENCE.search(value):
                 resolved[name] = value
                 changed = True
-        definition = {name: resolved.get(name, definition[name]) for name in definition}
         for name, value in definition.items():
             if name not in resolved:
                 definition[name] = VARIABLE_REFERENCE.sub(

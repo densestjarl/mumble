@@ -68,8 +68,9 @@ def certificate_ban_identifier(peer):
 
 
 class Peer:
-    def __init__(self, args, name, password='', certificate=None):
+    def __init__(self, args, name, password='', certificate=None, release=b'recovery-fixture'):
         self.args, self.name, self.password, self.certificate = args, name, password, certificate
+        self.release = release
         self.channels, self.users = {}, {}
         self.writer = None
         self.session = None
@@ -109,7 +110,7 @@ class Peer:
                                     self.args.secrets / (self.certificate + '.key'))
         self.reader, self.writer = await asyncio.wait_for(asyncio.open_connection(
             self.args.host, self.args.port, ssl=context, server_hostname=self.args.server_name), 10)
-        await self.send(0, integer(1, 0x10700) + blob(2, b'recovery-fixture'))
+        await self.send(0, integer(1, 0x10700) + blob(2, self.release))
         await self.send(2, blob(1, self.name.encode()) + integer(5, 1)
                         + (blob(2, self.password.encode()) if self.password else b''))
         self.session = one(await self.wait(5), 1)

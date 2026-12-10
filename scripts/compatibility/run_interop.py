@@ -174,7 +174,7 @@ def main():
         result["user_list"] = True
         # Use Mumble's supported desktop RPC: Qt 6.4's accessible cell rectangles
         # can point at a different row after the model inserts users/channels.
-        desktop_rpc = dbus.Interface(dbus.SessionBus().get_object("net.sourceforge.mumble.mumble", "/"), "net.sourceforge.mumble.Mumble")
+        desktop_rpc = dbus.Interface(session_bus.get_object("net.sourceforge.mumble.mumble", "/"), "net.sourceforge.mumble.Mumble")
         desktop_rpc.openUrl(f"mumble://GuiInterop@127.0.0.1:{port}/Interop?version=1.5.0")
         wait(lambda: peer.users[user.session].channel_id == channel.channel_id)
         result["join_channel"] = True
