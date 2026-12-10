@@ -42,8 +42,6 @@ public:
 
 	/// Appends decoded audio (called from the GUI thread)
 	void append(const QByteArray &pcm);
-	/// Drops all buffered audio (called from the GUI thread)
-	void clear();
 	qint64 bufferedBytes() const;
 	bool isSequential() const Q_DECL_OVERRIDE { return true; }
 	qint64 bytesAvailable() const Q_DECL_OVERRIDE;

@@ -27,7 +27,7 @@ struct ChatVideoMixerShared;
 class ChatVideoMixerSink : public QObject {
 public:
 	enum State { ActiveState, SuspendedState, StoppedState, IdleState };
-	enum Error { NoError, OpenError, IOError, UnderrunError, FatalError };
+	enum Error { NoError, FatalError };
 
 	/// Creates a sink attached to the running audio output.
 	/// @return The sink, or nullptr if no audio output is running
@@ -49,7 +49,6 @@ public:
 	/// FatalError once the audio output dropped this stream (e.g. it was restarted)
 	Error error() const;
 	qint64 processedUSecs() const;
-	qint64 bufferSize() const { return 0; }
 
 private:
 	ChatVideoMixerSink(std::shared_ptr< ChatVideoMixerShared > shared, int sampleRate, QObject *parent);

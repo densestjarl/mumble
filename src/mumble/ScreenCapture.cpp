@@ -50,7 +50,6 @@ ScreenCapture::~ScreenCapture() {
 
 void ScreenCapture::startCapture() {
 #ifndef USE_SCREEN_SHARING
-	// This way it's sent to the chatbox. I don't know if this should be a qWarning instead.
 	Global::get().l->log(Log::Warning,
 						 QObject::tr("Screen sharing requires Mumble to be built with -Dscreen-sharing=ON."));
 #else
@@ -92,10 +91,8 @@ void ScreenCapture::startCapture() {
 		m_v4l2->start(m_source.devicePath, std::move(onStarted), std::move(onError), std::move(onFrame));
 		return;
 	}
-#	endif
-
+#	elif defined(Q_OS_MAC)
 	if (m_source.type == CaptureSource::Type::Webcam) {
-#	if defined(Q_OS_MAC)
 		m_frameNumber     = 0;
 		m_lastPreviewEmit = {};
 		m_capturing       = true;
@@ -117,8 +114,8 @@ void ScreenCapture::startCapture() {
 		};
 		avf_startCamera(m_source.devicePath, std::move(onStarted), std::move(onError), std::move(onFrame));
 		return;
-#	endif
 	}
+#	endif
 
 	m_frameNumber     = 0;
 	m_lastPreviewEmit = {};
@@ -262,7 +259,7 @@ void ScreenCapture::encodeImage(const QImage &srcImage) {
 		}
 	}
 
-	// Colour-space conversion: RGBA24 to YUV420P.
+	// Colour-space conversion: RGBA to YUV420P.
 	m_swsCtx = sws_getCachedContext(m_swsCtx, width, height, AV_PIX_FMT_RGBA, width, height, AV_PIX_FMT_YUV420P,
 									SWS_BICUBIC, nullptr, nullptr, nullptr);
 	if (!m_swsCtx) {
@@ -279,7 +276,11 @@ void ScreenCapture::encodeImage(const QImage &srcImage) {
 	int srcLinesize[1]        = { static_cast< int >(image.bytesPerLine()) };
 	sws_scale(m_swsCtx, srcData, srcLinesize, 0, height, m_frame->data, m_frame->linesize);
 
-	m_frame->pts = static_cast< int64_t >(m_frameNumber);
+	submitAndDrainFrame();
+}
+
+void ScreenCapture::submitAndDrainFrame() {
+	m_frame->pts       = static_cast< int64_t >(m_frameNumber);
 	m_frame->pict_type = m_keyframeRequested.exchange(false) ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_NONE;
 
 	if (avcodec_send_frame(m_codecCtx, m_frame) < 0) {
@@ -348,27 +349,7 @@ void ScreenCapture::encodeYuvFrame(int width, int height, const uint8_t *const d
 	// Plane copy into the encoder's frame (kept for buffer-lifecycle consistency with encodeImage).
 	sws_scale(m_swsCtx, data, linesize, 0, height, m_frame->data, m_frame->linesize);
 
-	m_frame->pts = static_cast< int64_t >(m_frameNumber);
-	m_frame->pict_type = m_keyframeRequested.exchange(false) ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_NONE;
-
-	if (avcodec_send_frame(m_codecCtx, m_frame) < 0) {
-		scheduleCaptureAbort();
-		return;
-	}
-
-	while (avcodec_receive_packet(m_codecCtx, m_packet) == 0) {
-		QByteArray encodedData(reinterpret_cast< const char * >(m_packet->data), m_packet->size);
-		const bool isKey = (m_packet->flags & AV_PKT_FLAG_KEY) != 0;
-		if (!m_reportedCaptureStarted) {
-			m_reportedCaptureStarted = true;
-			emit captureStarted();
-		}
-		emit frameEncoded(encodedData, m_frameNumber, static_cast< quint32 >(m_encoderWidth),
-						  static_cast< quint32 >(m_encoderHeight), isKey);
-		av_packet_unref(m_packet);
-	}
-
-	++m_frameNumber;
+	submitAndDrainFrame();
 }
 
 bool ScreenCapture::previewFrameDue() {
@@ -431,8 +412,7 @@ void ScreenCapture::captureFrame() {
 		return;
 	}
 
-	// Ensure Format_RGB888 (24-bit RGB, no alpha) for AV_PIX_FMT_RGB24 mapping.
-	encodeImage(image.convertToFormat(QImage::Format_RGB888));
+	encodeImage(image);
 #endif
 }
 
@@ -456,7 +436,6 @@ bool ScreenCapture::initEncoder(int width, int height, const Mumble::VideoQualit
 	const char *encoderName = "libx264";
 	const AVCodec *codec    = avcodec_find_encoder_by_name(encoderName);
 	if (!codec) {
-		// I'm logging straight into the chatbox here so I can test things. But this probably should be a qWarning
 		Global::get().l->log(Log::Warning,
 							 QObject::tr("H.264 encoder (libx264) not available. "
 										 "Ensure libx264 is installed and libavcodec was compiled with it."));
@@ -479,7 +458,7 @@ bool ScreenCapture::initEncoder(int width, int height, const Mumble::VideoQualit
 	m_codecCtx->rc_buffer_size = bitRate;
 	m_codecCtx->gop_size       = profile.keyFrameInterval;
 
-	// Minimise encoding latency. These could maybe be settings?
+	// Minimise encoding latency.
 	av_opt_set(m_codecCtx->priv_data, "preset", "superfast", 0);
 	av_opt_set(m_codecCtx->priv_data, "tune", "zerolatency", 0);
 	// A requested I picture must reset decoder dependencies, not merely be intra-coded.

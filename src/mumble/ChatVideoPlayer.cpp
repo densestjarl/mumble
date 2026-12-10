@@ -59,11 +59,6 @@ void ChatVideoAudioSource::append(const QByteArray &pcm) {
 	m_buffer.append(pcm);
 }
 
-void ChatVideoAudioSource::clear() {
-	QMutexLocker lock(&m_mutex);
-	m_buffer.clear();
-}
-
 qint64 ChatVideoAudioSource::bufferedBytes() const {
 	QMutexLocker lock(&m_mutex);
 	return m_buffer.size();
@@ -623,10 +618,8 @@ void ChatVideoPlayer::presentTick() {
 		if (!ensureAudioSink()) {
 			// Keep playing on the wall clock if a fresh sink cannot be opened.
 			m_wallPaced = true;
-			rebaseClock();
-		} else {
-			rebaseClock();
 		}
+		rebaseClock();
 	}
 
 	// All content is decoded and played out - the audio clock would stall from

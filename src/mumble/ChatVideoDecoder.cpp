@@ -233,10 +233,6 @@ bool ChatVideoDecoder::openInternal() {
 		openCodec(m_fmtCtx, m_audioStreamIndex, m_audio);
 	}
 
-	if (m_fmtCtx->duration > 0) {
-		m_durationMs = m_fmtCtx->duration * 1000 / AV_TIME_BASE;
-	}
-
 	m_videoEof = m_audioEof = m_demuxEof = false;
 	return true;
 }
@@ -264,7 +260,6 @@ void ChatVideoDecoder::closeInternal() {
 	}
 	freeAvio();
 	m_videoStreamIndex = m_audioStreamIndex = -1;
-	m_durationMs                           = 0;
 	m_videoEof = m_audioEof = m_demuxEof = false;
 	m_swsWidth = m_swsHeight             = 0;
 }

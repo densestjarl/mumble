@@ -134,11 +134,9 @@ void ScreenShareReceiver::handleVideoPacket(const Mumble::Protocol::VideoData &v
 	const MumbleUDP::Video::Codec codec = pf.codec;
 
 	// Cleanup old frames for this session
-	std::map< unsigned long long, PendingFrame > &senderMap = m_fragmentBuffer[session];
-
-	for (auto it = senderMap.begin(); it != senderMap.end();) {
+	for (auto it = pending.begin(); it != pending.end();) {
 		if (it->first <= frameNum)
-			it = senderMap.erase(it);
+			it = pending.erase(it);
 		else
 			++it;
 	}
