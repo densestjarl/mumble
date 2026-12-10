@@ -8,13 +8,13 @@ function isInstallerInput(filename) {
     'cmake/', '3rdparty/', '3rdPartyLicenses/', 'installer/', 'macx/',
     'auxiliary_files/', 'scripts/', 'icons/', 'themes/', 'samples/',
     'src/mumble/qttranslations/', 'plugins/', 'overlay/', 'overlay_gl/',
-    'overlay_winx64/', 'helpers/',
+    'overlay_winx64/', 'helpers/', 'ipcutils/',
   ];
   const basename = filename.split('/').at(-1);
   return prefixes.some(prefix => filename.startsWith(prefix))
     || ['.gitmodules', 'dependencies.json', 'LICENSE'].includes(filename)
     || ['CMakeLists.txt', 'CMakePresets.json', 'CMakeUserPresets.json'].includes(basename)
-    || /\.(cmake|in|qrc|rc|manifest|plist|ts)$/.test(basename);
+    || /\.(cmake|ice|in|qrc|rc|manifest|plist|ts)$/.test(basename);
 }
 
 function requestsInstallers(pullRequest) {
