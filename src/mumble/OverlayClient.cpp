@@ -5,6 +5,7 @@
 
 #include "OverlayClient.h"
 #include "Channel.h"
+#include "ChatWindow.h"
 #include "Database.h"
 #include "MainWindow.h"
 #include "NetworkConfig.h"
@@ -191,9 +192,14 @@ void OverlayClient::updateMouse() {
 void OverlayClient::showGui() {
 	int count = 0;
 
+	QWidget *chatWindow = Global::get().mw ? Global::get().mw->chatWindow() : nullptr;
 	{
 		QWidgetList widgets = qApp->topLevelWidgets();
 		for (QWidget *w : widgets) {
+			// The popped-out chat window is modeless and does not run a nested modal event loop.
+			if (w == chatWindow) {
+				continue;
+			}
 			if (w->isHidden() && (w != Global::get().mw))
 				continue;
 			count++;
@@ -219,13 +225,19 @@ void OverlayClient::showGui() {
 
 		for (QWidget *w : widgets) {
 			if (!w->graphicsProxyWidget()) {
-				if ((w == Global::get().mw) || (!w->isHidden())) {
+				if ((w == Global::get().mw) || (w == chatWindow) || (!w->isHidden())) {
 					QGraphicsProxyWidget *qgpw = new QGraphicsProxyWidget(nullptr, Qt::Window);
 					qgpw->setOpacity(0.90f);
 					qgpw->setWidget(w);
 					if (w == Global::get().mw) {
 						qgpw->setPos(static_cast< float >(iWidth) / 10, static_cast< float >(iHeight) / 10);
 						qgpw->resize(static_cast< float >(iWidth * 8) / 10, static_cast< float >(iHeight * 8) / 10);
+					} else if (w == chatWindow) {
+						const float maxW = static_cast< float >(iWidth * 7) / 10;
+						const float maxH = static_cast< float >(iHeight * 7) / 10;
+						qgpw->setPos(static_cast< float >(iWidth) * 0.15f, static_cast< float >(iHeight) * 0.15f);
+						qgpw->resize(qMin(static_cast< float >(w->width()), maxW),
+									 qMin(static_cast< float >(w->height()), maxH));
 					}
 
 					qgs.addItem(qgpw);
