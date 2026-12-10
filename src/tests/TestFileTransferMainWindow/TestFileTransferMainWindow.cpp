@@ -471,7 +471,7 @@ static int tlsChild(const QStringList &arguments) {
 				if (sentInline.size() != 0 || files.size() != 1)
 					return 43;
 			} else {
-				window.startFileSend(shared.filePath(QStringLiteral("source.bin")));
+				window.startFileSends({ shared.filePath(QStringLiteral("source.bin")) });
 			}
 			if (sendDialogs != 1)
 				return 21;

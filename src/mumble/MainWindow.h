@@ -380,7 +380,6 @@ public slots:
 #ifdef USE_FILE_SHARING
 	void on_qtbSendFile_clicked();
 
-	void startFileSend(const QString &path);
 	void startFileSends(const QStringList &paths);
 	/// Explains why sending is unavailable and returns false; returns true when sending is possible.
 	bool ensureFileSendAvailable();
@@ -424,7 +423,6 @@ public slots:
 	void onFileFirstContact(unsigned int peerSession, const QByteArray &peerFingerprint,
 							const QString &safetyNumber);
 	void onFilePeerBlocked(unsigned int peerSession, const QString &peerName);
-	void onFilePasswordRequired(const QByteArray &transferId, const QString &fileName);
 	void onFileTransferAvailabilityChanged(bool available);
 #endif
 	void on_gsToggleTalkingUI_triggered(bool, QVariant);

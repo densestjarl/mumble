@@ -43,9 +43,7 @@
 #include "Screen.h"
 #include "ScreenCapture.h"
 #include "ScreenPickerDialog.h"
-#ifdef Q_OS_MAC
-#	include "SCKitCapture.h"
-#elif defined(HAS_WAYLAND_PORTAL)
+#ifdef HAS_WAYLAND_PORTAL
 #	include "XdgPortalCapture.h"
 #endif
 #include "ScreenShareReceiver.h"
@@ -100,7 +98,6 @@
 #include <QtCore/QUrlQuery>
 #include <QtGui/QClipboard>
 #include <QtGui/QDesktopServices>
-#include <QtGui/QGuiApplication>
 #include <QtGui/QImageReader>
 #include <QtGui/QScreen>
 #include <QtGui/QWindow>
@@ -262,8 +259,6 @@ MainWindow::MainWindow(QWidget *p)
 	connect(Global::get().fileTransferManager, &FileTransferManager::firstContact, this,
 			&MainWindow::onFileFirstContact);
 	connect(Global::get().fileTransferManager, &FileTransferManager::peerBlocked, this, &MainWindow::onFilePeerBlocked);
-	connect(Global::get().fileTransferManager, &FileTransferManager::passwordRequired, this,
-			&MainWindow::onFilePasswordRequired);
 	connect(Global::get().fileTransferManager, &FileTransferManager::trustChanged, this,
 			[this]() { qtvUsers->viewport()->update(); });
 	connect(
@@ -4583,49 +4578,31 @@ void MainWindow::screenShare() {
 				Qt::SingleShotConnection);
 		};
 
-#	ifdef Q_OS_MAC
-		// ScreenCaptureKit's picker cannot select cameras, so first present Mumble's
-		// source-mode picker. A camera starts directly; screen/window selection is
-		// delegated to the native privacy-preserving picker on macOS 14+.
-		{
-			ScreenPickerDialog dlg(this);
-			if (dlg.exec() != QDialog::Accepted) {
-				qaScreenShare->setChecked(false);
-				return;
-			}
-
-			const CaptureSource source = dlg.selectedSource();
-			sc->setSource(source);
-			waitForCapture(source.type == CaptureSource::Type::Webcam);
-			if (source.type == CaptureSource::Type::NativePicker) {
-				sc->startCaptureNative();
-			} else {
-				sc->startCapture();
-			}
-			return;
-		}
-#	elif defined(HAS_WAYLAND_PORTAL)
-		{
-			const bool useNativePicker = xdg_portal_isNativePickerAvailable();
-			if (useNativePicker) {
-				// Async path: show the xdg-desktop-portal picker on Wayland Linux.
-				// The picker is a non-blocking overlay; we return immediately and wait for signals.
-				waitForCapture(false);
-				sc->startCaptureNative();
-				return; // Don't send UserState yet — wait for captureStarted.
-			}
+#	ifdef HAS_WAYLAND_PORTAL
+		if (xdg_portal_isNativePickerAvailable()) {
+			// Async path: show the xdg-desktop-portal picker on Wayland Linux.
+			// The picker is a non-blocking overlay; we return immediately and wait for signals.
+			waitForCapture(false);
+			sc->startCaptureNative();
+			return; // Don't send UserState yet — wait for captureStarted.
 		}
 #	endif
 
-		// Sync path: show ScreenPickerDialog on platforms without a native picker.
+		// Present Mumble's source picker; on macOS 14+ screen/window selection delegates
+		// to ScreenCaptureKit's native picker via CaptureSource::Type::NativePicker.
 		ScreenPickerDialog dlg(this);
 		if (dlg.exec() != QDialog::Accepted) {
 			qaScreenShare->setChecked(false);
 			return;
 		}
-		sc->setSource(dlg.selectedSource());
-		waitForCapture(dlg.selectedSource().type == CaptureSource::Type::Webcam);
-		sc->startCapture();
+		const CaptureSource source = dlg.selectedSource();
+		sc->setSource(source);
+		waitForCapture(source.type == CaptureSource::Type::Webcam);
+		if (source.type == CaptureSource::Type::NativePicker) {
+			sc->startCaptureNative();
+		} else {
+			sc->startCapture();
+		}
 #else
 		Global::get().sc->startCapture();
 		qaScreenShare->setChecked(false);
@@ -5091,7 +5068,7 @@ void MainWindow::onFileTransferUpdated(const PQFT::FTTransferInfo &info) {
 		} else {
 			intro = tr("You are sending a file:");
 		}
-		Global::get().l->log(Log::Information, intro + Log::fileCardToHtml(info.transferId));
+		Global::get().l->log(Log::Information, intro + PQFT::fileCardToHtml(info.transferId));
 	}
 }
 
@@ -5225,12 +5202,6 @@ void MainWindow::onFilePeerBlocked(unsigned int peerSession, const QString &peer
 							 .arg(peerName.toHtmlEscaped()));
 }
 
-void MainWindow::onFilePasswordRequired(const QByteArray &transferId, const QString &fileName) {
-	// The WaitingPassword card update opens the inline password bar.
-	Q_UNUSED(transferId);
-	Q_UNUSED(fileName);
-}
-
 void MainWindow::requestFilePassword(const PQFT::FTTransferInfo &info, bool focus) {
 	if (!m_filePasswordBar)
 		return;
@@ -5274,10 +5245,6 @@ void MainWindow::onFileTransferAvailabilityChanged(bool available) {
 	if (available && Global::get().uiSession != 0) {
 		bootstrapFileTransferIdentity();
 	}
-}
-
-void MainWindow::startFileSend(const QString &path) {
-	startFileSends(QStringList{ path });
 }
 
 void MainWindow::startFileSends(const QStringList &paths) {

@@ -55,7 +55,7 @@ static int fileCardLayoutChild() {
 			LogDocument validation;
 			validation.setTextWidth(640);
 			(void) validation.documentLayout();
-			validation.setHtml(Log::fileCardToHtml(id));
+			validation.setHtml(PQFT::fileCardToHtml(id));
 			validation.adjustSize();
 			if (!validation.size().isValid())
 				return 2;
@@ -343,7 +343,7 @@ private slots:
 		const QByteArray id(16, 'x');
 		QTextBrowser browser;
 		browser.setOpenLinks(false);
-		browser.setHtml(Log::fileCardToHtml(id));
+		browser.setHtml(PQFT::fileCardToHtml(id));
 		QSignalSpy clicked(&browser, &QTextBrowser::anchorClicked);
 		browser.show();
 		browser.setFocus();

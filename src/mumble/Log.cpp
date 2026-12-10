@@ -6,9 +6,6 @@
 #include "Log.h"
 
 #include "Accessibility.h"
-#ifdef USE_FILE_SHARING
-#	include "PQFileTransfer/engine/FTCardRender.h"
-#endif
 #include "AudioOutput.h"
 #include "AudioOutputSample.h"
 #include "AudioOutputToken.h"
@@ -1279,13 +1276,11 @@ ChatVideoPlayer *LogDocument::createChatVideo(const QUrl &url, const QByteArray 
 
 	QObject::connect(player, &ChatVideoPlayer::frameReady, this, &LogDocument::onChatVideoFrame);
 	QObject::connect(player, &ChatVideoPlayer::stateChanged, this, &LogDocument::onChatVideoStateChanged);
-	QObject::connect(player, &ChatVideoPlayer::playbackUnsupported, this, [this](const QUrl &url) {
+	QObject::connect(player, &ChatVideoPlayer::playbackUnsupported, this, [this]() {
 		// loadResource() may run deep inside the document's layout, so the log
 		// entry (which modifies this very document) has to be deferred.
-		QTimer::singleShot(0, this, [url]() {
-			Log::logOrDefer(Log::Information, tr("A video in the chat log could not be played."));
-			Q_UNUSED(url);
-		});
+		QTimer::singleShot(
+			0, this, []() { Log::logOrDefer(Log::Information, tr("A video in the chat log could not be played.")); });
 	});
 
 	return player;
@@ -1387,12 +1382,6 @@ void LogDocument::toggleChatVideo(const QUrl &url) {
 	player->toggle();
 }
 #endif // USE_CHAT_WEBM
-
-#ifdef USE_FILE_SHARING
-QString Log::fileCardToHtml(const QByteArray &transferId) {
-	return PQFT::fileCardToHtml(transferId);
-}
-#endif
 
 QVariant LogDocument::loadResource(int type, const QUrl &url) {
 	// Ignore requests for all external resources
