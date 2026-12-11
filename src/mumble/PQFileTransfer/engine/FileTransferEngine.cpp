@@ -547,7 +547,7 @@ void FileTransferEngine::handleIncomingM1(unsigned int actorSession, const QByte
 		info.peerSession = actorSession;
 		info.incoming    = true;
 		info.state		 = FTTransferInfo::State::VerifyingIdentity;
-		emitInfo(info);
+		emit transferUpdated(info);
 		// Plain M1: the fingerprint is an unauthenticated claim until the
 		// handshake completes — pin only after the user verifies (§5).
 		emit firstContact(actorSession, peerFp, safetyNumber(identityFingerprint(m_identityPk), peerFp), QByteArray(),
@@ -912,7 +912,7 @@ quint64 FileTransferEngine::startSend(const QString &filePath, const QString &mi
 	info.fileSize	  = job->fileSize;
 	info.passwordMode = job->passwordMode;
 	info.state		  = FTTransferInfo::State::Handshaking;
-	emitInfo(info);
+	emit transferUpdated(info);
 
 	zeroize(password);
 	return job->fileSize;
@@ -1719,7 +1719,7 @@ void FileTransferEngine::updateSendState(SendJob &job, FTTransferInfo::State sta
 		else if (state == FTTransferInfo::State::Failed || state == FTTransferInfo::State::PartiallyDelivered)
 			info.failedRecipients.append(peer.session);
 	}
-	emitInfo(info);
+	emit transferUpdated(info);
 }
 
 void FileTransferEngine::updateReceiveState(ReceiveJob &job, FTTransferInfo::State state, const QString &error) {
@@ -1738,10 +1738,6 @@ void FileTransferEngine::updateReceiveState(ReceiveJob &job, FTTransferInfo::Sta
 	info.passwordMode = job.passwordMode;
 	info.state		  = state;
 	info.error		  = error;
-	emitInfo(info);
-}
-
-void FileTransferEngine::emitInfo(const FTTransferInfo &info) {
 	emit transferUpdated(info);
 }
 
@@ -1757,7 +1753,7 @@ void FileTransferEngine::emitSaveDone(std::shared_ptr< ReceiveJob > jobPtr) {
 	info.fileName	= job.fileName;
 	info.fileSize	= job.fileSize;
 	info.state		 = FTTransferInfo::State::Saved;
-	emitInfo(info);
+	emit transferUpdated(info);
 	cleanupReceive(jobPtr);
 }
 
@@ -1772,7 +1768,7 @@ void FileTransferEngine::emitSaveFailed(ReceiveJob &job, const QString &error) {
 	info.fileSize	= job.fileSize;
 	info.state		 = FTTransferInfo::State::Ready;
 	info.error       = error.isEmpty() ? tr("Could not save the file") : error;
-	emitInfo(info);
+	emit transferUpdated(info);
 }
 
 std::shared_ptr< FileTransferEngine::ReceiveJob > FileTransferEngine::findReceiveByPeer(unsigned int peerSession,

@@ -296,7 +296,6 @@ private:
 	/// teardown — reading job fields after the erase used to be a
 	/// use-after-free.
 	void cleanupReceive(std::shared_ptr< ReceiveJob > jobPtr, bool keepReady = true);
-	void emitInfo(const FTTransferInfo &info);
 	void emitSaveDone(std::shared_ptr< ReceiveJob > jobPtr);
 	void emitSaveFailed(ReceiveJob &job, const QString &error = QString());
 	std::shared_ptr< ReceiveJob > findReceiveByPeer(unsigned int peerSession, const QByteArray &transferId);
