@@ -39,8 +39,8 @@ class FilePasswordBar;
 #define OU_QEVENT (QEvent::User + 940)
 
 class ACLEditor;
-class BanEditor;
 class ChatWindow;
+class BanEditor;
 class UserEdit;
 class ServerHandler;
 class ScreenShareViewer;
@@ -91,11 +91,6 @@ class MainWindow : public QMainWindow, public Ui::MainWindow {
 	friend class UserModel;
 
 private:
-	ChatWindow *m_chatWindow = nullptr;
-	bool m_chatLogWasVisible = true;
-	bool m_chatBarWasVisible = true;
-	QByteArray m_chatWindowGeometry;
-	void restoreChatWidgets();
 
 #ifdef USE_FILE_SHARING
 	/// Live state of every transfer card shown in the log
@@ -122,6 +117,13 @@ private:
 	bool resetFileTransferIdentity();
 	void requestFilePassword(const PQFT::FTTransferInfo &info, bool focus);
 #endif
+	QPointer< ChatWindow > m_chatWindow;
+	bool m_chatLogWasVisible        = true;
+	bool m_chatBarWasVisible        = true;
+	bool m_chatWindowHiddenWithMain = false;
+	bool m_updatingView             = false;
+	QByteArray m_chatWindowGeometry;
+	void restoreChatWidgets();
 	Q_OBJECT
 	Q_DISABLE_COPY(MainWindow)
 public:
@@ -532,7 +534,7 @@ signals:
 	void windowMinimized();
 	/// Signal emitted when the user requested to toggle the MainWindow visibility
 	void windowVisibilityToggled();
-	/// Signal emitted whenever the Mumble MainWindow regains the active state from the window manager
+	/// Signal emitted whenever the Mumble MainWindow or popped-out chat window regains the active state
 	void windowActivated();
 
 public:
@@ -587,6 +589,8 @@ public:
 	void openAboutQtDialog();
 	void versionCheck();
 	void enablePositionalAudio(bool enable);
+	/// Returns the popped-out chat window while detached, or nullptr while chat is docked.
+	ChatWindow *chatWindow() const;
 };
 
 #endif

@@ -35,6 +35,9 @@ case "$os" in
 		OS_SPECIFIC_CMAKE_OPTIONS="$OS_SPECIFIC_CMAKE_OPTIONS -Ddatabase-sqlite-tests=ON"
 		OS_SPECIFIC_CMAKE_OPTIONS="$OS_SPECIFIC_CMAKE_OPTIONS -Ddatabase-mysql-tests=ON"
 		OS_SPECIFIC_CMAKE_OPTIONS="$OS_SPECIFIC_CMAKE_OPTIONS -Ddatabase-postgresql-tests=ON"
+		if [[ "$build_type" = "shared" ]]; then
+			OS_SPECIFIC_CMAKE_OPTIONS="$OS_SPECIFIC_CMAKE_OPTIONS -Dvideo-pipeline-benchmark=ON"
+		fi
 		;;
 	"debian")
 		OS_SPECIFIC_CMAKE_OPTIONS="$OS_SPECIFIC_CMAKE_OPTIONS -Ddatabase-sqlite-tests=ON"
@@ -106,3 +109,10 @@ cmake -G Ninja \
 
 # Actually build
 cmake --build . --config $BUILD_TYPE
+
+if [[ "$os" = "macos" && "${MUMBLE_SKIP_MACOS_DMG:-}" != "ON" ]]; then
+	# Build the .dmg file
+	cd ..
+	RELEASE_VERSION="$(./scripts/mumble-version.py).${MUMBLE_BUILD_NUMBER}"
+	./macx/scripts/osxdist.py --version ${RELEASE_VERSION} --source-dir . --binary-dir "$buildDir"
+fi

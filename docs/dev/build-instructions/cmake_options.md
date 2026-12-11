@@ -313,6 +313,11 @@ Try to query install paths from pkgconf - this is incompatible to using CMAKE_IN
 Allow using compile-time timestamps
 (Default: ON)
 
+### video-pipeline-benchmark
+
+Build the Linux headless video pipeline benchmark
+(Default: OFF)
+
 ### warnings-as-errors
 
 All warnings are treated as errors.

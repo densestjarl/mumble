@@ -6,6 +6,7 @@
 #ifndef MUMBLE_MUMBLE_CHATWINDOW_H_
 #define MUMBLE_MUMBLE_CHATWINDOW_H_
 
+#include <QtCore/QEvent>
 #include <QtCore/QPointer>
 #include <QtGui/QKeyEvent>
 #include <QtWidgets/QDialog>
@@ -16,6 +17,8 @@
 ///
 /// Keeps normal chat keyboard behavior while retaining QDialog's explicit close notification.
 class ChatWindow : public QDialog {
+	Q_OBJECT
+
 public:
 	explicit ChatWindow(QWidget *parent = nullptr) : QDialog(parent, Qt::Window), m_layout(new QVBoxLayout(this)) {}
 
@@ -48,10 +51,24 @@ public:
 		m_chatBar = nullptr;
 	}
 
-	/// Keep accessible keyboard navigation inside the window containing the chat bar.
-	void focusChatWidget(bool forward) { focusNextPrevChild(forward); }
+	/// Move keyboard focus to the next focusable widget within this window.
+	bool focusNextWidget() { return focusNextChild(); }
+
+	/// Move keyboard focus to the previous focusable widget within this window.
+	bool focusPreviousWidget() { return focusPreviousChild(); }
+
+signals:
+	/// Emitted when the pop-out window becomes the active window.
+	void activated();
 
 protected:
+	void changeEvent(QEvent *event) override {
+		if (event->type() == QEvent::ActivationChange && isActiveWindow()) {
+			emit activated();
+		}
+		QDialog::changeEvent(event);
+	}
+
 	void keyPressEvent(QKeyEvent *event) override {
 		// Escape in the chat input must not reject the dialog and return chat to its docks.
 		if (event->key() == Qt::Key_Escape) {
