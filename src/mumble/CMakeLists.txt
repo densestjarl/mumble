@@ -458,14 +458,14 @@ set_target_properties(mumble_client_lib
 	PROPERTIES
 		AUTOMOC ON
 		AUTORCC ON
-		AUTOUIC ON
+		AUTOUIC OFF
 )
 
 set_target_properties(mumble
 	PROPERTIES
 		AUTOMOC ON
 		AUTORCC ON
-		AUTOUIC ON
+		AUTOUIC OFF
 )
 
 if(WIN32)
@@ -1521,23 +1521,6 @@ if(UNIX)
 	endif()
 endif()
 
-
-# Workaround for a cmake bug that causes the auto-generated UI files (AutoUIC) to not be added
-# to the target's interface include directories. This can cause missing include errors in targets
-# linking to mumble_client_lib.
-# cmake bug report: https://gitlab.kitware.com/cmake/cmake/-/issues/17456
-set(TARGET_NAME "mumble_client_lib")
-get_property(_isMultiConfig GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
-if(_isMultiConfig)
-	set(AUTOGEN_INCLUDE_DIR ${CMAKE_CURRENT_BINARY_DIR}/${TARGET_NAME}_autogen/include_$<CONFIG>)
-else()
-	set(AUTOGEN_INCLUDE_DIR ${CMAKE_CURRENT_BINARY_DIR}/${TARGET_NAME}_autogen/include)
-endif()
-
-target_include_directories(${TARGET_NAME} INTERFACE
-		$<BUILD_INTERFACE:${AUTOGEN_INCLUDE_DIR}>
-)
-
 if(packaging AND WIN32)
 	set(overlay ON)
 	set(plugins ON)
@@ -1607,3 +1590,14 @@ if(packaging AND WIN32)
 		WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/installer/client
 	)
 endif()
+
+# Collect forms after all platform/feature-specific target_sources() calls.
+# Explicit outputs keep each header dependent on its own form. With AUTOUIC,
+# CMake 3.28's Ninja graph makes the UI headers depend on the shared autogen
+# stamp, so editing an unrelated C++ source recompiles their consumers too.
+get_target_property(MUMBLE_UI_FILES mumble_client_lib SOURCES)
+list(FILTER MUMBLE_UI_FILES INCLUDE REGEX "\\.ui$")
+qt6_wrap_ui(MUMBLE_UI_HEADERS ${MUMBLE_UI_FILES})
+target_sources(mumble_client_lib PRIVATE ${MUMBLE_UI_HEADERS})
+# Match AUTOUIC's system-header treatment of generated code (including MSVC).
+target_include_directories(mumble_client_lib SYSTEM PUBLIC "${CMAKE_CURRENT_BINARY_DIR}")

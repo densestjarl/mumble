@@ -128,6 +128,15 @@ artifacts; existing artifacts keep their original expiration dates. After the
 shared CodeQL artifact expires, rerun all Security jobs instead of only the
 compatibility upload job.
 
+## Client UI headers
+
+Client UI headers are generated with `qt6_wrap_ui`, with a separate dependency
+for each form. Add forms to `mumble_client_lib`'s sources; the build collects
+platform/feature-specific forms after all `target_sources` calls. Generated
+headers live in `build/src/mumble/ui_<form>.h`. C++ source edits leave these
+header dependencies clean; editing a form still regenerates its header and
+rebuilds its consumers.
+
 ## Specific Instructions
 
 In order to actually build Mumble, you can follow one of the following instruction sets:
