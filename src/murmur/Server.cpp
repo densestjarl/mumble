@@ -33,6 +33,7 @@
 
 #include "crypto/CryptState.h"
 
+#include "murmur/database/ACLCompat.h"
 #include "murmur/database/DBUserData.h"
 #include "murmur/database/UserProperty.h"
 
@@ -271,6 +272,11 @@ Server::Server(unsigned int snum, const ::mumble::db::ConnectionParameter &conne
 	m_dbWrapper.initializeChannelLinks(*this);
 
 	initializeCert();
+
+	if (qscCert.isNull() || qskKey.isNull()) {
+		log("Unable to start server without certificate");
+		bValid = false;
+	}
 
 	if (bValid) {
 #ifdef USE_ZEROCONF
@@ -1123,7 +1129,7 @@ void Server::sendMessage(ServerUser &u, const unsigned char *data, int len, QByt
 
 	if ((u.aiUdpFlag.loadRelaxed() == 1 || force) && (u.sUdpSocket != INVALID_SOCKET)) {
 #if defined(__LP64__)
-		static std::vector< char > ebuffer;
+		static thread_local std::vector< char > ebuffer;
 		ebuffer.resize(static_cast< std::size_t >(len + 4 + 16));
 		char *buffer = reinterpret_cast< char * >(
 			((reinterpret_cast< quint64 >(ebuffer.data()) + 8) & static_cast< quint64 >(~7)) + 4);
@@ -1581,7 +1587,7 @@ void Server::newClient() {
 			}
 		}
 
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
 		// One unexpected behavior of Qt's SSL backend is: it will add the key pair
 		// it uses in a connection into the default keychain, and when access the private
 		// key afterwards, a pop up will show up asking for user's permission.
@@ -2507,6 +2513,25 @@ bool Server::validateChannelName(const QString &name) {
 	return qrChannelName.match(name).hasMatch();
 }
 
+bool Server::validateGroupACL(const QString &group, const QSet< QString > &allgroups) {
+	::mumble::server::db::LegacyGroupData groupData =
+		::mumble::server::db::parseLegacyGroupSpecification(group.toStdString());
+
+	if (groupData.isAccessToken) {
+		return true;
+	}
+
+	if (groupData.isCertHash) {
+		return true;
+	}
+
+	if (::mumble::server::db::parseMetaGroup(groupData.name)) {
+		return true;
+	}
+
+	return allgroups.contains(QString::fromStdString(groupData.name));
+}
+
 void Server::recheckCodecVersions(ServerUser *connectingUser) {
 	QMap< int, int > qmCodecUsercount;
 	QMap< int, int >::const_iterator i;
@@ -2898,12 +2923,7 @@ int Server::authenticate(QString &name, const QString &password, int sessionId, 
 						return AUTHENTICATION_FAILED;
 					}
 				}
-			} else if (!password.isEmpty()) {
-				// A password was provided for a user account that doesn't have password authentication enabled -> fail
-				// Note: The provided password could be intended to be used as a server-password but given that the
-				// chosen name matches a registered user, we can't allow this user to authenticate via server password.
-				return AUTHENTICATION_FAILED;
-			} else if (userID == Mumble::SUPERUSER_ID) {
+			} else if (knownUserID == Mumble::SUPERUSER_ID) {
 				// We force SuperUser to use password authentication
 				return AUTHENTICATION_FAILED;
 			}
@@ -2921,6 +2941,7 @@ int Server::authenticate(QString &name, const QString &password, int sessionId, 
 			// Use certificate-based authentication
 			std::optional< unsigned int > potentialID =
 				m_dbWrapper.findRegisteredUserByCert(iServerNum, certhash.toStdString());
+
 			if (potentialID) {
 				// A user with the given certHash has been found
 				userID = static_cast< int >(potentialID.value());
@@ -2945,19 +2966,22 @@ int Server::authenticate(QString &name, const QString &password, int sessionId, 
 					}
 				}
 			}
+
+			if (userID == Mumble::SUPERUSER_ID) {
+				qWarning("Cert- or Email-based lookup returned SuperUser ID; This violates the requirement of "
+						 "SuperUser requiring to use password-based auth -> rejecting login");
+				return AUTHENTICATION_FAILED;
+			}
 		}
 		if (userID < 0) {
 			// Authentication has failed
 			return usedReservedName ? AUTHENTICATION_FAILED : UNKNOWN_USER;
 		}
 
-		// Ensure that the user will use the name exactly as we have stored it in our DB. For password
+		// Ensure that the user will use the name exactly as we have stored it in our DB.
 		::mumble::server::db::DBUserData userData =
 			m_dbWrapper.getRegisteredUserData(iServerNum, static_cast< unsigned int >(userID));
-
-		// Make sure the user name uses the same casing that is stored in the DB
 		name = QString::fromStdString(userData.name);
-
 
 		// If provided, store this user's certificate hash
 		const bool isSuperUser = static_cast< unsigned int >(userID) == Mumble::SUPERUSER_ID;
