@@ -82,6 +82,8 @@ constexpr qsizetype X25519KeySize = 32;
 
 // --- Limits --------------------------------------------------------------------
 
+/// Maximum payload of a FileTransferControl message (murmur enforces this too).
+constexpr qsizetype MaxControlPayload = 64 * 1024;
 /// Minimum chunk plaintext size.
 constexpr qsizetype MinChunkSize = 16 * 1024;
 /// Maximum chunk plaintext size (murmur enfaces the resulting frame size).
