@@ -19,6 +19,7 @@
 #include "Version.h"
 #include "crypto/CryptState.h"
 
+#include "murmur/database/ACLCompat.h"
 #include "murmur/database/UserProperty.h"
 
 #include <algorithm>
@@ -821,6 +822,11 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 	msg.set_session(pDstServerUser->uiSession);
 	msg.set_actor(uSource->uiSession);
 
+	// These are only ever set by the server
+	msg.clear_comment_hash();
+	msg.clear_texture_hash();
+	msg.clear_hash();
+
 	if (msg.has_name()) {
 		PERM_DENIED_TYPE(UserName);
 		return;
@@ -830,11 +836,22 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 		RATELIMIT(uSource);
 	}
 
+	// Prevent self-targeting state changes from being applied to others
+	if ((pDstServerUser != uSource)
+		&& (msg.has_self_deaf() || msg.has_self_mute() || msg.has_plugin_context() || msg.has_plugin_identity()
+			|| msg.has_recording() || msg.has_screen_sharing() || msg.has_file_transfer_capable()
+			|| msg.has_file_transfer_delivery_receipts() || msg.listening_channel_add_size() > 0
+			|| msg.listening_channel_remove_size() > 0 || msg.listening_volume_adjustment_size() > 0)) {
+		return;
+	}
+
 	// Handle potential temporary access tokens
 	QStringList temporaryAccessTokens;
 	for (int i = 0; i < msg.temporary_access_tokens_size(); i++) {
 		temporaryAccessTokens << u8(msg.temporary_access_tokens(i));
 	}
+	// The message gets forwarded to other users, who must not learn the tokens
+	msg.clear_temporary_access_tokens();
 	TemporaryAccessTokenHelper tempTokenHelper(uSource, temporaryAccessTokens, this);
 
 	if (msg.has_channel_id()) {
@@ -980,15 +997,6 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 			PERM_DENIED_HASH(pDstServerUser);
 			return;
 		}
-	}
-
-	// Prevent self-targeting state changes from being applied to others
-	if ((pDstServerUser != uSource)
-		&& (msg.has_self_deaf() || msg.has_self_mute() || msg.has_plugin_context() || msg.has_plugin_identity()
-			|| msg.has_recording() || msg.has_screen_sharing() || msg.has_file_transfer_capable()
-			|| msg.has_file_transfer_delivery_receipts() || msg.listening_channel_add_size() > 0
-			|| msg.listening_channel_remove_size() > 0)) {
-		return;
 	}
 
 	/*
@@ -1933,10 +1941,17 @@ void Server::msgACL(ServerUser *uSource, MumbleProto::ACL &msg) {
 				p = nullptr;
 		}
 
+		QSet< QString > allgroups = Group::groupNames(c);
+
 		while (!chans.isEmpty()) {
 			p = chans.pop();
 			for (ChanACL *acl : p->qlACL) {
 				if ((p == c) || (acl->bApplySubs)) {
+					if (acl->iUserId < 0) {
+						if (!validateGroupACL(acl->qsGroup, allgroups)) {
+							continue;
+						}
+					}
 					MumbleProto::ACL_ChanACL *mpacl = msg.add_acls();
 
 					mpacl->set_inherited(p != c);
@@ -1945,17 +1960,17 @@ void Server::msgACL(ServerUser *uSource, MumbleProto::ACL &msg) {
 					if (acl->iUserId >= 0) {
 						mpacl->set_user_id(static_cast< unsigned int >(acl->iUserId));
 						qsId.insert(static_cast< unsigned int >(acl->iUserId));
-					} else
+					} else {
 						mpacl->set_group(u8(acl->qsGroup));
+					}
 					mpacl->set_grant(acl->pAllow);
 					mpacl->set_deny(acl->pDeny);
 				}
 			}
 		}
 
-		p                        = c->cParent;
-		QSet< QString > allnames = Group::groupNames(c);
-		for (const QString &name : allnames) {
+		p = c->cParent;
+		for (const QString &name : allgroups) {
 			Group *g  = c->qhGroups.value(name);
 			Group *pg = p ? Group::getGroup(p, name) : nullptr;
 
@@ -2061,19 +2076,28 @@ void Server::msgACL(ServerUser *uSource, MumbleProto::ACL &msg) {
 				logGroups(this, c, QLatin1String("And these are the new groups:"));
 			}
 
+			QSet< QString > allgroups = Group::groupNames(c);
+
 			// Add new ACLs
 			for (int i = 0; i < msg.acls_size(); ++i) {
 				const MumbleProto::ACL_ChanACL &mpacl = msg.acls(i);
-				if (mpacl.has_user_id() && !userIDs.contains(static_cast< int >(mpacl.user_id())))
+				if (mpacl.has_user_id() && !userIDs.contains(static_cast< int >(mpacl.user_id()))) {
 					continue;
+				}
+				if (mpacl.has_group()) {
+					if (!validateGroupACL(u8(mpacl.group()), allgroups)) {
+						continue;
+					}
+				}
 
 				ChanACL *a    = new ChanACL(c);
 				a->bApplyHere = mpacl.apply_here();
 				a->bApplySubs = mpacl.apply_subs();
-				if (mpacl.has_user_id())
+				if (mpacl.has_user_id()) {
 					a->iUserId = static_cast< int >(mpacl.user_id());
-				else
+				} else {
 					a->qsGroup = u8(mpacl.group());
+				}
 				a->pDeny  = static_cast< ChanACL::Permissions >(mpacl.deny()) & ChanACL::All;
 				a->pAllow = static_cast< ChanACL::Permissions >(mpacl.grant()) & ChanACL::All;
 			}

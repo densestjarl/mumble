@@ -1,0 +1,9 @@
+Fork source: fresh worktree ~/.cache/mumble-sync-worktrees/2026-12-09 on sync/upstream-2026-10-28; recursive submodules initialized. Main and pre-existing worktrees were not modified.
+Documented fork build cache ~/.cache/mumble-sync-build/2026-10-21 and stable reference cache were absent at start; fresh caches were created.
+Fork configure: cmake -S <source> -B ~/.cache/mumble-sync-build/2026-12-09 -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=cmake/mumble_dependency_provider.cmake -DBoost_NO_BOOST_CMAKE=ON -DCMAKE_UNITY_BUILD=OFF -Dclient=ON -Dserver=ON -Dtests=ON -Dwarnings-as-errors=ON -Ddatabase-sqlite-tests=ON -Ddatabase-mysql-tests=OFF -Ddatabase-postgresql-tests=OFF -Doverlay-xcompile=OFF -Dlto=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+Fork build: cmake --build <fork-build> -j4
+Official master/stable: clean detached worktrees at ~/.cache/mumble-upstream-ref/<sha>/source, recursive submodules; Debug, client/server ON, tests/plugins/unity/overlay-xcompile/LTO OFF, warnings-as-errors ON, ccache; cmake --build <reference-build> -j2. Official master uses the dependency provider and Boost_NO_BOOST_CMAKE; stable uses its native Qt5 configuration.
+Protocol: /usr/bin/python3 scripts/compatibility/check_protocol.py <reference-source> (both master and stable); manual review of protocol.diff and version/capability paths.
+CTest: QT_QPA_PLATFORM=offscreen ctest --test-dir <fork-build> -j2 --output-on-failure --output-junit <evidence>/ctest.xml
+Interop/database: /usr/bin/python3 <evidence>/run_checks.py; isolated dbus/Xvfb sessions, five 125-second GUI fixtures, then five copied database/config fixtures, two at a time.
+Online checks: reconfigure -Donline-tests=ON, rebuild -j4, then full CTest as above.

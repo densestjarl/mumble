@@ -1,0 +1,16 @@
+{
+  "pass": true,
+  "client": "/home/agent/.cache/mumble-upstream-ref/cc696944a04c516802c85ceb020747a796c8e8cb/build/mumble",
+  "server": "/home/agent/.cache/mumble-sync-build/2026-12-09/mumble-server",
+  "identity_prompt_shown": false,
+  "user_list": true,
+  "self_only_extension_state_rejected": true,
+  "join_channel": true,
+  "text_both_directions": true,
+  "channel_moves": true,
+  "connected_seconds": 125.58,
+  "observer_frames": 61,
+  "observer_errors": [],
+  "intentional_shutdown": true,
+  "client_exit": -15
+}
