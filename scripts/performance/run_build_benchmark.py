@@ -4,6 +4,8 @@
 Start from a fully built Ninja directory. The source contents are never changed.
 Keep compiler, configuration, job count, machine and source identical for both
 revisions. This intentionally measures recompilation, archiving and relinking.
+Configure AUTOUIC baselines with -DCMAKE_AUTOGEN_VERBOSE=ON if you want
+ui_generations to observe AUTOUIC uic invocations.
 """
 
 import argparse
@@ -41,7 +43,8 @@ def main():
             results.append({"elapsed_seconds": elapsed,
                             "cpu_seconds": after.ru_utime + after.ru_stime - before.ru_utime - before.ru_stime,
                             "cxx_compilations": result.stdout.count("Building CXX object"),
-                            "ui_generations": result.stdout.count("Generating ui_"),
+                            "ui_generations": sum("Generating ui_" in line or "AutoUic: Generating " in line
+                                                  for line in result.stdout.splitlines()),
                             "source_compilations": sum("Building CXX object" in line and args.source.name in line
                                                        for line in result.stdout.splitlines())})
             print(json.dumps(results[-1]), flush=True)
