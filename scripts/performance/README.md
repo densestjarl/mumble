@@ -27,9 +27,8 @@ exercise screen capture, H.264 encoding, fragmentation, TLS tunneling, server
 relay, reassembly and decoding. They do not exercise webcam devices, UDP pacing,
 audio, preview widgets, or the complete application UI. The fixture raises the
 server's video ceilings to 20 Mbit/s to avoid dropping the initial unpaced IDR;
-it measures relay/codec work, not the production pacer or bandwidth policy.
-Do not extrapolate the
-CPU figures to those workloads.
+it measures relay/codec work, not the production pacer or bandwidth policy. Do
+not extrapolate the CPU figures to those workloads.
 
 `summary.json` reports the median and range across runs. Raw per-frame JSON
 remains in each sample directory. Measurements include:
@@ -59,8 +58,9 @@ remains in each sample directory. Measurements include:
   measured encoded frame and the first/last measured decoded frames. Hashing
   every 8 MiB decoded frame would dominate receiver CPU, so pixel validation is
   sampled. A separate RGB hash of the actual X11 scene's first/last measured
-  frames verifies identical input. Bitstream/pixel hashes are diagnostic and can vary even between unchanged
-  baseline runs. Check repeatability before claiming bit-exact output.
+  frames verifies identical input. Bitstream/pixel hashes are diagnostic and can
+  vary even between unchanged baseline runs. Check repeatability before claiming
+  bit-exact output.
 
 Output directories contain a disposable server's private certificate/database;
 publish only the measurement JSON and sanitized logs. Keep artifacts outside the
