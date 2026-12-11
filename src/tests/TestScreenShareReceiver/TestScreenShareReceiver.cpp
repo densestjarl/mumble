@@ -116,6 +116,7 @@ private slots:
 			"cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0wIHdlaWdodHA9MSBrZXlpbnQ9MjUwIGtleWludF9taW49"
 			"MTUgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjPWNyZiBtYnRyZWU9MCBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAg"
 			"cXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAAWWIhAS/5P8F4PqBgWCN/2/KLIi9IyPB");
+		const auto *encodedBytes = reinterpret_cast< const Mumble::Protocol::byte * >(encoded.constData());
 		ScreenShareReceiver receiver;
 		QSignalSpy decoded(&receiver, &ScreenShareReceiver::frameDecoded);
 		Mumble::Protocol::VideoData data = packet();
@@ -127,9 +128,8 @@ private slots:
 		for (quint32 remaining = data.fragmentCount; remaining > 0; --remaining) {
 			data.fragmentIndex     = remaining - 1;
 			const qsizetype offset = data.fragmentIndex * fragmentSize;
-			data.payload           = std::span< const Mumble::Protocol::byte >(
-                reinterpret_cast< const Mumble::Protocol::byte           *>(encoded.constData() + offset),
-                static_cast< std::size_t >(qMin(fragmentSize, encoded.size() - offset)));
+			const auto size        = static_cast< std::size_t >(qMin(fragmentSize, encoded.size() - offset));
+			data.payload           = std::span< const Mumble::Protocol::byte >(encodedBytes + offset, size);
 			receiver.handleVideoPacket(data);
 			if (remaining > 1) {
 				receiver.handleVideoPacket(data);
