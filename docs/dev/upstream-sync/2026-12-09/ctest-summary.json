@@ -1,0 +1,14 @@
+{
+  "total": 46,
+  "passed": 42,
+  "failed": [
+    "TestChatWebM",
+    "TestFileTransferEngine",
+    "TestServerResolver"
+  ],
+  "disabled": [
+    "OverlayTest"
+  ],
+  "new_failures": [],
+  "baseline_failure_evidence": "baseline-failure-comparison.json"
+}

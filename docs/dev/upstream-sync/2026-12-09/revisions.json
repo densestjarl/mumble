@@ -1,0 +1,14 @@
+{
+  "repository": "densestjarl/mumble",
+  "origin_master": "bc1ef1ed40072d163a781284ea859996e775b104",
+  "upstream_master": "cc696944a04c516802c85ceb020747a796c8e8cb",
+  "previous_pr_head": "10d4ad3205d4eafbe0ea3b2207583a0cbcb40a23",
+  "merge": "7db31c2a4a95255247ca3bd47b5dbc33ff531411",
+  "runtime_head": "403fc6a8788a42f947a8dd0403218df63a918f93",
+  "stable_tag": "v1.5.939",
+  "stable_sha": "dfbac8d3d9c967003e74b4ffc5610f7d45e8f666",
+  "ahead": 173,
+  "behind": 114,
+  "new_upstream_commits": 14,
+  "harness_head": "203ed2c5b81c7e959d66f7a2f103da29dc385b27"
+}
