@@ -1737,7 +1737,7 @@ void FileTransferEngine::updateReceiveState(ReceiveJob &job, FTTransferInfo::Sta
 	info.bytesDone	  = job.bytesDone;
 	info.passwordMode = job.passwordMode;
 	info.state		  = state;
-	info.error           = error;
+	info.error		  = error;
 	emit transferUpdated(info);
 }
 
