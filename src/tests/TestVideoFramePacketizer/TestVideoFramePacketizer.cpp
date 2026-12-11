@@ -30,7 +30,10 @@ private slots:
 
 	void preservesWireBytes() const {
 		QFETCH(int, size);
-		const QByteArray data(size, 'v');
+		QByteArray data(size, Qt::Uninitialized);
+		for (int i = 0; i < size; ++i) {
+			data[i] = static_cast< char >((i + (i / 900)) & 0xff);
+		}
 		for (bool keyFrame : { false, true }) {
 			const std::vector< std::vector< unsigned char > > packets =
 				Mumble::Video::packetizeFrame(42, data, 99, 1920, 1080, keyFrame);
