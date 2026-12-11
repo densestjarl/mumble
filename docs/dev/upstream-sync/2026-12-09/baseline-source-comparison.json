@@ -1,0 +1,32 @@
+{
+  "src/tests/TestFileTransferEngine": {
+    "unchanged_from_previously_tested_pr_head": true
+  },
+  "src/tests/TestChatWebM": {
+    "unchanged_from_previously_tested_pr_head": true
+  },
+  "src/tests/TestServerResolver": {
+    "unchanged_from_previously_tested_pr_head": true
+  },
+  "src/mumble/PQFileTransfer": {
+    "unchanged_from_previously_tested_pr_head": true
+  },
+  "src/mumble/ChatVideoPlayer.h": {
+    "unchanged_from_previously_tested_pr_head": true
+  },
+  "src/mumble/ChatVideoPlayer.cpp": {
+    "unchanged_from_previously_tested_pr_head": true
+  },
+  "src/mumble/ChatVideoDecoder.cpp": {
+    "unchanged_from_previously_tested_pr_head": true
+  },
+  "src/ServerResolver.cpp": {
+    "unchanged_from_previously_tested_pr_head": true
+  },
+  "src/ServerResolver.h": {
+    "unchanged_from_previously_tested_pr_head": true
+  },
+  "src/ServerResolverRecord.cpp": {
+    "unchanged_from_previously_tested_pr_head": true
+  }
+}
