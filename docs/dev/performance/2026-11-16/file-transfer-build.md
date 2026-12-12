@@ -30,28 +30,39 @@ prerequisites; it is not a clean build of the entire application.
 [baseline source-edit logs](file-transfer-baseline-incremental-logs.json.gz),
 [candidate source-edit logs](file-transfer-after-incremental-logs.json.gz).
 The extra Qt meta-object compilation for the new library is included in the
-all-C++ count and timings. Windows/macOS and unity/LTO timings are not inferred
-from these measurements. Existing open PR #67 handles a different issue in the
-client UI build graph; its changes were not applied.
+all-C++ count and timings. These measurements are for the non-unity Debug
+configuration in AGENTS.md, not CI's unity Release builds; Windows/macOS and
+unity/LTO timings are not inferred from them. #67's UI build changes were not
+applied to either measured tree.
 
 ## Reproduce
 
 Use the Debug configuration in AGENTS.md with four jobs and a fully built Ninja
-directory, then run the new harness on baseline and candidate, serially on the
-same idle machine:
+directory, then run `scripts/performance/run_build_benchmark.py` on baseline and
+candidate, serially on the same idle machine:
 
 ```sh
-python3 scripts/performance/measure_file_transfer_build.py \
+python3 scripts/performance/run_build_benchmark.py \
   --build build --source src/mumble/PQFileTransfer/crypto/Merkle.cpp \
+  --target TestPQCrypto --target TestFTIdentity \
+  --target TestFileTransferSession --target TestFileTransferEngine \
+  --target TestFileTransferE2E \
   --output /tmp/ft-incremental --repeat 3 --jobs 4
-python3 scripts/performance/measure_file_transfer_build.py \
-  --build build --clean --output /tmp/ft-clean --repeat 2 --jobs 4
+python3 scripts/performance/run_build_benchmark.py \
+  --build build --clean \
+  --target TestPQCrypto --target TestFTIdentity \
+  --target TestFileTransferSession --target TestFileTransferEngine \
+  --target TestFileTransferE2E \
+  --output /tmp/ft-clean --repeat 2 --jobs 4
 ```
 
-Copy the harness to baseline `bc1ef1ed40072d163a781284ea859996e775b104` before
-running it there, and use separate output directories. The source-edit mode
-preserves file contents and restores its timestamp; clean mode uses Ninja's
-five-target dependency closure. Reconfiguration/warmup builds are excluded.
+Use separate output directories on baseline
+`bc1ef1ed40072d163a781284ea859996e775b104` and candidate (the archived JSON
+samples were recorded with the earlier standalone script before its `--target`
+and `--clean` options were folded into `run_build_benchmark.py`). The
+source-edit mode preserves file contents and restores its timestamp; clean mode
+uses Ninja's five-target dependency closure. Reconfiguration/warmup builds are
+excluded.
 The baseline target graph and source inputs were unchanged by the independent
 video reassembly experiment: none of these five targets links the GUI client
 or its receiver regression fixture.
@@ -78,10 +89,14 @@ Full candidate CTest: **42 passed, the same two baseline failures, one
 pre-disabled OverlayTest**, 248.63 s. The E2E transfer suite passed in 240.65 s.
 The remaining engine cases also passed separately on the candidate (61
 invocations). No failing tests or meaningful assertions were disabled. This is
-not a CTest speedup. The eight-source and four-source unity batches were also
-syntax-checked with the actual new target's compiler flags and warnings as
-errors, matching CI's default unity batch size; platform CI execution is still
-required.
+not a CTest speedup. The combined 12-source unity translation unit
+(`unity_0_cxx.cxx`, plus `mocs_compilation.cpp`) was also compiled directly from
+a `-DCMAKE_UNITY_BUILD=ON` Release configure using the project's default
+`CMAKE_UNITY_BUILD_BATCH_SIZE=40`, with its actual compiler command from
+`compile_commands.json` and `-Dwarnings-as-errors=ON` (exit 0, zero warnings;
+all five standalone suites compiled and linked in that unity build, and
+`TestPQCrypto`, `TestFTIdentity`, `TestFileTransferSession`, and
+`TestFileTransferEngine` passed). Cross-platform CI execution is still required.
 
 [Validation summary](file-transfer-validation.json),
 [full clean build](test-support-full-build.log.gz),
