@@ -18,8 +18,8 @@
 	const RELEASES_API = 'https://api.github.com/repos/' + REPOSITORY + '/releases?per_page=30';
 	const DEFAULT_PORT = 64738;
 
-	// Mirrors ReleaseUpdate::assetForPlatform in the client. Where several packages are listed,
-	// the first one a release offers is used; releases gained the macOS disk image later.
+	// Mirrors ReleaseUpdate::assetForPlatform in the client. Of several packages, the first
+	// one in this list that a release has is used; releases gained the macOS disk image later.
 	const PACKAGES = {
 		windows: { assets: ['Mumble-Windows-x64.exe'], label: 'Windows', requires: 'Windows 10 or newer, 64-bit' },
 		macos: {
@@ -81,7 +81,9 @@
 		}
 		query.set('version', '1.2.0');
 		const login = invite.password ? ':' + encodeURIComponent(invite.password) + '@' : '';
-		// The client reads the query with QUrlQuery, which does not treat "+" as a space.
+		// The client reads the query with QUrlQuery::queryItemValue (default PrettyDecoded),
+		// which does not treat "+" as a space and leaves URLSearchParams-encoded punctuation
+		// (such as !, ', (, ), +) percent-encoded until the client reads title with FullyDecoded.
 		return 'mumble://' + login + authority(invite) + channelPath(invite) + '/?'
 			+ query.toString().replace(/\+/g, '%20');
 	}
