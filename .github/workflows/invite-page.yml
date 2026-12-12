@@ -4,11 +4,13 @@ on:
   pull_request:
     paths:
       - 'web/join/**'
+      - 'src/mumble/ReleaseUpdate.cpp'
       - '.github/workflows/invite-page.yml'
   push:
     branches: [master]
     paths:
       - 'web/join/**'
+      - 'src/mumble/ReleaseUpdate.cpp'
       - '.github/workflows/invite-page.yml'
 
 permissions:

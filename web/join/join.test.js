@@ -6,18 +6,23 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const test = require('node:test');
 const join = require('./join.js');
 
 const base = 'https://github.com/densestjarl/mumble/releases/';
-function release(version, prerelease = true, asset = 'Mumble-Windows-x64.exe') {
-	const tag = 'v' + version;
+function taggedRelease(tag, prerelease = true, asset = 'Mumble-Windows-x64.exe') {
 	return {
 		tag_name: tag,
 		draft: false,
 		prerelease,
 		assets: [{ name: asset, state: 'uploaded', browser_download_url: base + 'download/' + tag + '/' + asset }],
 	};
+}
+
+function release(version, prerelease = true, asset = 'Mumble-Windows-x64.exe') {
+	return taggedRelease('v' + version, prerelease, asset);
 }
 
 test('parses host, port, channel and title', () => {
@@ -74,10 +79,11 @@ test('picks the newest complete release and prefers stable ones', () => {
 	assert.equal(join.pickDownload([release('1.7.9')], asset).url, base + 'download/v1.7.9/' + asset[0]);
 });
 
-test('uses the first listed package a release offers', () => {
+test('uses the first package in the list that a release has', () => {
 	const assets = join.PACKAGES.macos.assets;
-	const both = release('1.7.20', true, assets[0]);
-	both.assets.push(release('1.7.20', true, assets[1]).assets[0]);
+	// List the archive before the disk image in the release to confirm PACKAGES order wins.
+	const both = release('1.7.20', true, assets[1]);
+	both.assets.push(release('1.7.20', true, assets[0]).assets[0]);
 	assert.equal(join.pickDownload([both], assets).asset, 'Mumble-macOS-arm64.dmg');
 	assert.equal(join.pickDownload([release('1.7.9', true, assets[1])], assets).asset, 'Mumble-macOS-arm64.zip');
 	// A stable release with only the archive still beats a preview with the disk image.
@@ -88,12 +94,27 @@ test('uses the first listed package a release offers', () => {
 test('ignores drafts, odd tags and foreign download links', () => {
 	const asset = ['Mumble-Windows-x64.exe'];
 	const draft = { ...release('1.7.9'), draft: true };
-	const legacy = { ...release('1.7.9'), tag_name: 'master-preview' };
+	const oddTags = ['master-preview', 'v1.7.100-rc1', 'v1.07.1', 'release-v1.7.200', 'v1.7.9.1']
+		.map((tag) => taggedRelease(tag));
 	const foreign = release('1.7.9');
 	foreign.assets[0].browser_download_url = 'https://evil.example/' + asset[0];
 	const pending = release('1.7.9');
 	pending.assets[0].state = 'new';
-	for (const feed of [[draft], [legacy], [foreign], [pending], [], null, { message: 'rate limit' }, [null]]) {
+	for (const feed of [[draft], ...oddTags.map((item) => [item]), [foreign], [pending], [], null,
+		{ message: 'rate limit' }, [null]]) {
 		assert.equal(join.pickDownload(feed, asset), null);
+	}
+});
+
+test('follows the client update checker', () => {
+	const source = fs.readFileSync(path.join(__dirname, '../../src/mumble/ReleaseUpdate.cpp'), 'utf8');
+	const repoMatch = /QString repository\(\) \{\s*return QStringLiteral\("([^"]+)"\);/.exec(source);
+	assert.ok(repoMatch, 'expected ReleaseUpdate::repository()');
+	assert.equal(join.RELEASES_PAGE, 'https://github.com/' + repoMatch[1] + '/releases');
+	assert.equal(join.RELEASES_API, 'https://api.github.com/repos/' + repoMatch[1] + '/releases?per_page=30');
+	const clientAssets = [...source.matchAll(/return QStringLiteral\("(Mumble-[^"]+)"\);/g)].map((match) => match[1]);
+	assert.ok(clientAssets.length > 0, 'expected client package asset names');
+	for (const name of clientAssets) {
+		assert.ok(Object.values(join.PACKAGES).some((pack) => pack.assets.includes(name)), name);
 	}
 });
