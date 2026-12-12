@@ -83,11 +83,22 @@
 		$('builder-form').addEventListener('input', update);
 		$('builder-form').addEventListener('submit', (event) => event.preventDefault());
 		$('b-copy').addEventListener('click', () => {
-			$('b-link').select();
-			navigator.clipboard.writeText($('b-link').value).then(() => {
+			const link = $('b-link');
+			link.select();
+			const markCopied = () => {
 				$('b-copy').textContent = 'Copied';
 				setTimeout(() => ($('b-copy').textContent = 'Copy link'), 1500);
-			}).catch(() => {});
+			};
+			const fallbackCopy = () => {
+				if (typeof document.execCommand === 'function' && document.execCommand('copy')) {
+					markCopied();
+				}
+			};
+			if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+				navigator.clipboard.writeText(link.value).then(markCopied).catch(fallbackCopy);
+			} else {
+				fallbackCopy();
+			}
 		});
 		$('builder').hidden = false;
 	}
