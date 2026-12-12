@@ -1,0 +1,14 @@
+cc696944a Merge #7516: FIX(client): Fix launch time crash caused by missing SETTINGS_VERSION
+5aa8e0114 FIX(client): Centralize Settings::VERSION and fall back to latest instead of 0
+8a8c095a8 Merge PR #7539: FIX(client): Use kbit/s for audio input quality
+a576d6dba Merge PR #7532: FIX(server): Fix inverted user check in setTexture and getTexture
+ca092bfa4 Merge PR #7541: FIX(server): UserState message processing fixes
+8a3c347d4 FIX(server): Reject self-only state changes before other checks
+1051f779c FIX(server): Ignore certificate hashes sent by clients
+fa2cd6fef FIX(server): Ignore comment and texture hashes sent by clients
+427154ba9 FIX(server): Don't forward temporary access tokens to other users
+aba932d9f FIX(server): Disallow changing other user's volume adjustments
+8d441811f TRANSLATION: Update translation files
+992a1d889 FIX(client): Use kbit/s for audio input quality
+2befe3823 FIX(server): Fix inverted user check in setTexture and getTexture
+318cd2c73 FIX(client): Treat malformed settings as a load failure

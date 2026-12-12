@@ -353,7 +353,7 @@ void FileTransferManager::handleControlMessage(const MumbleProto::FileTransferCo
 	}
 	const qint64 charge   = static_cast< qint64 >(msg.payload().size());
 	const qint64 previous = m_inboundBytes->fetch_add(charge);
-	if (charge > 64 * 1024 || previous + charge > 8 * 1024 * 1024 + 64 * 1024) {
+	if (charge > PQFT::MaxControlPayload || previous + charge > 8 * 1024 * 1024 + PQFT::MaxControlPayload) {
 		m_inboundBytes->fetch_sub(charge);
 		return;
 	}
