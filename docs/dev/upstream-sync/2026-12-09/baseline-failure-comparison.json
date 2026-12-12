@@ -1,0 +1,21 @@
+{
+  "previous_failure_sites": [
+    "TestChatWebM::audioPlaybackAdvancesClockAndResumes",
+    "TestChatWebM::loopsAfterEnd",
+    "TestChatWebM::pauseResumeKeepsFrameSchedule",
+    "TestChatWebM::resumeAtClipEndRestartsImmediately",
+    "TestFileTransferEngine::selectedPinSurvivesCacheRemoval",
+    "TestServerResolver::simpleSrv",
+    "TestServerResolver::srvCustomPort"
+  ],
+  "current_failure_sites": [
+    "TestChatWebM::audioPlaybackAdvancesClockAndResumes",
+    "TestChatWebM::loopsAfterEnd",
+    "TestChatWebM::pauseResumeKeepsFrameSchedule",
+    "TestChatWebM::resumeAtClipEndRestartsImmediately",
+    "TestFileTransferEngine::selectedPinSurvivesCacheRemoval",
+    "TestServerResolver::simpleSrv",
+    "TestServerResolver::srvCustomPort"
+  ],
+  "new_failure_sites": []
+}

@@ -57,11 +57,13 @@ signals:
 	void frameDecoded(quint32 senderSession, QImage frame);
 
 private:
+	friend class TestScreenShareReceiver;
 #ifdef USE_SCREEN_SHARING
 	struct PendingFrame {
-		quint32 fragmentCount = 0;
+		quint32 fragmentCount     = 0;
+		quint32 receivedFragments = 0;
 		std::vector< QByteArray > fragments;
-		std::size_t receivedBytes      = 0;
+		std::size_t receivedBytes     = 0;
 		bool isKeyFrame               = false;
 		quint32 width                 = 0;
 		quint32 height                = 0;
@@ -84,7 +86,6 @@ private:
 		SwsContext *swsCtx            = nullptr;
 		int swsWidth                  = 0;
 		int swsHeight                 = 0;
-		MumbleUDP::Video::Codec codec = MumbleUDP::Video::H264;
 		/// Drop P-frames until the decoder has seen at least one IDR keyframe.
 		bool gotKeyFrame = false;
 	};
@@ -92,8 +93,8 @@ private:
 
 	bool ensureDecoder(quint32 session, MumbleUDP::Video::Codec codec);
 	void destroyDecoder(quint32 session);
-	void decodeCompleteFrame(quint32 session, const QByteArray &encodedData, quint32 width, quint32 height,
-							 bool isKeyFrame, MumbleUDP::Video::Codec codec);
+	void decodeCompleteFrame(quint32 session, const QByteArray &encodedData, bool isKeyFrame,
+							 MumbleUDP::Video::Codec codec);
 #endif
 };
 

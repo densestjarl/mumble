@@ -1,0 +1,10 @@
+{
+  "sha": "dfbac8d3d9c967003e74b4ffc5610f7d45e8f666",
+  "label": "official stable v1.5.939",
+  "source_clean": true,
+  "configuration": "Linux Debug Qt5 client/server; non-unity, warnings-as-errors on; plugins/tests/overlay cross-compile/LTO off",
+  "binaries": {
+    "mumble": "9209b2d3382a0cf63ad9a4667e698866669579ff2baa3ddb0b97110ce6253670",
+    "mumble-server": "1f3480a0c60681f49cdd97ca31fbc6480852b53836e5758bb0c05352e4ee952b"
+  }
+}

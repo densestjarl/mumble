@@ -1087,7 +1087,7 @@ static void impl_Server_getConf(const ::MumbleServer::AMD_Server_getConfPtr cb, 
 		cb->ice_exception(WriteOnlyException());
 	} else {
 		std::string conf;
-		server->m_dbWrapper.getConfigurationTo(static_cast< unsigned int >(server_id), key, conf);
+		meta->dbWrapper.getConfigurationTo(static_cast< unsigned int >(server_id), key, conf);
 		cb->ice_response(iceString(conf));
 	}
 
@@ -1104,7 +1104,7 @@ static void impl_Server_getAllConf(const ::MumbleServer::AMD_Server_getAllConfPt
 	::MumbleServer::ConfigMap cm;
 
 	std::vector< std::pair< std::string, std::string > > configs =
-		server->m_dbWrapper.getAllConfigurations(static_cast< unsigned int >(server_id));
+		meta->dbWrapper.getAllConfigurations(static_cast< unsigned int >(server_id));
 	for (const std::pair< std::string, std::string > &currentConf : configs) {
 		if (currentConf.first == "key" || currentConf.first == "passphrase") {
 			continue;
@@ -1123,9 +1123,9 @@ static void impl_Server_setConf(const ::MumbleServer::AMD_Server_setConfPtr cb, 
 
 	VERIFY_DB_NOT_IN_READONLY;
 	NEED_SERVER_EXISTS;
-	server->m_dbWrapper.setConfiguration(static_cast< unsigned int >(server_id), key, value);
+	meta->dbWrapper.setConfiguration(static_cast< unsigned int >(server_id), key, value);
 
-	{
+	if (server) {
 		QWriteLocker wl(&server->qrwlVoiceThread);
 		server->setLiveConf(u8(key), u8(value));
 	}
@@ -1141,7 +1141,7 @@ static void impl_Server_setSuperuserPassword(const ::MumbleServer::AMD_Server_se
 
 	VERIFY_DB_NOT_IN_READONLY;
 	NEED_SERVER_EXISTS;
-	server->m_dbWrapper.setSuperUserPassword(static_cast< unsigned int >(server_id), pw);
+	meta->dbWrapper.setSuperUserPassword(static_cast< unsigned int >(server_id), pw);
 	cb->ice_response();
 
 	ICE_IMPL_END
@@ -1157,8 +1157,8 @@ static void impl_Server_getLog(const ::MumbleServer::AMD_Server_getLogPtr cb, in
 
 	::MumbleServer::LogList ll;
 
-	std::vector< mumble::server::db::DBLogEntry > dblog = server->m_dbWrapper.getLogs(
-		static_cast< unsigned int >(server_id), static_cast< unsigned int >(min), max - min);
+	std::vector< mumble::server::db::DBLogEntry > dblog =
+		meta->dbWrapper.getLogs(static_cast< unsigned int >(server_id), static_cast< unsigned int >(min), max - min);
 	for (const mumble::server::db::DBLogEntry &entry : dblog) {
 		::MumbleServer::LogEntry le;
 		logToLog(entry, le);
@@ -1176,7 +1176,7 @@ static void impl_Server_getLogLen(const ::MumbleServer::AMD_Server_getLogLenPtr 
 	VERIFY_DB_NOT_IN_READONLY;
 	NEED_SERVER_EXISTS;
 
-	std::size_t len = server->m_dbWrapper.getLogSize(static_cast< unsigned int >(server_id));
+	std::size_t len = meta->dbWrapper.getLogSize(static_cast< unsigned int >(server_id));
 	cb->ice_response(static_cast< Ice::Int >(len));
 
 	ICE_IMPL_END
@@ -1629,12 +1629,16 @@ static void impl_Server_getACL(const ::MumbleServer::AMD_Server_getACLPtr cb, in
 			p = nullptr;
 	}
 
-	bool inherit = channel->bInheritACL;
+	bool inherit                    = channel->bInheritACL;
+	const QSet< QString > allgroups = ::Group::groupNames(channel);
 
 	while (!chans.isEmpty()) {
 		p = chans.pop();
 		for (::ChanACL *acl : p->qlACL) {
 			if ((p == channel) || (acl->bApplySubs)) {
+				if (!acl->qsGroup.isEmpty() && !server->validateGroupACL(acl->qsGroup, allgroups)) {
+					continue;
+				}
 				::MumbleServer::ACL ma;
 				ACLtoACL(acl, ma);
 				if (p != channel)
@@ -1644,9 +1648,8 @@ static void impl_Server_getACL(const ::MumbleServer::AMD_Server_getACLPtr cb, in
 		}
 	}
 
-	p                              = channel->cParent;
-	const QSet< QString > allnames = ::Group::groupNames(channel);
-	for (const QString &name : allnames) {
+	p = channel->cParent;
+	for (const QString &name : allgroups) {
 		::Group *g  = channel->qhGroups.value(name);
 		::Group *pg = p ? ::Group::getGroup(p, name) : nullptr;
 		if (!g && !pg)
@@ -1734,7 +1737,13 @@ static void impl_Server_setACL(const ::MumbleServer::AMD_Server_setACLPtr cb, in
 
 			g->qsTemporary = hOldTemp.value(name);
 		}
+
+		const QSet< QString > allgroups = ::Group::groupNames(channel);
+
 		for (const ::MumbleServer::ACL &ai : acls) {
+			if (!ai.group.empty() && !server->validateGroupACL(u8(ai.group), allgroups)) {
+				continue;
+			}
 			::ChanACL *acl  = new ChanACL(channel);
 			acl->bApplyHere = ai.applyHere;
 			acl->bApplySubs = ai.applySubs;
@@ -1930,7 +1939,7 @@ static void impl_Server_getTexture(const ::MumbleServer::AMD_Server_getTexturePt
 
 	NEED_SERVER;
 
-	if (!server->getRegisteredUserName(userid).isEmpty()) {
+	if (server->getRegisteredUserName(userid).isEmpty()) {
 		cb->ice_exception(InvalidUserException());
 		return;
 	}
@@ -1955,7 +1964,7 @@ static void impl_Server_setTexture(const ::MumbleServer::AMD_Server_setTexturePt
 	VERIFY_DB_NOT_IN_READONLY;
 	NEED_SERVER;
 
-	if (!server->getRegisteredUserName(userid).isEmpty()) {
+	if (server->getRegisteredUserName(userid).isEmpty()) {
 		cb->ice_exception(InvalidUserException());
 		return;
 	}

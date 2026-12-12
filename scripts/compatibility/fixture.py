@@ -82,6 +82,7 @@ class Peer:
         self.stop = False
         self.session = None
         self.users, self.channels, self.texts, self.errors = {}, {}, [], []
+        self.ping_timestamps = set()
         self.received = 0
         self.thread = threading.Thread(target=self.collect)
         self.thread.start()
@@ -125,7 +126,9 @@ class Peer:
                         break
                     payload, buffer = buffer[6:6 + size], buffer[6 + size:]
                     self.received += 1
-                    if kind == 5:
+                    if kind == 3:
+                        self.ping_timestamps.add(self.proto.Ping.FromString(payload).timestamp)
+                    elif kind == 5:
                         self.session = self.proto.ServerSync.FromString(payload).session
                     elif kind == 7:
                         msg = self.proto.ChannelState.FromString(payload)

@@ -1,0 +1,114 @@
+cc696944a Merge #7516: FIX(client): Fix launch time crash caused by missing SETTINGS_VERSION
+5aa8e0114 FIX(client): Centralize Settings::VERSION and fall back to latest instead of 0
+8a8c095a8 Merge PR #7539: FIX(client): Use kbit/s for audio input quality
+a576d6dba Merge PR #7532: FIX(server): Fix inverted user check in setTexture and getTexture
+ca092bfa4 Merge PR #7541: FIX(server): UserState message processing fixes
+8a3c347d4 FIX(server): Reject self-only state changes before other checks
+1051f779c FIX(server): Ignore certificate hashes sent by clients
+fa2cd6fef FIX(server): Ignore comment and texture hashes sent by clients
+427154ba9 FIX(server): Don't forward temporary access tokens to other users
+aba932d9f FIX(server): Disallow changing other user's volume adjustments
+8d441811f TRANSLATION: Update translation files
+992a1d889 FIX(client): Use kbit/s for audio input quality
+2befe3823 FIX(server): Fix inverted user check in setTexture and getTexture
+0d30a6da8 Merge PR #7415: FIX: Race conditions around UDP encryption (client and server)
+783dfcfa7 Merge PR #7529: REFAC(shared): Remove redundant Net{.cpp,.h}
+9a5b10277 REFAC(shared): Remove unused Net{.cpp,.h}
+21a327401 REFAC(shared): Named constant for default port number
+ae09c011b REFAC(shared): Add missing <QMap> header
+4debc6eb5 Merge PR #7521: FIX(server): Escape the hyphen in the default name patterns
+fd5dad42c Merge PR #7517: FIX(client): Iterate over a copy in UserModel::removeAll/removeChannel
+e8ea23d55 FIX(client): Iterate over a copy in UserModel::removeAll/removeChannel
+35cb8d2c1 DOCS(server): Show the current default username pattern in the ini
+45e34c10d FIX(server): Escape the hyphen in the default name patterns
+0e2a06547 Merge PR #7501: FIX(windows): update mingw typedef to latest version
+c838263dc Merge PR #7500: FIX: use _WIN32 to accomodate for mingw
+1e06c0feb FIX(windows): update mingw typedef to latest version
+c4a93baa8 FIX: use _WIN32 to accomodate for mingw
+909225328 Merge PR #7452: Translations update from Hosted Weblate
+a9c5aef7e TRANSLATION: Update Swedish translation
+114a51ee0 TRANSLATION: Update English (United Kingdom) translation
+78648795a TRANSLATION: Update Portuguese (Brazil) translation
+9c9c18c6e Merge PR #7524: CI: Install latest LLVM on Windows
+5d85a327a CI: Install latest LLVM on Windows
+28c1373f6 Merge PR #7503: FIX(mumble): undefined nullptr_t
+933440c4d Merge PR #7502: FIX(build): add missing libraries for mingw
+318cd2c73 FIX(client): Treat malformed settings as a load failure
+263fa3dc3 Merge PR #7471: FIX(server): Update existing groups instead of purging on msgACL
+56b0c474d BUILD(mumble): add missing cstddef
+ae8b38a54 REFAC(mumble): undefined nullptr
+886caaf49 Merge PR #7504: FIX(server): Password-authentication issues
+8ff15c211 Merge PR #7505: FIX(db): Postgresql extension + schema issues
+1ab6407a7 FIX(server): Consistently enforce SuperUser requires password
+31c81db70 FIX(db): Consistently restrict queries to current schema
+2fd567195 FIX(db): Handle cases in which current schema != public
+3ac4d8453 FIX(db): Handle errors w.r.t. extension installation better
+dd08cecb9 DOCS(server): Remove duplicate comment
+a57741072 FIX(server): Don't fail auth due to inapplicable PW
+1714ca71e FIX(server): Properly enforce PW-based auth for SuperUser
+4a9c228d2 FIX(build): add missing libraries for mingw
+abb803cf0 Merge PR #7464: Add "arch" to VersionCheck parameters, replace Win* with "Windows"
+8c538851b Merge PR #7405: FIX(shared): Check TCP packet length before buffering the body
+5d91b26d5 FIX(ice): Apply group ACL validation on setACL and getACL in ICE implementation
+bed90f91e FIX(server): Drop ACLs from query, if their groups have been removed
+e49aa4268 FIX(server): Fix crash when trying to add ACL with unknown group
+7b7be62a4 FIX(server): Correctly deal with certificate hash ($) ACLs
+bae60b1be Merge PR #7487: FIX(server): Use meta->db in ICE when active server is not required
+c274fb87b FIX(server): Use meta->db in ICE when active server is not required
+940616ca2 Merge PR #7483: FIX(server): Prevent server startup if (self-signed) certificate is empty
+a75276796 FIX(server): Prevent server startup if (self-signed) certificate is empty
+d62333caa Merge PR #7479: FIX(plugins): add missing exception include
+1c8533627 Merge PR #7455: BUILD(murmur): Fix sfinae-incomplete warnings with GCC 16
+73eead150 FIX(plugins): add missing exception include
+76425c831 Merge PR #7477: FIX(database): add missing exception include
+00c988743 FIX(database): add missing exception include
+540f16fc5 REFAC: Add validateGroupACL method to Server for convenience
+64a18fd1f FIX(server): Update existing groups instead of purging on msgACL
+08ac9b7ee Merge PR #7473: FIX(macos-client): request local network permission
+13594ad60 FIX(macos-client): request local network permission
+1baeccd8b Merge PR #7469: FIX(ipc): Append UID at the end of fallback runtime directory
+e7d5aed4c FIX(ipc): Append UID at the end of fallback runtime directory
+704d1f4e3 Merge PR #7466: FIX(ipc): Fall back to temp directory when XDG_RUNTIME_DIR is not set
+a1886d581 FIX(ipc): Add current user UID at the end of Unix fallback directory
+bcae93761 FIX(ipc): Fall back to temp directory when XDG_RUNTIME_DIR is not set
+d18515898 REFAC: Switch to string "Windows" from "Win32" and "WinX64" in VersionCheck
+d64c39b29 FEAT(client): Add "arch" query param to VersionCheck.cpp
+d4e96f651 Merge PR #7457: BUILD: Find protobuf in config mode
+be323b222 Merge PR #7453: DOCS: Add missing dependencies for macOS build instructions
+d706fd5b9 Merge PR #7454: REFAC(macos): Replace deprecated Q_OS_MAC macro with Q_OS_MACOS
+23b6c6638 Merge PR #7458: FIX(client): Use codesign to "ad-hoc" sign the app bundle on macOS
+9a1690940 DOCS: Add missing dependencies for macOS build instructions
+dea203144 BUILD: Find protobuf in config mode
+7fb765024 CI: Build and publish .dmg file for macos runs
+301dc3714 FIX(client): Use codesign to "ad-hoc" sign the app bundle on macOS
+df5fda6d1 Merge PR #7456: CI: Restore static Linux builds and reduce number of jobs
+b1321d19f CI(ga): Save ccache archive only for master branch
+0c1e5755d BUILD(cmake): Remove sfinae-incomplete warning demotion
+97c07d3e5 CI(ga): Get rid of CodeQL
+72096c8c4 CI(ga): Reduce number of build variants
+2b04c3cc9 CI(ga): Restore static Linux builds
+5d20cef87 MAINT: Simplify build matrix for GitHub Actions
+2632ed16c REFAC(macos): Replace deprecated Q_OS_MAC macro with Q_OS_MACOS
+64eebdbed BUILD(murmur): Fix sfinae-incomplete warnings with GCC 16
+162f42805 Merge PR #7410: Translations update from Hosted Weblate
+e1ded8781 TRANSLATION: Update Chinese (Simplified Han script) translation
+2a6d64a69 TRANSLATION: Update Finnish translation
+89aeee70b TRANSLATION: Update French translation
+6a7529470 TRANSLATION: Update Italian translation
+e0a92d513 TRANSLATION: Update Polish translation
+e99701dce TRANSLATION: Update Hungarian translation
+a04ac0a78 TRANSLATION: Update English (United Kingdom) translation
+7c3050208 TRANSLATION: Update Russian translation
+5639ccb83 TRANSLATION: Update German translation
+39c9fdd26 TRANSLATION: Update Portuguese (Brazil) translation
+d5affa6d8 TRANSLATION: Update Turkish translation
+fcde49380 Merge PR #7442: FEAT(positional-audio): Plugin for Remnant II
+3fd00bcae Merge PR #7443: FIX(positional-audio): Support Teardown 2.1.0
+344b808af Merge PR #7444: FIX(positional-audio): Update Grounded plugin author
+6f44917f1 FIX(positional-audio): Update Grounded plugin author
+1e52d3552 FIX(positional-audio): Support Teardown 2.1.0
+b8f7a72a3 FEAT(positional-audio): Plugin for Remnant II
+16b1d21a9 FIX(shared): Check TCP packet length before buffering the body
+4aec648d7 FIX(server): Give each thread its own UDP encryption buffer
+98c0f3b6c FIX(client): Guard the UDP crypt state against concurrent access
+0e89bbbd7 FIX(client): Guard UDP encryption buffer against concurrent senders
