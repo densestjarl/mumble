@@ -11,8 +11,6 @@
 #include "PQFileTransfer/PQFTConstants.h"
 #include "PQFileTransfer/crypto/CryptoUtils.h"
 
-class QString;
-
 namespace PQFT {
 
 /// Argon2id cost parameters as they travel (signed) inside the manifest.
@@ -21,8 +19,6 @@ struct Argon2Params {
 	quint32 timeCost     = Argon2DefaultTimeCost;
 	quint32 memoryKiB    = Argon2DefaultMemoryKiB;
 	quint32 parallelism  = Argon2DefaultParallelism;
-
-	bool operator==(const Argon2Params &other) const = default;
 
 	/// True when within the accepted [MIN, MAX] window (fail closed both ways).
 	bool withinBounds() const;

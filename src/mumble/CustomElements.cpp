@@ -96,9 +96,9 @@ void LogTextBrowser::mousePressEvent(QMouseEvent *event) {
 }
 
 void LogTextBrowser::mouseMoveEvent(QMouseEvent *event) {
-	const QTextImageFormat format = imageFormatAt(event->pos());
-	bool overChatVideo             = false;
+	bool overChatVideo = false;
 #ifdef USE_CHAT_WEBM
+	const QTextImageFormat format = imageFormatAt(event->pos());
 	if (format.isValid()) {
 		if (const LogDocument *document = qobject_cast< LogDocument * >(this->document())) {
 			overChatVideo = document->isChatVideo(QUrl(format.name()));

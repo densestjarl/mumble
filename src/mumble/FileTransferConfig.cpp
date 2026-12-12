@@ -5,7 +5,6 @@
 
 #include "FileTransferConfig.h"
 
-#include "MainWindow.h"
 #include "PQFileTransfer/engine/FileTransferManager.h"
 #include "PQFileTransfer/widgets/FileTransferDialogs.h"
 #include "Global.h"
@@ -13,6 +12,7 @@
 #include <QFileDialog>
 #include <QInputDialog>
 #include <QMessageBox>
+#include <QStandardPaths>
 
 static ConfigWidget *FileTransferConfigNew(Settings &st) {
 	return new FileTransferConfig(st);

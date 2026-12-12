@@ -1335,9 +1335,6 @@ void MainWindow::msgSuggestConfig(const MumbleProto::SuggestConfig &msg) {
 }
 
 void MainWindow::msgFileTransferControl(const MumbleProto::FileTransferControl &msg) {
-	// Defensive stub: ServerHandler::message intercepts FileTransferControl before
-	// anything is posted to the GUI thread, so reaching this handler means the
-	// interception path is broken.
 #ifdef USE_FILE_SHARING
 	if (Global::get().fileTransferManager)
 		Global::get().fileTransferManager->handleControlMessage(msg);

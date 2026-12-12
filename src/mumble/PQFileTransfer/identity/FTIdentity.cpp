@@ -9,6 +9,7 @@
 #include "PQFileTransfer/crypto/CanonicalCBOR.h"
 #include "PQFileTransfer/crypto/SigMLDSA65.h"
 
+#include <QDate>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QVariant>
@@ -270,17 +271,7 @@ bool FileTransferIdentity::createDeviceIdentity() {
 	if (!sig.isValid() || !sig.keypair(publicKey, secretKey))
 		return false;
 
-	const SecureBytes kek = SecureBytes::random(KeySize);
-	QByteArray sealed;
-	QString marker;
-	if (kek.size() != KeySize || !sealDeviceKey(sealed, marker, kek.toByteArray()))
-		return false;
-
-	const QByteArray nonce = randomBytes(NonceSize);
-	QByteArray wrapped;
-	if (!aesGcmEncrypt(wrapped, kek.toByteArray(), nonce, secretKey.toByteArray(), identityFingerprint(publicKey)))
-		return false;
-	if (!storeWrapped(true, publicKey, wrapped, sealed, nonce, marker))
+	if (!wrapAndStoreWithDevice(true, publicKey, secretKey))
 		return false;
 
 	m_publicKey = publicKey;
@@ -301,21 +292,7 @@ bool FileTransferIdentity::createIdentity(const QString &passphrase) {
 	if (!sig.isValid() || !sig.keypair(publicKey, secretKey))
 		return false;
 
-	const QByteArray salt  = randomBytes(Argon2SaltSize);
-	const QByteArray nonce = randomBytes(NonceSize);
-	const Argon2Params params;
-
-	QByteArray passphraseBytes = passphrase.toUtf8();
-	SecureBytes kek;
-	if (!argon2idDerive(kek, passphraseBytes, salt, params)) {
-		return false;
-	}
-
-	QByteArray wrapped;
-	if (!aesGcmEncrypt(wrapped, kek.toByteArray(), nonce, secretKey.toByteArray(), identityFingerprint(publicKey))) {
-		return false;
-	}
-	if (!storeWrapped(true, publicKey, wrapped, salt, nonce, argon2ParamsString(params)))
+	if (!wrapAndStoreWithPassphrase(true, publicKey, secretKey, passphrase))
 		return false;
 
 	m_publicKey = publicKey;
@@ -416,32 +393,7 @@ bool FileTransferIdentity::sign(QByteArray &signature, const QByteArray &message
 	return sig.isValid() && sig.sign(signature, m_secretKey, message, context);
 }
 
-bool FileTransferIdentity::changePassphrase(const QString &newPassphrase) {
-	if (!m_unlocked || newPassphrase.size() < MinPasswordLength)
-		return false;
-
-	const QByteArray salt  = randomBytes(Argon2SaltSize);
-	const QByteArray nonce = randomBytes(NonceSize);
-	const Argon2Params params;
-
-	QByteArray passphraseBytes = newPassphrase.toUtf8();
-	SecureBytes kek;
-	if (!argon2idDerive(kek, passphraseBytes, salt, params)) {
-		return false;
-	}
-
-	QByteArray wrapped;
-	if (!aesGcmEncrypt(wrapped, kek.toByteArray(), nonce, m_secretKey.toByteArray(),
-					   identityFingerprint(m_publicKey))) {
-		return false;
-	}
-	return storeWrapped(false, m_publicKey, wrapped, salt, nonce, argon2ParamsString(params));
-}
-
-bool FileTransferIdentity::removePassphrase() {
-	if (!m_unlocked)
-		return false;
-
+bool FileTransferIdentity::wrapAndStoreWithDevice(bool insert, const QByteArray &pubkey, const SecureBytes &secretKey) {
 	const SecureBytes kek = SecureBytes::random(KeySize);
 	QByteArray sealed;
 	QString marker;
@@ -450,9 +402,42 @@ bool FileTransferIdentity::removePassphrase() {
 
 	const QByteArray nonce = randomBytes(NonceSize);
 	QByteArray wrapped;
-	if (!aesGcmEncrypt(wrapped, kek.toByteArray(), nonce, m_secretKey.toByteArray(), identityFingerprint(m_publicKey)))
+	if (!aesGcmEncrypt(wrapped, kek.toByteArray(), nonce, secretKey.toByteArray(), identityFingerprint(pubkey)))
 		return false;
-	return storeWrapped(false, m_publicKey, wrapped, sealed, nonce, marker);
+	return storeWrapped(insert, pubkey, wrapped, sealed, nonce, marker);
+}
+
+bool FileTransferIdentity::wrapAndStoreWithPassphrase(bool insert, const QByteArray &pubkey,
+													  const SecureBytes &secretKey, const QString &passphrase) {
+	const QByteArray salt  = randomBytes(Argon2SaltSize);
+	const QByteArray nonce = randomBytes(NonceSize);
+	const Argon2Params params;
+
+	QByteArray passphraseBytes = passphrase.toUtf8();
+	SecureBytes kek;
+	if (!argon2idDerive(kek, passphraseBytes, salt, params)) {
+		return false;
+	}
+
+	QByteArray wrapped;
+	if (!aesGcmEncrypt(wrapped, kek.toByteArray(), nonce, secretKey.toByteArray(), identityFingerprint(pubkey))) {
+		return false;
+	}
+	return storeWrapped(insert, pubkey, wrapped, salt, nonce, argon2ParamsString(params));
+}
+
+bool FileTransferIdentity::changePassphrase(const QString &newPassphrase) {
+	if (!m_unlocked || newPassphrase.size() < MinPasswordLength)
+		return false;
+
+	return wrapAndStoreWithPassphrase(false, m_publicKey, m_secretKey, newPassphrase);
+}
+
+bool FileTransferIdentity::removePassphrase() {
+	if (!m_unlocked)
+		return false;
+
+	return wrapAndStoreWithDevice(false, m_publicKey, m_secretKey);
 }
 
 bool FileTransferIdentity::deleteIdentity() {

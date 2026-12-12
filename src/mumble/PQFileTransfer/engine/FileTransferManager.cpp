@@ -16,7 +16,6 @@
 #include <QThread>
 #include <climits>
 
-#include <algorithm>
 #include <utility>
 
 FileTransferManager::FileTransferManager(QObject *parent) : QObject(parent) {
@@ -50,26 +49,7 @@ FileTransferManager::~FileTransferManager() {
 }
 
 void FileTransferManager::setupEngineTransports() {
-	// Engine pin lookups run on the worker thread against the cache
-	PQFT::FileTransferEngine *engine         = m_engine;
-	QMutex *cacheMutex                       = &m_pinCacheMutex;
-	QHash< unsigned int, QByteArray > *cache = &m_pinCache;
-	engine->setPinLookup([cacheMutex, cache](unsigned int peerSession) -> QByteArray {
-		QMutexLocker lock(cacheMutex);
-		return cache->value(peerSession);
-	});
-
-	engine->setPeerNameLookup([this](unsigned int peerSession) {
-		QMutexLocker lock(&m_pinCacheMutex);
-		return m_peerNameCache.value(peerSession);
-	});
-
-	engine->setPeerLookup([this](unsigned int session) {
-		QMutexLocker lock(&m_pinCacheMutex);
-		return PQFT::FileTransferEngine::PeerSnapshot{ m_peerNameCache.value(session), m_pinCache.value(session),
-													   m_peerNameCache.contains(session)
-														   && !m_unavailablePeers.contains(session) };
-	});
+	PQFT::FileTransferEngine *engine = m_engine;
 
 	connect(
 		engine, &PQFT::FileTransferEngine::firstContactRetired, this,
@@ -116,12 +96,8 @@ void FileTransferManager::setupEngineTransports() {
 						|| info.state == PQFT::FTTransferInfo::State::Aborted) {
 						m_activeReceived.remove(info.transferId);
 						m_inboundRejected.remove(info.transferId);
-					}
-					if (info.state == PQFT::FTTransferInfo::State::Ready
-						|| info.state == PQFT::FTTransferInfo::State::Saved
-						|| info.state == PQFT::FTTransferInfo::State::Failed
-						|| info.state == PQFT::FTTransferInfo::State::Aborted)
 						m_savesInFlight.remove(info.transferId);
+					}
 					const auto rejected = m_rejectedReceived.constFind(info.transferId);
 					if (rejected != m_rejectedReceived.constEnd()) {
 						if (info.state == PQFT::FTTransferInfo::State::Saved) {
@@ -489,7 +465,7 @@ bool FileTransferManager::hasUsableIdentity() const {
 }
 
 void FileTransferManager::pushIdentityToEngine() {
-	if (!m_engine || !m_identity || !m_identity->isUnlocked()) {
+	if (!m_identity || !m_identity->isUnlocked()) {
 		return;
 	}
 	FileTransferIdentity *id = m_identity.get();
@@ -570,7 +546,7 @@ bool FileTransferManager::sendRecipientStillCurrent(const SendRecipient &recipie
 bool FileTransferManager::startSend(const QString &filePath, const QString &mimeType, bool passwordMode,
 									const QByteArray &password, const QList< SendRecipient > &recipients) {
 	m_lastSendError.clear();
-	if (!hasUsableIdentity() || m_engine == nullptr || !Global::get().s.bFTEnabled || !m_relaySupported) {
+	if (!hasUsableIdentity() || !Global::get().s.bFTEnabled || !m_relaySupported) {
 		return false;
 	}
 	QHash< unsigned int, QByteArray > sessions;
@@ -587,16 +563,14 @@ bool FileTransferManager::startSend(const QString &filePath, const QString &mime
 	}
 	if (recipients.size() > 64)
 		return false;
-	for (const auto &active : m_sendSelections)
-		for (const SendRecipient &existing : active)
-			for (const SendRecipient &recipient : recipients)
-				if (existing.session == recipient.session) {
-					m_lastSendError =
-						tr("A transfer to %1 is already pending. Wait for it to finish or cancel it before "
-						   "sending another file.")
-							.arg(recipient.name);
-					return false; // The peer has one pre-manifest handshake slot.
-				}
+	for (const SendRecipient &recipient : recipients) {
+		if (hasPendingSendTo(recipient.session)) {
+			m_lastSendError = tr("A transfer to %1 is already pending. Wait for it to finish or cancel it before "
+								 "sending another file.")
+								  .arg(recipient.name);
+			return false; // The peer has one pre-manifest handshake slot.
+		}
+	}
 	const qint64 fileSize = QFileInfo(filePath).size();
 	if (fileSize <= 0)
 		return false;
@@ -614,14 +588,10 @@ bool FileTransferManager::startSend(const QString &filePath, const QString &mime
 
 	refreshPinCache();
 
-	const QString path = filePath;
-	const QString mime = mimeType;
-	const bool pwMode  = passwordMode;
-	QByteArray pw      = password;
 	QMetaObject::invokeMethod(
 		m_engine,
-		[this, path, mime, pwMode, pw, sessions, names, sendContext]() {
-			if (!m_engine->startSend(path, mime, pwMode, pw, sessions, names, sendContext))
+		[this, filePath, mimeType, passwordMode, password, sessions, names, sendContext]() {
+			if (!m_engine->startSend(filePath, mimeType, passwordMode, password, sessions, names, sendContext))
 				forwardEngineEvent([this, sendContext]() {
 					m_sendSelections.remove(sendContext);
 					emit sendSlotsChanged();
@@ -675,9 +645,9 @@ void FileTransferManager::saveTransferAs(const QByteArray &transferId, const QSt
 }
 
 void FileTransferManager::providePassword(const QByteArray &transferId, const QByteArray &password) {
-	QByteArray pw = password;
 	QMetaObject::invokeMethod(
-		m_engine, [this, transferId, pw]() { m_engine->providePassword(transferId, pw); }, Qt::QueuedConnection);
+		m_engine, [this, transferId, password]() { m_engine->providePassword(transferId, password); },
+		Qt::QueuedConnection);
 }
 
 bool FileTransferManager::resolveFirstContact(unsigned int peerSession, const QByteArray &shownFingerprint,
@@ -844,19 +814,17 @@ void FileTransferManager::disconnectCleanup() {
 
 void FileTransferManager::resetTransfers() {
 	const quint64 generation = ++m_connectionGeneration;
-	if (m_engine) {
-		QMetaObject::invokeMethod(
-			m_engine,
-			[this, generation]() {
-				// Aborted state updates belong to this cleanup, while prompts
-				// queued before invalidation retain their obsolete generation.
-				m_engineGeneration = generation;
-				m_engine->abortAll();
-				m_engine->setTransport({}, {});
-				m_engine->setTargetedChunkTransport({});
-			},
-			Qt::QueuedConnection);
-	}
+	QMetaObject::invokeMethod(
+		m_engine,
+		[this, generation]() {
+			// Aborted state updates belong to this cleanup, while prompts
+			// queued before invalidation retain their obsolete generation.
+			m_engineGeneration = generation;
+			m_engine->abortAll();
+			m_engine->setTransport({}, {});
+			m_engine->setTargetedChunkTransport({});
+		},
+		Qt::QueuedConnection);
 	for (const auto &pending : m_contactRequests)
 		emit firstContactCancelled(pending.promptToken);
 	m_pendingFirstContact.clear();
@@ -980,8 +948,6 @@ PQFT::FileTransferEngine::Config FileTransferManager::engineConfig() const {
 }
 
 void FileTransferManager::applyEngineConfig() {
-	if (!m_engine)
-		return;
 	const Settings &s = Global::get().s;
 	const auto config = engineConfig();
 	QMetaObject::invokeMethod(m_engine, [this, config]() { m_engine->setConfig(config); }, Qt::QueuedConnection);
@@ -1017,8 +983,6 @@ void FileTransferManager::configureRelay(const MumbleProto::ServerConfig &config
 	if (config.has_max_file_transfer_size())
 		m_relayMaxSize = config.max_file_transfer_size();
 	applyEngineConfig();
-	// applyEngineConfig() returns early without an engine; capability still has to be published.
-	updateAvailability();
 }
 
 QString FileTransferManager::sendAvailabilityError() const {

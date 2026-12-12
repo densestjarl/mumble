@@ -179,9 +179,8 @@ QImage renderFileCard(const FTTransferInfo &info, int width, qreal dpr) {
 		painter.setPen(Qt::NoPen);
 		painter.setBrush(QColor(0x3a, 0x3f, 0x47));
 		painter.drawRoundedRect(QRect(textX, barY, barWidth, ProgressBarHeight), 3, 3);
-		const double fraction = info.fileSize > 0
-			? qBound(0.0, static_cast< double >(info.bytesDone) / static_cast< double >(info.fileSize), 1.0)
-			: 0.0;
+		const double fraction =
+			qBound(0.0, static_cast< double >(info.bytesDone) / static_cast< double >(info.fileSize), 1.0);
 		painter.setBrush(QColor(0x4f, 0xa3, 0xe8));
 		painter.drawRoundedRect(QRect(textX, barY, qRound(barWidth * fraction), ProgressBarHeight), 3, 3);
 	} else {

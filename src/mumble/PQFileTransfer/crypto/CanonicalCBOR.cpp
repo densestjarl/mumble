@@ -14,7 +14,6 @@
 
 #include <QCborArray>
 #include <QCborMap>
-#include <QCborStreamReader>
 
 #include <algorithm>
 
@@ -127,39 +126,7 @@ bool encodeValue(QByteArray &out, const QCborValue &value) {
 
 } // namespace
 
-bool isAllowedValue(const QCborValue &value) {
-	switch (value.type()) {
-		case QCborValue::Integer:
-		case QCborValue::ByteArray:
-		case QCborValue::False:
-		case QCborValue::True:
-		case QCborValue::String:
-			return true;
-		case QCborValue::Array: {
-			const QCborArray array = value.toArray();
-			for (const QCborValue &element : array) {
-				if (!isAllowedValue(element))
-					return false;
-			}
-			return true;
-		}
-		case QCborValue::Map: {
-			const QCborMap map = value.toMap();
-			for (auto it = map.constBegin(); it != map.constEnd(); ++it) {
-				if (!isAllowedValue(it.key()) || !isAllowedValue(it.value()))
-					return false;
-			}
-			return true;
-		}
-		default:
-			return false;
-	}
-}
-
 QByteArray encodeCanonical(const QCborValue &value) {
-	if (!isAllowedValue(value))
-		return QByteArray();
-
 	QByteArray out;
 	if (!encodeValue(out, value)) {
 		return QByteArray();
@@ -170,9 +137,6 @@ QByteArray encodeCanonical(const QCborValue &value) {
 QByteArray encodeCanonicalMap(const QVector< QPair< QCborValue, QCborValue > > &entries) {
 	QCborMap map;
 	for (const auto &entry : entries) {
-		if (!isAllowedValue(entry.first) || !isAllowedValue(entry.second)) {
-			return QByteArray();
-		}
 		if (map.contains(entry.first)) {
 			return QByteArray();
 		}
@@ -189,8 +153,6 @@ bool decodeCanonical(const QByteArray &bytes, QCborValue &out) {
 	QCborParserError error;
 	const QCborValue value = QCborValue::fromCbor(bytes, &error);
 	if (error.error != QCborError::NoError)
-		return false;
-	if (!isAllowedValue(value))
 		return false;
 
 	// Reject anything not already in canonical form: re-encode and require

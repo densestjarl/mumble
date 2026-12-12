@@ -23,7 +23,6 @@
 
 #include <QtCore/QTimer>
 #include <functional>
-#include <memory>
 
 #ifdef Q_OS_WIN
 #	include <ws2tcpip.h>

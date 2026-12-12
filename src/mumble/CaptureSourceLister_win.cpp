@@ -16,12 +16,15 @@
 static constexpr int THUMBNAIL_WIDTH  = 160;
 static constexpr int THUMBNAIL_HEIGHT = 90;
 
-struct EnumWindowsContext {
-	QList< CaptureSource > *sources;
-};
+static QPixmap scaledThumbnail(const QPixmap &px) {
+	if (px.isNull())
+		return {};
+	return QPixmap::fromImage(
+		px.toImage().scaled(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+}
 
 static BOOL CALLBACK enumWindowsProc(HWND hwnd, LPARAM lParam) {
-	auto *ctx = reinterpret_cast< EnumWindowsContext * >(lParam);
+	auto *sources = reinterpret_cast< QList< CaptureSource > * >(lParam);
 
 	if (!IsWindowVisible(hwnd))
 		return TRUE;
@@ -40,11 +43,7 @@ static BOOL CALLBACK enumWindowsProc(HWND hwnd, LPARAM lParam) {
 	QPixmap px;
 	QScreen *screen = QGuiApplication::primaryScreen();
 	if (screen) {
-		px = screen->grabWindow(reinterpret_cast< WId >(hwnd));
-		if (!px.isNull()) {
-			px = QPixmap::fromImage(
-				px.toImage().scaled(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-		}
+		px = scaledThumbnail(screen->grabWindow(reinterpret_cast< WId >(hwnd)));
 	}
 
 	CaptureSource s;
@@ -52,7 +51,7 @@ static BOOL CALLBACK enumWindowsProc(HWND hwnd, LPARAM lParam) {
 	s.nativeWindowId = reinterpret_cast< quintptr >(hwnd);
 	s.displayName    = displayName;
 	s.thumbnail      = px;
-	ctx->sources->append(s);
+	sources->append(s);
 	return TRUE;
 }
 
@@ -68,17 +67,12 @@ QList< CaptureSource > listCaptureSources() {
 		s.screenIndex = i;
 		s.displayName =
 			QObject::tr("Display %1 (%2×%3)").arg(i + 1).arg(screen->size().width()).arg(screen->size().height());
-		QPixmap px = screen->grabWindow(0);
-		if (!px.isNull()) {
-			s.thumbnail = QPixmap::fromImage(
-				px.toImage().scaled(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-		}
+		s.thumbnail = scaledThumbnail(screen->grabWindow(0));
 		sources.append(s);
 	}
 
 	// Windows.
-	EnumWindowsContext ctx{ &sources };
-	EnumWindows(enumWindowsProc, reinterpret_cast< LPARAM >(&ctx));
+	EnumWindows(enumWindowsProc, reinterpret_cast< LPARAM >(&sources));
 
 	return sources;
 }

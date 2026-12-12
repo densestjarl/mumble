@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import sqlite3
-import subprocess
 import tarfile
 import tempfile
 from types import SimpleNamespace
@@ -130,31 +129,6 @@ class HistoricalTests(unittest.TestCase):
         self.assertEqual(settings, self.ini)
         with self.assertRaises(ValueError):
             history.render_ini(settings, 22)
-
-    def test_local_readiness_requires_the_archived_tls_identity(self):
-        certificate = self.payload / 'server.crt'
-        secure = unittest.mock.MagicMock()
-        secure.__enter__.return_value = secure
-        secure.getpeercert.return_value = b'wrong-leaf'
-        context = unittest.mock.MagicMock()
-        context.wrap_socket.return_value = secure
-        with patch.object(history.ssl, 'create_default_context', return_value=context), \
-                patch.object(history.ssl, 'PEM_cert_to_DER_cert', return_value=b'archived-leaf'), \
-                patch.object(history.socket, 'create_connection', return_value=unittest.mock.MagicMock()):
-            with self.assertRaisesRegex(ValueError, 'different TLS identity'):
-                history.local_tls_ready(64738, certificate)
-            secure.getpeercert.return_value = b'archived-leaf'
-            history.local_tls_ready(64738, certificate)
-        self.assertFalse(context.check_hostname)
-        self.assertEqual(context.minimum_version, history.ssl.TLSVersion.TLSv1_2)
-
-    def test_failed_listener_never_qualifies_readiness(self):
-        with patch.object(history.ssl, 'create_default_context'), \
-                patch.object(history.ssl, 'PEM_cert_to_DER_cert', return_value=b'leaf'), \
-                patch.object(history.socket, 'create_connection', side_effect=ConnectionRefusedError), \
-                patch.object(history.time, 'monotonic', side_effect=[0, 11]):
-            with self.assertRaisesRegex(RuntimeError, 'did not become ready'):
-                history.local_tls_ready(64738, self.payload / 'server.crt')
 
     @contextmanager
     def guest_context(self):

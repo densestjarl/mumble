@@ -7,7 +7,6 @@
 
 #include "PQFileTransfer/PQFTConstants.h"
 #include "PQFileTransfer/crypto/CanonicalCBOR.h"
-#include "PQFileTransfer/identity/FTIdentity.h"
 
 #include <QCborMap>
 #include <QPair>
@@ -78,18 +77,6 @@ MapEntries manifestEntries(const FTManifest &m, bool withSignature) {
 	if (withSignature) {
 		addEntry(e, KSignature, QCborValue(m.signature));
 	}
-	return e;
-}
-
-MapEntries aadEntries(const QByteArray &transferId, const QByteArray &transferDigest,
-					  quint64 index, quint64 total, quint32 length) {
-	MapEntries e;
-	e.append(qMakePair(QCborValue(1), QCborValue(transferId)));
-	e.append(qMakePair(QCborValue(2), QCborValue(transferDigest)));
-	e.append(qMakePair(QCborValue(3), QCborValue(static_cast< qint64 >(index))));
-	e.append(qMakePair(QCborValue(4), QCborValue(static_cast< qint64 >(total))));
-	e.append(qMakePair(QCborValue(5), QCborValue(static_cast< qint64 >(length))));
-	e.append(qMakePair(QCborValue(6), QCborValue(QString::fromLatin1(SuiteId))));
 	return e;
 }
 
@@ -236,9 +223,7 @@ bool parseAndVerifyManifest(FTManifest &out, const QByteArray &encoded,
 		return false;
 
 	// Signature over the sig-less body — verified before any Argon2 work.
-	FTManifest unsignedManifest = manifest;
-	unsignedManifest.signature.clear();
-	const QByteArray body = manifestBody(unsignedManifest);
+	const QByteArray body = manifestBody(manifest);
 	if (body.isEmpty())
 		return false;
 	if (!verify(sha384({ body }), manifest.signature, QByteArray(LabelManifestCtx)))
@@ -254,7 +239,14 @@ QByteArray chunkNoncePrefix(const QByteArray &fileKey, const QByteArray &transfe
 
 QByteArray chunkAAD(const QByteArray &transferId, const QByteArray &transferDigest, quint64 index,
 					quint64 total, quint32 length) {
-	return encodeCanonicalMap(aadEntries(transferId, transferDigest, index, total, length));
+	MapEntries e;
+	e.append(qMakePair(QCborValue(1), QCborValue(transferId)));
+	e.append(qMakePair(QCborValue(2), QCborValue(transferDigest)));
+	e.append(qMakePair(QCborValue(3), QCborValue(static_cast< qint64 >(index))));
+	e.append(qMakePair(QCborValue(4), QCborValue(static_cast< qint64 >(total))));
+	e.append(qMakePair(QCborValue(5), QCborValue(static_cast< qint64 >(length))));
+	e.append(qMakePair(QCborValue(6), QCborValue(QString::fromLatin1(SuiteId))));
+	return encodeCanonicalMap(e);
 }
 
 bool encryptChunk(QByteArray &out, const QByteArray &fileKey, const QByteArray &transferId,

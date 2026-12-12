@@ -150,10 +150,8 @@ private:
 	// transcript members
 	QByteArray m_m1Encoding;
 	QByteArray m_m2Encoding;         // full M2 (with sig_B)
-	QByteArray m_m2WithoutSig;       // M2 minus the sig_B field
 	QByteArray m_mlkemCiphertext;    // ct_MLKEM
 	QByteArray m_sigA;
-	QByteArray m_macA;
 	QByteArray m_thHs;               // TH_hs
 	QByteArray m_thFull;             // TH_full
 
@@ -161,7 +159,6 @@ private:
 	HandshakeKeys m_ephemeral;
 	QByteArray m_ephemeralPeerX25519; // peer's ephemeral X25519 public key
 	QByteArray m_peerMlKemEk;         // initiator side: responder's ML-KEM ek
-	QByteArray m_nonceA, m_nonceB;
 	QByteArray m_peerIdentityKey;    // verified against the pin
 	SecureBytes m_ssX25519;
 	SecureBytes m_ssMlKem;
