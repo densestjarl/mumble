@@ -1404,19 +1404,6 @@ QVariant LogDocument::loadResource(int type, const QUrl &url) {
 
 	// Only accept data URLs, not external resources
 	if (url.isValid() && url.scheme() == QLatin1String("data")) {
-#ifdef USE_FILE_SHARING
-		{
-			QByteArray format;
-			const QByteArray payload = Log::imageDataFromDataUrl(url, format);
-			if (!payload.isEmpty() && format == QByteArray("mumble-file") && m_fileCardLookup) {
-				QImage card;
-				if (m_fileCardLookup(payload, card) && !card.isNull()) {
-					addResource(type, url, card);
-					return card;
-				}
-			}
-		}
-#endif
 		if (m_animateImages) {
 			if (QMovie *movie = m_qmAnimatedImages.value(url)) {
 				// The image is already being animated. The document's resource cache may have been
@@ -1436,9 +1423,28 @@ QVariant LogDocument::loadResource(int type, const QUrl &url) {
 				return image;
 			}
 #endif
+		}
 
-			QByteArray imageFormat;
-			const QByteArray imageData = Log::imageDataFromDataUrl(url, imageFormat);
+		// Decode the URL once for file cards and media dispatch. Existing players
+		// above already own their payload and only need to restore the cached image.
+#if !defined(USE_FILE_SHARING) && !defined(USE_CHAT_WEBM)
+		if (!m_animateImages) {
+			return QTextDocument::loadResource(type, url);
+		}
+#endif
+		QByteArray imageFormat;
+		QByteArray imageData = Log::imageDataFromDataUrl(url, imageFormat);
+#ifdef USE_FILE_SHARING
+		if (!imageData.isEmpty() && imageFormat == QByteArray("mumble-file") && m_fileCardLookup) {
+			QImage card;
+			if (m_fileCardLookup(imageData, card) && !card.isNull()) {
+				addResource(type, url, card);
+				return card;
+			}
+		}
+#endif
+
+		if (m_animateImages) {
 			if (!imageData.isEmpty() && imageFormat == QByteArray("gif")) {
 				QMovie *movie = createAnimation(url, imageData);
 				if (movie) {
@@ -1475,8 +1481,6 @@ QVariant LogDocument::loadResource(int type, const QUrl &url) {
 #ifdef USE_CHAT_WEBM
 			// Documents that do not animate (i.e. the ones validHtml parses into for
 			// validation) get a static poster at most - they never spawn players.
-			QByteArray imageFormat;
-			const QByteArray imageData = Log::imageDataFromDataUrl(url, imageFormat);
 			if (!imageData.isEmpty() && imageFormat == QByteArray("webm")) {
 				if (ChatVideoDecoder::isSupported()) {
 					const QImage poster = ChatVideoDecoder::decodePoster(imageData);
@@ -1492,6 +1496,9 @@ QVariant LogDocument::loadResource(int type, const QUrl &url) {
 			}
 #endif
 		}
+
+		// Qt decodes static image URLs itself; release our dispatch buffer first.
+		imageData.clear();
 
 		return QTextDocument::loadResource(type, url);
 	}
