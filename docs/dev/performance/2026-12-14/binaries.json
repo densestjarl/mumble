@@ -1,0 +1,8 @@
+{
+  "baseline/TestGuiRunner": "025f425df03290615605fa3fae217afc57dbd4768ac854e6f4b7ad7f4d6a5a44",
+  "baseline/BenchmarkVideoPipeline": "4eae2fdc78f8eb5bd845c237de2ea54dfdf008e4f11424c37bb6ac48dbaf6a35",
+  "candidate/TestGuiRunner": "aa43d5596b3026ae09c043ea755c05f16eea6c0bd6f22c0c20be5bb056a8ce88",
+  "candidate/BenchmarkVideoPipeline": "271907367a836ad6d5f9327a5fdf214ae5f51943e1250a91a0cac0d28f87bcfc",
+  "mumble-server": "5e4b49cc69801157bff1dfdddb6004fabfcbbc96642ddbab79ae417c3eea2ec6",
+  "src/tests/video-pipeline-benchmark/libvideo_allocations.so": "b7a7d8c59777793df51393e9b29768880df1c04c55fac7859113af112c027b2a"
+}
