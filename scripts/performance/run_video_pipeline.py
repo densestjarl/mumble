@@ -109,6 +109,10 @@ def summarize(rows):
             "peak_rss_mib": [row["peak_rss_kib"] / 1024 for row in data],
             "event_loop_gap_ms_p99": [sorted(row["event_loop_gap_ms"])[int(.99 * (len(row["event_loop_gap_ms"]) - 1))] for row in data],
         }
+        values.update({
+            "allocation_calls_per_frame": [statistics.mean(a[0] for a in row["allocations"]) for row in data],
+            "allocation_bytes_per_frame": [statistics.mean(a[1] for a in row["allocations"]) for row in data],
+        })
         if role == "sender":
             values.update({
                 "packetize_ms_mean": [statistics.mean(row["packetize_ms"]) for row in data],

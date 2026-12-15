@@ -80,6 +80,7 @@ int main(int argc, char **argv) {
 	QCryptographicHash encodedHash(QCryptographicHash::Sha256), decodedHash(QCryptographicHash::Sha256),
 		inputHash(QCryptographicHash::Sha256);
 	QElapsedTimer operation, elapsed, gap;
+	std::array< std::uint64_t, 6 > pendingAllocations{};
 	double cpuStart            = 0;
 	double decodeMS            = 0;
 	using Begin                = void (*)();
@@ -145,6 +146,10 @@ int main(int argc, char **argv) {
 		decodeMS += static_cast< double >(operation.nsecsElapsed()) / 1e6;
 		std::array< std::uint64_t, 6 > counts{};
 		allocationEnd(counts.data());
+		for (std::size_t i = 0; i < counts.size(); ++i) {
+			counts[i] += pendingAllocations[i];
+		}
+		pendingAllocations = {};
 		if (frames >= WarmupFrames) {
 			frameMS.append(decodeMS);
 			QJsonArray row;
@@ -287,6 +292,9 @@ int main(int argc, char **argv) {
 				std::array< std::uint64_t, 6 > counts{};
 				allocationEnd(counts.data());
 				if (before == frames) {
+					for (std::size_t i = 0; i < counts.size(); ++i) {
+						pendingAllocations[i] += counts[i];
+					}
 					decodeMS += static_cast< double >(operation.nsecsElapsed()) / 1e6;
 				}
 				if (frames == TotalFrames) {

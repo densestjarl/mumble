@@ -74,6 +74,12 @@ private slots:
 	void releasesAnimationOnMaximumBlockEviction();
 	void scalesStaticImageWithChatWindow();
 	void scalesAnimatedGifWithoutStoppingAnimation();
+	void reloadsAnimationResource();
+#ifdef USE_FILE_SHARING
+	void fileCardLookupOnlyReceivesFileCards();
+#endif
+	void resourceLoadBenchmark_data();
+	void resourceLoadBenchmark();
 
 private:
 	std::unique_ptr< QTemporaryDir > m_configDir;
@@ -216,6 +222,98 @@ void TestAnimatedImages::scalesAnimatedGifWithoutStoppingAnimation() {
 	QVERIFY(format.height() <= browser.viewport()->height());
 	QCOMPARE(format.width() / format.height(), 2.0);
 	QCOMPARE(document->findChildren< QMovie * >().size(), 1);
+}
+
+void TestAnimatedImages::reloadsAnimationResource() {
+	LogDocument document(nullptr, true);
+	const QUrl url     = animatedImageUrl();
+	const QImage first = document.loadResource(QTextDocument::ImageResource, url).value< QImage >();
+	QVERIFY(!first.isNull());
+	const QList< QMovie * > movies = document.findChildren< QMovie * >();
+	QCOMPARE(movies.size(), 1);
+	QVERIFY(movies.first()->jumpToFrame(movies.first()->currentFrameNumber() == 0 ? 1 : 0));
+	const QImage current = movies.first()->currentImage();
+	QVERIFY(current != first);
+	QCOMPARE(document.loadResource(QTextDocument::ImageResource, url).value< QImage >(), current);
+	QCOMPARE(document.findChildren< QMovie * >(), movies);
+	QCOMPARE(document.resource(QTextDocument::ImageResource, url).value< QImage >(), current);
+}
+
+void TestAnimatedImages::resourceLoadBenchmark_data() {
+	QTest::addColumn< int >("bytes");
+	QTest::addColumn< bool >("reload");
+	for (int bytes : { 64 * 1024, 1024 * 1024 }) {
+		for (bool reload : { false, true }) {
+			QTest::newRow(qPrintable(
+				QStringLiteral("%1-%2").arg(bytes).arg(reload ? QLatin1String("reload") : QLatin1String("fresh"))))
+				<< bytes << reload;
+		}
+	}
+}
+
+#ifdef USE_FILE_SHARING
+void TestAnimatedImages::fileCardLookupOnlyReceivesFileCards() {
+	for (bool animate : { false, true }) {
+		LogDocument document(nullptr, animate);
+		const QByteArray transferId(16, 'x');
+		const QUrl url(
+			QStringLiteral("data:application/mumble-file;base64,%1").arg(QString::fromLatin1(transferId.toBase64())));
+		QImage card(420, 120, QImage::Format_RGB32);
+		card.fill(Qt::blue);
+		int calls = 0;
+		document.setFileCardLookup([&](const QByteArray &id, QImage &image) {
+			++calls;
+			if (id != transferId) {
+				return false;
+			}
+			image = card;
+			return true;
+		});
+		QVERIFY(!document.loadResource(QTextDocument::ImageResource, animatedImageUrl()).value< QImage >().isNull());
+		QCOMPARE(calls, 0);
+		QCOMPARE(document.loadResource(QTextDocument::ImageResource, url).value< QImage >(), card);
+		QCOMPARE(calls, 1);
+		QCOMPARE(document.resource(QTextDocument::ImageResource, url).value< QImage >(), card);
+	}
+}
+#endif
+
+void TestAnimatedImages::resourceLoadBenchmark() {
+	if (!qEnvironmentVariableIsSet("MUMBLE_BENCHMARK_CHAT_RESOURCE")) {
+		QSKIP("Opt in with MUMBLE_BENCHMARK_CHAT_RESOURCE=1");
+	}
+	QFETCH(int, bytes);
+	QFETCH(bool, reload);
+	// Valid GIF comment blocks enlarge the encoded URL without adding codec work.
+	// This isolates resource dispatch/URL decoding from frame decoding complexity.
+	QByteArray payload = ANIMATED_GIF;
+	payload.chop(1); // Trailer
+	payload.append("\x21\xfe", 2);
+	QByteArray comment(255, Qt::Uninitialized);
+	for (int i = 0; i < comment.size(); ++i) {
+		comment[i] = static_cast< char >(i);
+	}
+	while (payload.size() < bytes) {
+		payload.append('\xff');
+		payload.append(comment);
+	}
+	payload.append('\0');
+	payload.append(';');
+	const QString html = Log::imageToImg(QByteArray("gif"), payload);
+	const QUrl url(html.mid(10, html.size() - 14));
+	LogDocument document(nullptr, true);
+	QImage image = document.loadResource(QTextDocument::ImageResource, url).value< QImage >();
+	QVERIFY(!image.isNull());
+	QCOMPARE(document.findChildren< QMovie * >().size(), 1);
+	QBENCHMARK {
+		if (reload) {
+			image = document.loadResource(QTextDocument::ImageResource, url).value< QImage >();
+		} else {
+			LogDocument fresh(nullptr, true);
+			image = fresh.loadResource(QTextDocument::ImageResource, url).value< QImage >();
+		}
+	}
+	QCOMPARE(image.size(), QSize(2, 2));
 }
 
 MUMBLE_CLIENT_TEST_MAIN(TestAnimatedImages)
