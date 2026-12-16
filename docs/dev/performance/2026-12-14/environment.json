@@ -1,0 +1,28 @@
+{
+  "baseline": "a09ac7fcafa07567106c1e793e761497e1e9d931",
+  "upstream": "cc696944a04c516802c85ceb020747a796c8e8cb",
+  "merge_base": "c7a8993caa4b657c93d3c2456e6cf2eaaafe9e85",
+  "platform": "Linux-6.8.0-147-generic-x86_64-with-glibc2.39",
+  "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "cmake": "cmake version 3.28.3",
+  "qt": "6.4.2",
+  "ffmpeg": "60.31.102",
+  "cpu_count": 8,
+  "jobs": 8,
+  "build_type": "Debug",
+  "unity": false,
+  "compiler_cache": false,
+  "dependency_source_cache": "/home/agent/.cache/mumble-sync-build/2026-12-09/_deps",
+  "excluded_open_prs": [
+    81,
+    82
+  ],
+  "notes": "Initial 4 GiB host build interrupted with tool transport failure; host restarted with 16 GiB RAM. Setup builds (including benchmark compile/fixture corrections) are excluded. Complete clean measurements use eight jobs on the recovered host, no compiler cache. Unrelated tasks remain active; use repeated alternating samples, no build/CTest speedup claim.",
+  "memory_total_kib": 16105228,
+  "baseline_product": "a694a159b9f913784716a121b28e11209c9442d5",
+  "candidate": "a402a2491c5ea56bf3671488d441d8cd3c5f6c2d",
+  "payload_bytes": {
+    "65536": 65630,
+    "1048576": 1048670
+  }
+}
