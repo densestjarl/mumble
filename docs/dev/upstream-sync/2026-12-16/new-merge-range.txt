@@ -1,0 +1,3 @@
+db58a0fda Merge PR #7557: FIX(client): Crash on startup with non-ASCII user name on Windows
+aedd8629b FIX(client): Start without log file if it can't be opened
+ef67af353 FIX(client): Open log file with non-ASCII path on Windows

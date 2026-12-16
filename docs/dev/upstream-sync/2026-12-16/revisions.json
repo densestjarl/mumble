@@ -1,0 +1,10 @@
+{
+  "origin_master": "a694a159b9f913784716a121b28e11209c9442d5",
+  "upstream_master": "db58a0fda9aab93c04d7db8f3d2f8ef77f2b5226",
+  "merge_head": "786545a40c23d6ee77562734c30d1d25e446be4f",
+  "previous_upstream": "cc696944a04c516802c85ceb020747a796c8e8cb",
+  "stable": "dfbac8d3d9c967003e74b4ffc5610f7d45e8f666",
+  "initial_ahead": 184,
+  "initial_behind": 117,
+  "incremental_upstream_commits": 3
+}
