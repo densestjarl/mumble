@@ -118,8 +118,6 @@ def summarize(rows):
                 "packetize_ms_mean": [statistics.mean(row["packetize_ms"]) for row in data],
                 "packetize_allocation_calls_per_frame": [statistics.mean(a[0] for a in row["packetize_allocations"]) for row in data],
                 "packetize_allocation_bytes_per_frame": [statistics.mean(a[1] for a in row["packetize_allocations"]) for row in data],
-                "allocation_calls_per_frame": [statistics.mean(a[0] for a in row["allocations"]) for row in data],
-                "allocation_bytes_per_frame": [statistics.mean(a[1] for a in row["allocations"]) for row in data],
                 "large_allocations_per_frame": [statistics.mean(a[2] for a in row["allocations"]) for row in data],
                 "large_allocation_bytes_per_frame": [statistics.mean(a[3] for a in row["allocations"]) for row in data],
                 "encoded_bytes_per_frame": [row["encoded_bytes"] / row["frames"] for row in data],
