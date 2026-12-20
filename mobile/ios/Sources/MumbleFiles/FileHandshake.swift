@@ -36,7 +36,11 @@ private struct Greeting {
         _ = try fields.bytes(3, count: 32)
         publicKey = try fields.bytes(6, count: Int(NC_SIGN_PUBLIC))
         if let pin, TransferIdentity.fingerprint(of: publicKey) != pin { throw TransferError.changedIdentity }
-        ephemeral = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: fields.bytes(4, count: 32))
+        do {
+            ephemeral = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: fields.bytes(4, count: 32))
+        } catch {
+            throw TransferError.invalid
+        }
     }
 }
 
@@ -49,8 +53,8 @@ private struct EarlyKeys {
     let b: SymmetricKey
 
     init(key: EphemeralKey, peer: Greeting, kem: SymmetricKey, transcript: Data) throws {
-        let shared = try key.sharedSecretFromKeyAgreement(with: peer.ephemeral)
-        guard shared.withUnsafeBytes({ $0.reduce(UInt8(0), |) != 0 }) else { throw TransferError.invalid }
+        guard let shared = try? key.sharedSecretFromKeyAgreement(with: peer.ephemeral),
+              shared.withUnsafeBytes({ $0.reduce(UInt8(0), |) != 0 }) else { throw TransferError.invalid }
         let combined = try Suite.secret(64) { output in
             shared.withUnsafeBytes { output.copyMemory(from: $0.baseAddress!, byteCount: 32) }
             kem.withUnsafeBytes { output.advanced(by: 32).copyMemory(from: $0.baseAddress!, byteCount: 32) }

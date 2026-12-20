@@ -27,7 +27,7 @@ Change [project.yml](App/project.yml) and regenerate the project after adding so
 
 ## Verification
 
-Build the pinned file libraries first with `Scripts/prepare-file-crypto.sh` (CMake 3.28+, Ninja and the two submodules above). Linux also needs the OpenSSL development package. The script builds the host libraries and, on macOS, the arm64 iPhoneOS libraries. XcodeGen runs it automatically.
+Build the pinned file libraries first with `Scripts/prepare-file-crypto.sh` (CMake 3.28+, Ninja and the two submodules above). Linux also needs the OpenSSL development package. On macOS the script packages host and arm64 iPhoneOS libraries as a local XCFramework. XcodeGen runs it automatically. To include the SDK for SwiftUI Previews, run `NOBLE_BUILD_PREVIEWS=1 Scripts/generate-project.sh`. The default build targets physical iPhones and iPads. Native artifacts are kept outside SwiftPM’s build directory.
 
 On Ubuntu with Swift 6.4, `swift test --force-resolved-versions --no-parallel` also runs loopback integration tests when the Ubuntu `mumble-server` package and OpenSSL are installed. Each test uses a temporary database. The macOS tests exercise the portable package. Neither test suite exercises the microphone or Bluetooth routing on a phone.
 
@@ -73,7 +73,7 @@ The [protocol sources](Proto/README.md) are shared with the server. On Linux, ru
 
 The MumbleFiles package implements the [desktop protocol](../../PROTOCOL.md) with the fork's pinned liboqs and Argon2 libraries. Apple builds use CryptoKit. Linux builds use Swift Crypto. The file includes a signed manifest and a separate key envelope for each recipient. Both identities must match the authenticated session. Password mode requires the session and a password of at least eight UTF-8 bytes. The app limits each file to 256 MiB or the server limit, whichever is smaller. It accepts Argon2 memory costs from 64 through 256 MiB and sends with the desktop default of 256 MiB.
 
-To run the cross-client tests on Linux, configure the [desktop build](../../docs/dev/build-instructions/README.md) in the repository's `build` directory with client and tests enabled. From this directory run the following commands.
+To run the cross-client tests on Linux or macOS, configure the [desktop build](../../docs/dev/build-instructions/README.md) in the repository's `build` directory with client and tests enabled. From this directory run the following commands.
 
 ```sh
 cmake --build ../../build --target NobleFilePeer
