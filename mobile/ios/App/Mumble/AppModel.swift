@@ -1059,17 +1059,18 @@ final class AppModel {
         case .textMessage(let received):
             // Keep the ordered event loop, but parse embedded data away
             // from the main actor so the voice controls stay responsive.
-            let snapshot = server
-            let message = await Task.detached {
-                ChatMessage(received: received, state: snapshot)
-            }.value
-            guard self.client === client else { return }
+            let message = await parseChat(received, in: server)
+            guard !Task.isCancelled, self.client === client else { return }
             log.add("Message from \(message.senderName)")
             append(message, destination: received.destination)
             playSound(.message)
         default:
             break
         }
+    }
+
+    private nonisolated func parseChat(_ message: ReceivedTextMessage, in state: ServerState) async -> ChatMessage {
+        ChatMessage(received: message, state: state)
     }
 
     // MARK: Notification sounds
