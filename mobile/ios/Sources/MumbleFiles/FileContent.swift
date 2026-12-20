@@ -15,6 +15,7 @@ struct FileLayout: Equatable, Sendable {
     let size: Int
     let chunkSize: Int
     var count: Int { 1 + (size - 1) / chunkSize }
+    var wireSize: Int { size + 16 * count }
 
     /// Preserve signed names exactly on the wire. Suggest a visible, single
     /// component for exports, including desktop dotfiles and timestamps.
