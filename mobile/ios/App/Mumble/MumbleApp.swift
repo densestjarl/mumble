@@ -21,7 +21,8 @@ struct NobleChatApp: App {
                 }
                 .onOpenURL { url in
                     do {
-                        model.incomingLink = try MumbleURL(validating: url.absoluteString)
+                        let link = try MumbleURL(validating: url.absoluteString)
+                        model.inviteRequest = AppModel.InviteRequest(link: link)
                     } catch {
                         model.linkError = error.localizedDescription
                     }
@@ -42,12 +43,16 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        @Bindable var model = model
         Group {
             if model.isSessionActive {
                 NavigationStack { ServerView() }
             } else {
                 NavigationStack { ServerListView() }
             }
+        }
+        .sheet(item: $model.inviteRequest) { request in
+            JoinInviteView(invite: request.link)
         }
         .alert(
             trustTitle,

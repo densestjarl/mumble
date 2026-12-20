@@ -79,6 +79,7 @@ public struct MumbleURL: Sendable, Equatable {
     public var address: ServerAddress
     public var username: String?
     public var password: String?
+    public var title: String?
     /// Channel path below the root.
     public var channelPath: [String]
 
@@ -90,18 +91,54 @@ public struct MumbleURL: Sendable, Equatable {
 
     /// Reads the address; an invalid port is reported, not replaced.
     public init(validating string: String) throws(MumbleURLError) {
-        guard let components = URLComponents(string: string), components.scheme?.lowercased() == "mumble",
+        guard string.utf8.count <= 4096,
+              let components = URLComponents(string: string, encodingInvalidCharacters: false),
+              let scheme = components.scheme?.lowercased(), ["mumble", "noblechat"].contains(scheme),
+              components.fragment == nil,
               var host = components.host, !host.isEmpty else { throw .notMumbleURL }
         if host.hasPrefix("[") && host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) }
+        guard ServerAddress.isPlausibleHost(Substring(host)), Self.isDisplayable(host),
+              !host.contains("%"), !host.contains(":") || host.filter({ $0 == ":" }).count >= 2
+        else { throw .notMumbleURL }
         var port = ServerAddress.defaultPort
         if let explicitPort = components.port {
             guard let valid = UInt16(exactly: explicitPort), valid > 0 else { throw .invalidPort(explicitPort) }
             port = valid
         }
         address = ServerAddress(host: host, port: port)
-        username = components.user?.removingPercentEncoding.flatMap { $0.isEmpty ? nil : $0 }
-        password = components.password?.removingPercentEncoding.flatMap { $0.isEmpty ? nil : $0 }
-        channelPath = components.path.split(separator: "/").map { String($0).removingPercentEncoding ?? String($0) }
+        // URLComponents already decodes the credentials. Decode each path
+        // segment exactly once so encoded slashes stay inside a channel name.
+        username = components.user.flatMap { $0.isEmpty ? nil : $0 }
+        password = components.password.flatMap { $0.isEmpty ? nil : $0 }
+        title = components.queryItems?.first { $0.name == "title" }?.value?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard Self.isDisplayable(username ?? ""), Self.isDisplayable(title ?? "") else { throw .notMumbleURL }
+        title = title.flatMap { $0.isEmpty ? nil : String($0.prefix(80)) }
+        channelPath = []
+        for part in components.percentEncodedPath.split(separator: "/") {
+            guard let decoded = String(part).removingPercentEncoding, Self.isDisplayable(decoded),
+                  decoded != ".", decoded != "..", channelPath.count < 64 else { throw .notMumbleURL }
+            channelPath.append(decoded)
+        }
+    }
+
+    private static func isDisplayable(_ value: String) -> Bool {
+        !value.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) || $0.properties.isBidiControl }
+    }
+
+    /// Build a credential-free link for sharing. Channel names can themselves contain "/".
+    public static func shareURL(for address: ServerAddress, title: String, path: [String]) -> URL? {
+        var parts = URLComponents()
+        parts.scheme = "mumble"
+        parts.host = address.host.contains(":") ? "[\(address.host)]" : address.host
+        if address.port != ServerAddress.defaultPort { parts.port = Int(address.port) }
+        let escaped = path.compactMap { $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) }
+        guard escaped.count == path.count else { return nil }
+        parts.percentEncodedPath = "/" + escaped.joined(separator: "/")
+        parts.queryItems = [URLQueryItem(name: "title", value: title), URLQueryItem(name: "version", value: "1.2.0")]
+        guard let url = parts.url, let parsed = MumbleURL(url.absoluteString),
+              parsed.channelPath == path, parsed.username == nil, parsed.password == nil else { return nil }
+        return url
     }
 }
 
@@ -116,6 +153,8 @@ public struct ServerFavorite: Sendable, Equatable, Codable {
     public var certificateHash: String?
     /// Access tokens for token-protected channels.
     public var accessTokens: [String]
+    /// Optional to decode favorites saved before channel invites were supported.
+    public var channelPath: [String]?
 
     public init(name: String = "", host: String = "", port: UInt16 = ServerAddress.defaultPort,
                 username: String = "", certificateHash: String? = nil, accessTokens: [String] = []) {
@@ -129,8 +168,9 @@ public struct ServerFavorite: Sendable, Equatable, Codable {
 
     /// From a `mumble://` address.
     public init(url: MumbleURL) {
-        self.init(name: url.address.host, host: url.address.host, port: url.address.port,
+        self.init(name: url.title ?? url.address.host, host: url.address.host, port: url.address.port,
                   username: url.username ?? "")
+        channelPath = url.channelPath.isEmpty ? nil : url.channelPath
     }
 
     public var address: ServerAddress { ServerAddress(host: host, port: port) }

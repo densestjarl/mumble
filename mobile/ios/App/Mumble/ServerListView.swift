@@ -116,14 +116,6 @@ struct ServerListView: View {
             }
         }
         .onAppear(perform: migrateTestAppEntry)
-        // initial: on a cold start via a link, it is already set
-        // before the list appears.
-        .onChange(of: model.incomingLink, initial: true) {
-            if let link = model.incomingLink {
-                editing = .new(ServerFavorite(url: link))
-                model.incomingLink = nil
-            }
-        }
     }
 
     private func connect(_ favorite: FavoriteServer) {
