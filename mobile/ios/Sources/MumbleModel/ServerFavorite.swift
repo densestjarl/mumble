@@ -15,11 +15,21 @@ public struct ServerAddress: Sendable, Hashable, CustomStringConvertible {
         self.port = port
     }
 
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.port == rhs.port && lhs.host.lowercased() == rhs.host.lowercased()
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(host.lowercased())
+        hasher.combine(port)
+    }
+
     /// Reads "host", "host:port", "[2001:db8::1]:port", a bare
     /// IPv6 address or a `mumble://` address.
     public init?(parsing text: String, defaultPort: UInt16 = ServerAddress.defaultPort) {
         var rest = Substring(text.trimmingCharacters(in: .whitespacesAndNewlines))
-        if rest.lowercased().hasPrefix("mumble://") {
+        let scheme = rest.lowercased()
+        if scheme.hasPrefix("mumble://") || scheme.hasPrefix("noblechat://") {
             guard let link = MumbleURL(String(rest)) else { return nil }
             self = link.address
             return
@@ -95,6 +105,8 @@ public struct MumbleURL: Sendable, Equatable {
               let components = URLComponents(string: string, encodingInvalidCharacters: false),
               let scheme = components.scheme?.lowercased(), ["mumble", "noblechat"].contains(scheme),
               components.fragment == nil,
+              components.percentEncodedUser == nil || components.user != nil,
+              components.percentEncodedPassword == nil || components.password != nil,
               var host = components.host, !host.isEmpty else { throw .notMumbleURL }
         if host.hasPrefix("[") && host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) }
         guard ServerAddress.isPlausibleHost(Substring(host)), Self.isDisplayable(host),
@@ -132,7 +144,8 @@ public struct MumbleURL: Sendable, Equatable {
         parts.scheme = "mumble"
         parts.host = address.host.contains(":") ? "[\(address.host)]" : address.host
         if address.port != ServerAddress.defaultPort { parts.port = Int(address.port) }
-        let escaped = path.compactMap { $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) }
+        let ascii = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        let escaped = path.compactMap { $0.addingPercentEncoding(withAllowedCharacters: ascii) }
         guard escaped.count == path.count else { return nil }
         parts.percentEncodedPath = "/" + escaped.joined(separator: "/")
         parts.queryItems = [URLQueryItem(name: "title", value: title), URLQueryItem(name: "version", value: "1.2.0")]

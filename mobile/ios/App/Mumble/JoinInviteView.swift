@@ -7,11 +7,11 @@ import SwiftUI
 struct JoinInviteView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
     @Query private var favorites: [FavoriteServer]
     let invite: MumbleURL
     @State private var username: String
-    @State private var password: String
+    @State private var password = ""
+    @State private var useInvitePassword = true
     @State private var save = false
     @State private var useSaved = false
     @State private var saveError: String?
@@ -19,7 +19,6 @@ struct JoinInviteView: View {
     init(invite: MumbleURL) {
         self.invite = invite
         _username = State(initialValue: invite.username ?? "")
-        _password = State(initialValue: invite.password ?? "")
     }
 
     private var matchingServer: FavoriteServer? {
@@ -31,6 +30,9 @@ struct JoinInviteView: View {
     private var favorite: ServerFavorite {
         var favorite = ServerFavorite(url: invite)
         favorite.username = username
+        // An explicitly confirmed root invite differs from a manually
+        // added server with no preferred channel.
+        favorite.channelPath = invite.channelPath
         if useSaved, let existing = matchingServer {
             favorite.certificateHash = existing.certificateHash
             favorite.accessTokens = existing.value.accessTokens
@@ -51,7 +53,9 @@ struct JoinInviteView: View {
                     Label {
                         Text(verbatim: invite.address.description).textSelection(.enabled)
                     } icon: { Image(systemName: "server.rack") }
-                    if !invite.channelPath.isEmpty {
+                    if invite.channelPath.isEmpty {
+                        Label("Root channel", systemImage: "number")
+                    } else {
                         Label(invite.channelPath.joined(separator: " › "), systemImage: "number")
                     }
                 } header: {
@@ -60,17 +64,26 @@ struct JoinInviteView: View {
 
                 Section {
                     TextField("User Name", text: $username)
-                        .textContentType(.username)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     if !reuseConnection {
                         if matchingServer != nil {
                             Toggle("Use saved sign-in", isOn: $useSaved)
                         }
-                        SecureField("Password (Optional)", text: $password)
-                            .textContentType(.password)
+                        if !useSaved {
+                            if invite.password != nil {
+                                Toggle("Use invite password for this session", isOn: $useInvitePassword)
+                            }
+                            if invite.password == nil || !useInvitePassword {
+                                SecureField("Password (Optional)", text: $password)
+                            }
+                        }
                     }
-                    if matchingServer == nil {
+                    if let existing = matchingServer {
+                        if existing.channelPath != invite.channelPath {
+                            Toggle("Update saved channel", isOn: $save)
+                        }
+                    } else {
                         Toggle("Save server and channel", isOn: $save)
                     }
                 } footer: {
@@ -100,9 +113,12 @@ struct JoinInviteView: View {
             .navigationTitle("Channel invite")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.inviteRequest = nil } }
             }
-            .onChange(of: username) { useSaved = false }
+            .onChange(of: username) {
+                useSaved = false
+                save = false
+            }
             .onAppear {
                 guard username.isEmpty else { return }
                 if model.connectedAddress == invite.address {
@@ -117,19 +133,29 @@ struct JoinInviteView: View {
     private func join() {
         let server = favorite
         guard server.isValid, server.address == invite.address else { return }
-        let secret = password.isEmpty && useSaved ? matchingServer?.loadPassword() : password
-        if save && matchingServer == nil {
-            let entry = FavoriteServer(server)
-            context.insert(entry)
+        let secret: String?
+        if useSaved, let existing = matchingServer {
+            secret = existing.loadPassword()
+        } else if useInvitePassword, let provided = invite.password {
+            secret = provided
+        } else {
+            secret = password
+        }
+        if save {
+            let existing = matchingServer
+            let oldPath = existing?.channelPath
+            let entry = existing ?? FavoriteServer(server)
+            entry.channelPath = server.channelPath
+            if existing == nil { context.insert(entry) }
             do {
                 try context.save()
             } catch {
-                context.delete(entry)
+                if existing == nil { context.delete(entry) } else { entry.channelPath = oldPath }
                 saveError = error.localizedDescription
                 return
             }
         }
-        dismiss()
+        model.inviteRequest = nil
         model.acceptInvite(server, password: secret)
     }
 }
@@ -148,7 +174,8 @@ struct ChannelJoinStatus: View {
             } else {
                 ProgressView("Joining channel…")
             }
-            Text(verbatim: model.pendingChannel?.joined(separator: " › ") ?? "")
+            let title = model.pendingChannel?.joined(separator: " › ") ?? ""
+            Text(verbatim: title.isEmpty ? String(localized: "Root channel") : title)
                 .font(.caption).lineLimit(2)
         }
         .frame(maxWidth: .infinity).padding(12).background(.bar)

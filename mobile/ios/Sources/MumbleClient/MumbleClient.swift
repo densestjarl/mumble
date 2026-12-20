@@ -185,6 +185,7 @@ public actor MumbleClient {
         } catch {
             disconnectCause = DisconnectCause(connectError: error)
             setState(.disconnected(reason: String(describing: error)))
+            await session.finish()
             throw error
         }
         startPumps()
@@ -199,6 +200,7 @@ public actor MumbleClient {
         } catch {
             disconnectCause = DisconnectCause(connectError: error)
             setState(.disconnected(reason: String(describing: error)))
+            await session.finish()
             for task in tasks { task.cancel() }
             tasks.removeAll()
             await control.close()
@@ -235,6 +237,7 @@ public actor MumbleClient {
         watchdogTask?.cancel()
         for task in tasks { task.cancel() }
         tasks.removeAll()
+        await session.finish()
         await control.close()
         await voice.close()
         await receiver.finish()
@@ -507,7 +510,7 @@ public actor MumbleClient {
     private func checkPingTimeout(_ timeout: Duration) async -> Bool {
         guard ContinuousClock.now - lastReceived > timeout else { return false }
         if case .disconnected = connectionState { return true }
-        connectionEnded(reason: String(localized: "Timeout: no response from the server", bundle: .module), cause: .pingTimeout)
+        await connectionEnded(reason: String(localized: "Timeout: no response from the server", bundle: .module), cause: .pingTimeout)
         await control.close()
         return true
     }
@@ -557,11 +560,11 @@ public actor MumbleClient {
                 await voice.startUDP()
             case .rejected(let type, let reason):
                 let text = reason ?? type.map { "\($0)" } ?? String(localized: "rejected", bundle: .module)
-                connectionEnded(reason: text, cause: .rejected(type, reason: reason))
+                await connectionEnded(reason: text, cause: .rejected(type, reason: reason))
             case .ownUserRemoved(_, let reason, let banned):
                 let fallback = banned ? String(localized: "banned", bundle: .module)
                     : String(localized: "removed by the server", bundle: .module)
-                connectionEnded(reason: reason ?? fallback,
+                await connectionEnded(reason: reason ?? fallback,
                                 cause: .removed(reason: reason, banned: banned))
             default:
                 break
@@ -569,12 +572,13 @@ public actor MumbleClient {
         }
     }
 
-    private func connectionEnded(reason: String?, cause: DisconnectCause) {
+    private func connectionEnded(reason: String?, cause: DisconnectCause) async {
         if case .disconnected = connectionState { return }
         pingTask?.cancel()
         watchdogTask?.cancel()
         disconnectCause = cause
         setState(.disconnected(reason: reason))
+        await session.finish()
     }
 }
 

@@ -43,7 +43,7 @@ A departed recipient or retired connection leaves a read-only thread. Copy or di
 
 ## Channel invites
 
-Open a `mumble://` or `noblechat://` link and check the host, port and full channel path before joining. You can reuse an existing connection or choose to save a new server and its channel. A password from the link is used for this session only. The Share action creates a Mumble link without a username, password, certificate or access tokens.
+Open a `mumble://` or `noblechat://` link and check the host, port and full channel path before joining. A link without a channel offers the root channel. You can reuse an existing connection, save a new server and its channel, or explicitly update a saved destination without replacing its credentials. A password from the link is used for this session only. The Share action creates a Mumble link without a username, password, certificate or access tokens.
 
 The app waits for server sync and resolves each path segment beneath its parent. An unavailable, ambiguous or denied channel leaves the microphone disconnected. Retry or disconnect from the join panel. After a network interruption the app resolves the destination again and waits for confirmation before resuming capture.
 

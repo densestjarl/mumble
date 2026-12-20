@@ -134,6 +134,7 @@ final class AppModel {
     private var pathMonitor: NetworkPathMonitor?
     /// Network path when the current connection was established.
     private var connectionPath: NetworkPathSnapshot?
+    private var trustAttempt: UUID?
     private var trustContinuation: CheckedContinuation<Bool, Never>?
     let trustStore = UserDefaultsCertificateStore()
     /// Recording delivers here; points to the current client.
@@ -175,7 +176,7 @@ final class AppModel {
         isAudioSuspended = false
         serverName = favorite.displayName
         sessionFavorite = favorite
-        pendingChannel = favorite.channelPath.flatMap { $0.isEmpty ? nil : $0 }
+        pendingChannel = favorite.channelPath
         channelJoinError = nil
         sessionPassword = (password?.isEmpty ?? true) ? nil : password
         sessionIdentity = resolveIdentity(hash: favorite.certificateHash ?? AppSettings.defaultCertificateHash)
@@ -191,10 +192,8 @@ final class AppModel {
         guard favorite.isValid else { return }
         if connectionState == .connected, let client, favorite.address == connectedAddress,
            favorite.username == currentUserName {
-            if let path = favorite.channelPath {
-                pendingChannel = path
-                startChannelJoin(client)
-            }
+            pendingChannel = favorite.channelPath ?? []
+            startChannelJoin(client)
             return
         }
         if isSessionActive { disconnect() }
@@ -526,8 +525,10 @@ final class AppModel {
 
         // Like desktop Mumble: certificates confirmed by the system right
         // away, otherwise ask once and remember the decision per host:port.
+        let attemptID = UUID()
+        trustAttempt = attemptID
         let trust = ServerTrustPolicy.trustOnFirstUse(store: trustStore) { [weak self] chain, previous in
-            await self?.requestTrust(for: chain, previousFingerprint: previous) ?? false
+            await self?.requestTrust(for: chain, previousFingerprint: previous, attempt: attemptID) ?? false
         }
         let client = MumbleClient.network(host: favorite.host, port: favorite.port, configuration: configuration,
                                           identity: sessionIdentity?.identity, trustPolicy: trust)
@@ -679,6 +680,7 @@ final class AppModel {
     @discardableResult
     func togglePushToTalk(source: PushToTalkLatch.Source) -> String {
         guard connectionState == .connected else { return String(localized: "Not connected") }
+        guard pendingChannel == nil else { return String(localized: "Microphone off until the channel is confirmed") }
         guard AppSettings.transmitMode == .pushToTalk else {
             return String(localized: "Transmit mode is not “Push to Talk”")
         }
@@ -911,7 +913,10 @@ final class AppModel {
     }
 
     /// Shows the dialog and waits for "Trust" or "Cancel".
-    private func requestTrust(for chain: ServerCertificateChain, previousFingerprint: String?) async -> Bool {
+    private func requestTrust(for chain: ServerCertificateChain, previousFingerprint: String?, attempt: UUID) async -> Bool {
+        // A late callback from a previous server cannot replace this
+        // connection's trust decision.
+        guard trustAttempt == attempt else { return false }
         log.add("Server certificate not confirmed by the system (\(chain.systemTrustError ?? "?")), SHA-256 \(chain.sha256Fingerprint ?? "?")")
         answerTrust(false)
         // The time until the decision does not count towards the connection setup.
@@ -946,9 +951,11 @@ final class AppModel {
     /// Ends the tasks of the current connection and disconnects the client.
     /// Audio engine and network observation keep running.
     private func closeConnection() {
+        trustAttempt = nil
         answerTrust(false)
         channelJoinTask?.cancel()
         channelJoinTask = nil
+        channelJoinError = nil
         let client = self.client
         for task in tasks { task.cancel() }
         tasks.removeAll()
