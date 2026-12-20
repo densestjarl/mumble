@@ -26,3 +26,10 @@ target_include_directories(mumble_file_transfer_test_support PRIVATE
 	"${CMAKE_BINARY_DIR}/src"
 )
 target_link_libraries(mumble_file_transfer_test_support PUBLIC shared Qt6::Sql oqs argon2)
+
+# Optional wire-format peer for mobile/ios/Tests/MumbleFilesTests.
+if(UNIX)
+	add_executable(NobleFilePeer EXCLUDE_FROM_ALL NobleFilePeer.cpp)
+	target_include_directories(NobleFilePeer PRIVATE "${CMAKE_SOURCE_DIR}/src/mumble")
+	target_link_libraries(NobleFilePeer PRIVATE mumble_file_transfer_test_support)
+endif()

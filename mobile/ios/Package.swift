@@ -2,7 +2,24 @@
 //
 // MumbleKit-Swift: platform-independent protocol core for a Mumble client.
 
+import Foundation
 import PackageDescription
+
+// Build the native target before resolving the package. An XCFramework
+// lets Xcode select the correct Apple SDK without device-only linker flags.
+#if os(macOS)
+let fileCrypto: Target = .binaryTarget(name: "CFileCrypto", path: "Native/.build/CFileCrypto.xcframework")
+#else
+let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Native/.build/host").path
+let fileCrypto: Target = .target(
+    name: "CFileCrypto",
+    cSettings: [.unsafeFlags(["-I\(root)/oqs/include", "-I\(root)/include"])],
+    linkerSettings: [
+        .unsafeFlags(["\(root)/lib/libnobleoqs.a", "\(root)/lib/libnobleargon.a"]),
+        .linkedLibrary("crypto"),
+    ]
+)
+#endif
 
 let package = Package(
     name: "MumbleKitSwift",
@@ -22,6 +39,7 @@ let package = Package(
         .library(name: "MumbleCrypto", targets: ["MumbleCrypto"]),
         .library(name: "MumbleAudio", targets: ["MumbleAudio"]),
         .library(name: "MumbleClient", targets: ["MumbleClient"]),
+        .library(name: "MumbleFiles", targets: ["MumbleFiles"]),
         .library(name: "MumbleCredentials", targets: ["MumbleCredentials"]),
     ],
     dependencies: [
@@ -33,6 +51,15 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-crypto.git", from: "5.0.0"),
     ],
     targets: [
+        fileCrypto,
+        .target(
+            name: "MumbleFiles",
+            dependencies: [
+                "CFileCrypto",
+                .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
+            ]
+        ),
+        .testTarget(name: "MumbleFilesTests", dependencies: ["MumbleFiles"]),
         // Code generated from ../../src/Mumble*.proto (Scripts/generate-proto.sh).
         .target(
             name: "MumbleProto",
@@ -103,7 +130,7 @@ let package = Package(
         .target(
             name: "MumbleClient",
             dependencies: ["MumbleProto", "MumbleProtocol", "MumbleModel", "MumbleTransport",
-                           "MumbleCrypto", "MumbleAudio"],
+                           "MumbleCrypto", "MumbleAudio", "MumbleFiles"],
             resources: [.process("Resources")]
         ),
         // Client certificates: generation (RSA 2048, self-signed), reading and
