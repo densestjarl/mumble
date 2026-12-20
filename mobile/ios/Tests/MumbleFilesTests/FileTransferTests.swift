@@ -127,6 +127,29 @@ private final class Exchange {
     }
 }
 
+// Exercise races in a single actor turn, before the writer or one-second
+// expiry task can run. The real peer still opens each delivered record.
+private extension FileTransfers {
+    func admitThenCancel(_ last: FileChunk, saturatingQueue: Bool) throws {
+        guard let job = jobs.values.first else { throw TransferError.invalid }
+        if saturatingQueue {
+            for _ in 0..<32 { try enqueue(.chunk(last), for: job) }
+        }
+        admission(id: last.id, index: last.index, result: .accepted)
+        cancel(job.info.id)
+    }
+
+    func expireBeforeNextEvent() {
+        for job in jobs.values { job.deadline = .now - .milliseconds(1) }
+    }
+
+    func queueThenLock(_ storage: TestSecrets) throws {
+        guard let job = jobs.values.first, let session = job.session else { throw TransferError.invalid }
+        try enqueue(.record(session, .complete, .map([:])), for: job)
+        storage.setLocked(true)
+    }
+}
+
 @Suite("File transfer lifecycle", .serialized, .timeLimit(.minutes(1)))
 struct FileTransferTests {
     @Test(arguments: [false, true]) func verifiedDeliveryAndSave(password: Bool) async throws {
@@ -281,6 +304,130 @@ struct FileTransferTests {
         #expect(try await a.state().phase == .failed(.rejected))
         let abort = try await b.control(to: a)
         #expect(abort.first == FileRecordType.abort.rawValue)
+        await pair.close()
+    }
+
+    @Test(arguments: [false, true]) func abortAfterUnsentCompletion(saturated: Bool) async throws {
+        let pair = try await Exchange()
+        let (local, _) = try await pair.handshake()
+        let a = pair.sender
+        let b = pair.receiver
+        await a.files.approve(local)
+        let last = try await pair.sendBytes()
+        try await a.files.admitThenCancel(last, saturatingQueue: saturated)
+        let expected: FileTransfer.Phase = saturated ? .failed(.busy) : .cancelled
+        #expect(try await a.state().phase == expected)
+        let abort = try await a.control(to: b)
+        #expect(abort.first == FileRecordType.abort.rawValue)
+        #expect(try await b.state().phase == .failed(.rejected))
+        #expect(await a.outgoing.packets.isEmpty)
+        await pair.close()
+    }
+
+    @Test func writerPreservesValidationFailureAndAborts() async throws {
+        let pair = try await Exchange()
+        let (local, _) = try await pair.handshake()
+        let a = pair.sender
+        let b = pair.receiver
+        await a.files.approve(local)
+        _ = try await pair.sendBytes()
+        try await a.files.queueThenLock(a.storage)
+        let abort = try await a.control(to: b)
+        #expect(abort.first == FileRecordType.abort.rawValue)
+        #expect(try await a.state().phase == .failed(.storage))
+        #expect(try await b.state().phase == .failed(.rejected))
+        await pair.close()
+    }
+
+    @Test func expiredManifestCannotCommitTrust() async throws {
+        let pair = try await Exchange()
+        let (local, remote) = try await pair.handshake()
+        let a = pair.sender
+        let b = pair.receiver
+        await a.files.approve(local)
+        await b.files.approve(remote)
+        await b.files.expireBeforeNextEvent()
+        _ = try await a.control(to: b)
+        #expect(try await b.state().phase == .failed(.timedOut))
+        #expect(try await b.files.verifiedContact(b.peer) == nil)
+        await pair.close()
+    }
+
+    @Test func staleChunkAndAdmissionCannotExtendDeadlines() async throws {
+        let pair = try await Exchange()
+        let (local, remote) = try await pair.handshake()
+        let a = pair.sender
+        let b = pair.receiver
+        await a.files.approve(local)
+        await b.files.approve(remote)
+        _ = try await a.control(to: b)
+        let chunk = try await a.chunk()
+        await a.files.expireBeforeNextEvent()
+        await b.files.expireBeforeNextEvent()
+        await b.files.receive(chunk, from: b.peer)
+        await a.files.admission(id: chunk.id, index: chunk.index, result: .accepted)
+        #expect(try await a.state().phase == .failed(.timedOut))
+        #expect(try await b.state().phase == .failed(.timedOut))
+        await pair.close()
+    }
+
+    @Test(arguments: [false, true]) func receiptNeedsCurrentTrustAndDeadline(revoked: Bool) async throws {
+        let pair = try await Exchange()
+        let (local, remote) = try await pair.handshake()
+        let a = pair.sender
+        let b = pair.receiver
+        await a.files.approve(local)
+        await b.files.approve(remote)
+        let last = try await pair.sendBytes()
+        await a.files.admission(id: last.id, index: last.index, result: .accepted)
+        _ = try await a.control(to: b)
+        _ = try await b.wait(.ready)
+        if revoked {
+            let otherConnection = FileTrust(storage: a.storage)
+            let address = try FileContact(serverCertificate: Data([1]), username: a.peer.name)
+            let active = try #require(try otherConnection.pin(for: address))
+            try otherConnection.reset(address, expected: active)
+        } else {
+            await a.files.expireBeforeNextEvent()
+        }
+        _ = try await b.control(to: a)
+        let expected: TransferError = revoked ? .changedIdentity : .timedOut
+        #expect(try await a.state().phase == .failed(expected))
+        await pair.close()
+    }
+
+    @Test func changedLimitChecksTagsAndUnapprovedManifest() async throws {
+        let pair = try await Exchange()
+        let (local, remote) = try await pair.handshake()
+        let a = pair.sender
+        let b = pair.receiver
+        await a.files.approve(local)
+        _ = try await a.control(to: b)
+        #expect(try await b.state().size == 0)
+        let reduced = FileLimits(maximum: UInt64(sample.count + 31), upload: 0, aggregate: 0)
+        await a.files.configure(peers: [a.peer], limits: reduced)
+        await b.files.configure(peers: [b.peer], limits: reduced)
+        await b.files.approve(remote)
+        #expect(try await a.state().phase == .failed(.tooLarge))
+        #expect(try await b.state().phase == .failed(.tooLarge))
+        #expect(try await b.files.verifiedContact(b.peer) == nil)
+        await pair.close()
+    }
+
+    @Test func loweredRelayLimitPreservesVerifiedCopy() async throws {
+        let pair = try await Exchange()
+        let (local, remote) = try await pair.handshake()
+        let a = pair.sender
+        let b = pair.receiver
+        await a.files.approve(local)
+        await b.files.approve(remote)
+        _ = try await pair.sendBytes()
+        let ready = try await b.wait(.ready)
+        await b.files.configure(peers: [b.peer], limits: FileLimits(maximum: 1, upload: 0, aggregate: 0))
+        #expect(try await b.state().phase == .ready)
+        await b.files.save(ready.id, in: pair.root, as: "kept.bin")
+        _ = try await b.wait(.saved)
+        #expect(try Data(contentsOf: pair.root.appendingPathComponent("kept.bin")) == sample)
         await pair.close()
     }
 

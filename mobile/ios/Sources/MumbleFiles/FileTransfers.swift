@@ -77,6 +77,7 @@ actor FileWorker {
 }
 
 public actor FileTransfers {
+    static let maximumJobs = 4
     package typealias Transport = @Sendable (FilePeer, FilePacket) async throws -> Void
     let identity: TransferIdentity
     let trust: FileTrust
@@ -123,7 +124,9 @@ public actor FileTransfers {
         for job in Array(jobs.values) {
             if !state.peers.contains(job.info.peer) {
                 finish(job, .failed(.unavailable), notify: false)
-            } else if job.info.size > limits.maximum {
+            } else if job.ready == nil,
+                      let layout = job.outgoing?.cipher.content.layout ?? job.incoming?.manifest.content.layout,
+                      layout.wireSize > limits.maximum {
                 finish(job, .failed(.tooLarge))
             }
         }
@@ -155,7 +158,7 @@ public actor FileTransfers {
 
     func create(peer: FilePeer, incoming: Bool) throws -> FileJob {
         let address = try contact(peer)
-        guard jobs.count < 4, !jobs.values.contains(where: {
+        guard jobs.count < Self.maximumJobs, !jobs.values.contains(where: {
             $0.info.peer == peer && $0.ready == nil || (!incoming && !$0.info.incoming)
         }) else { throw TransferError.busy }
         let job = try FileJob(peer: peer, incoming: incoming, contact: address, pin: trust.pin(for: address))
@@ -163,11 +166,15 @@ public actor FileTransfers {
         return job
     }
 
-    func validate(_ job: FileJob) throws {
+    func validateProgress(_ job: FileJob) throws {
         guard jobs[job.info.id] === job, state.available, state.peers.contains(job.info.peer) else {
             throw TransferError.unavailable
         }
         if let end = job.deadline, end <= .now { throw TransferError.timedOut }
+    }
+
+    func validate(_ job: FileJob) throws {
+        try validateProgress(job)
         if let pin = job.pin { try trust.require(pin, for: job.contact) }
     }
 
@@ -227,9 +234,8 @@ public actor FileTransfers {
         job.worker?.cancel()
         job.pacing?.cancel()
         queue.removeAll { $0.jobID == job.info.id && (!$0.terminal || (phase != .saved && phase != .delivered)) }
-        if notify, job.ready == nil, phase != .delivered, let session = job.session,
-           let message = try? session.seal(.abort, .map([:])) {
-            try? enqueue(.control(message), for: job, terminal: true)
+        if notify, job.ready == nil, phase != .delivered, let session = job.session {
+            try? enqueue(.record(session, .abort, .map([:])), for: job, terminal: true)
         }
         publish(job, phase)
     }

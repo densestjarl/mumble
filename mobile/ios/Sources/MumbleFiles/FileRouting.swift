@@ -31,6 +31,7 @@ extension FileTransfers {
         }
         guard let job = existing else { return }
         do {
+            try validate(job)
             if let session = job.session {
                 let (kind, body) = try session.open(frame)
                 if kind == .abort {
@@ -43,7 +44,6 @@ extension FileTransfers {
                 }
                 return
             }
-            try validate(job)
             if let sender = job.sender {
                 if type == .m2 {
                     try enqueue(.control(sender.answer(frame)), for: job)

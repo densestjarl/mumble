@@ -154,6 +154,24 @@ struct StagedFileTests {
         #expect(try files.exports().count == 2)
     }
 
+    @Test func publicationNormalizesProviderErrorsAndPreservesCancellation() throws {
+        let files = try Selection()
+        let ready = try files.ready()
+        #expect(throws: TransferError.storage) {
+            try TransferDiskFile.publish(ready.content.layout, in: files.folder) { _ in
+                throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: files.source.path])
+            }
+        }
+        #expect(throws: CancellationError.self) {
+            try TransferDiskFile.publish(ready.content.layout, in: files.folder) { _ in
+                throw CancellationError()
+            }
+        }
+        #expect(try files.exports().isEmpty)
+        try ready.save(in: files.folder)
+        #expect(try Data(contentsOf: files.destination) == sample)
+    }
+
     @Test func exclusivePublicationAndRetry() throws {
         let files = try Selection()
         let ready = try files.ready()

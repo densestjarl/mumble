@@ -20,7 +20,7 @@ extension FileTransfers {
                 guard let active = jobs[id] else { return }
                 try validate(active)
                 let layout = file.cipher.content.layout
-                guard layout.size + 16 * layout.count <= limits.maximum else { throw TransferError.tooLarge }
+                guard layout.wireSize <= limits.maximum else { throw TransferError.tooLarge }
                 active.info.name = layout.name
                 active.info.size = layout.size
                 active.outgoing = file
@@ -48,7 +48,7 @@ extension FileTransfers {
                 let record = try await FileWorker.shared.manifest(builder, password: password)
                 guard let active = jobs[id], let current = active.session else { return }
                 try validate(active)
-                try enqueue(.control(current.seal(.manifest, record)), for: active)
+                try enqueue(.record(current, .manifest, record), for: active)
                 publish(active, .transferring, seconds: 60)
                 try sendNext(active)
             } catch {
@@ -95,6 +95,7 @@ extension FileTransfers {
               let session = job.session else { return }
         job.awaitingRelay = false
         do {
+            try validate(job)
             switch result {
             case .refused:
                 throw TransferError.rejected
@@ -105,7 +106,7 @@ extension FileTransfers {
                 job.info.bytes += pending.bytes.count - 16
                 job.index += 1
                 if job.index == pending.count {
-                    try enqueue(.control(session.seal(.complete, .map([:]))), for: job, terminal: true)
+                    try enqueue(.record(session, .complete, .map([:])), for: job, terminal: true)
                     if job.receipt {
                         finish(job, .delivered)
                     } else {
