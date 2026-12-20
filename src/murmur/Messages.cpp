@@ -1055,6 +1055,15 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 			bBroadcast = true;
 		}
 
+		// A combined move can publish the receiver to the UDP thread
+		// before destination validation. Do not carry receive-all into
+		// the new channel while a narrower preference is pending.
+		if (msg.has_channel_id() && msg.has_receive_video()
+			&& (!msg.receive_video() || msg.has_video_source_session())) {
+			uSource->bReceiveVideo         = false;
+			uSource->m_selectedVideoStream = {};
+		}
+
 		if (msg.has_plugin_context()) {
 			pDstServerUser->ssContext = msg.plugin_context();
 
