@@ -54,3 +54,13 @@ Use the plus button to select a photo, GIF or WebM from Photos or Files. Check t
 The app honors the server's HTML, text and image limits and caps inline markup at 2 MiB even on unlimited servers. It shows up to four embedded attachments per message. It never fetches remote images. ImageIO bounds dimensions, pixel count, frame count and decoded memory. GIFs animate in the expanded viewer. WebM playback starts muted after a tap and pauses when the app goes into the background. It uses the device's codecs in an isolated, script-free WebKit view. Share the clip to a compatible player if necessary.
 
 The tests in [ChatMediaTests.swift](Tests/MumbleModelTests/ChatMediaTests.swift) use small synthetic images and a VP9 WebM encoded as HTML with the desktop client's Qt `embedDataUrl` function. On macOS the suite also decodes the images and verifies that re-encoding strips source metadata.
+
+## Watching a share
+
+Tap **Watch** beside a live screen or camera in your channel. Pinch and pan to inspect details, or double-tap to zoom in and reset. The voice controls continue to target the current channel. Closing the viewer, leaving the channel, a share ending, disconnecting or putting the app in the background ends the subscription. If no playable frames arrive for 12 seconds, tap **Try again** to make a new request.
+
+[Version 2 of the video relay](../../docs/dev/VideoRelay.md) lets the app decline video at login and request just the selected sender. Version 1 still forwards all eligible shares. On those servers the app discards unselected packets locally, so watching less may not reduce data use. The viewer accepts bounded H.264 Annex B frames from the desktop client over encrypted UDP or the TCP tunnel. It waits for an IDR frame after loss. The app does not capture or broadcast a camera or screen.
+
+The [protocol sources](Proto/README.md) are shared with the server. On Linux, run the loopback tests with a built fork server to enable both video transport cases.
+
+    MUMBLE_FORK_SERVER=/absolute/path/to/mumble-server swift test --force-resolved-versions --no-parallel

@@ -116,6 +116,34 @@ struct VideoTests {
         await voice.close()
     }
 
+    @Test(arguments: [UInt32(1), UInt32(7)])
+    func returningToAChannelRequiresFreshConsent(moving: UInt32) throws {
+        var model = ServerState()
+        var viewer = MumbleProto_UserState()
+        viewer.session = 1
+        viewer.name = "Viewer"
+        var sender = MumbleProto_UserState()
+        sender.session = 7
+        sender.name = "Desktop"
+        sender.screenSharing = true
+        var sync = MumbleProto_ServerSync()
+        sync.session = 1
+        for message in [ControlMessage.userState(viewer), .userState(sender), .serverSync(sync)] {
+            _ = model.apply(message)
+        }
+        let old = try #require(model.videoShares.first)
+        var move = MumbleProto_UserState()
+        move.session = moving
+        move.channelID = 1
+        _ = model.apply(.userState(move))
+        #expect(model.videoShares.isEmpty)
+        move.channelID = 0
+        _ = model.apply(.userState(move))
+        #expect(!old.isCurrent(in: model))
+        let current = try #require(model.videoShares.first)
+        #expect(current.isCurrent(in: model))
+    }
+
     @Test(arguments: [1, 2]) func preferencesStayPrivateAndExpireWithTheShare(version: UInt32) async throws {
         let transport = InMemoryTransport()
         let client = MumbleClient(controlTransport: transport, datagramTransport: nil,
@@ -142,7 +170,12 @@ struct VideoTests {
         for item in login { await transport.deliver(try item.encoded()) }
         try await client.waitUntilSynchronized()
         let share = try #require(await client.session.state.videoShares.first)
+        let first = try await client.watch(share)
+        await #expect(throws: VideoSubscriptionError.busy) { try await client.watch(share) }
+        await client.stopWatching(first.token)
         let subscription = try await client.watch(share)
+        await client.stopWatching(first.token)
+        await #expect(throws: VideoSubscriptionError.busy) { try await client.watch(share) }
         sender.screenSharing = false
         await transport.deliver(try ControlMessage.userState(sender).encoded())
         var iterator = subscription.frames.makeAsyncIterator()
@@ -162,7 +195,7 @@ struct VideoTests {
             }
         }
         #expect(loginOptOut)
-        #expect(changes.map(\.receiveVideo) == (version >= 2 ? [true, false] : []))
+        #expect(changes.map(\.receiveVideo) == (version >= 2 ? [true, false, true, false] : []))
         if version >= 2 {
             #expect(changes.first?.session == 1)
             #expect(changes.first?.videoSourceSession == 7)

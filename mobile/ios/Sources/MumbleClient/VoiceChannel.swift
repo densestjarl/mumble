@@ -166,7 +166,7 @@ public actor VoiceChannel {
         // video type byte after negotiating the protobuf UDP format.
         guard codec.format == .protobuf, bytes.first == 2 else { return false }
         guard let video, bytes.count <= 1500,
-              let part = try? MumbleUDP_Video(serializedBytes: bytes.dropFirst()) else { return true }
+              let part = try? MumbleUDP_Video(serializedBytes: Data(bytes.dropFirst())) else { return true }
         if let frame = video.assembler.ingest(part, path: path, now: now) {
             video.frames.yield(frame)
         }

@@ -69,6 +69,11 @@ final class AppModel {
         return Conversation(connection: client.connectionID, destination: destination)
     }
 
+    func videoClient(for share: VideoShare) -> MumbleClient? {
+        guard connectionState == .connected, share.isCurrent(in: server) else { return nil }
+        return client
+    }
+
     func canSend(in conversation: Conversation) -> Bool {
         connectionState == .connected && conversation.canSend(in: server, connection: chatConnectionID)
     }

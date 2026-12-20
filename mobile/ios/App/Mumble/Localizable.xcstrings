@@ -3050,6 +3050,106 @@
           }
         }
       }
+    },
+    "Watch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansehen"
+          }
+        }
+      }
+    },
+    "Live in this channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live in diesem Kanal"
+          }
+        }
+      }
+    },
+    "This server sends video even when you’re not watching. Mobile data charges may apply." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Server sendet Videos, auch wenn du nicht zusiehst. Es können Kosten für mobile Daten entstehen."
+          }
+        }
+      }
+    },
+    "Video uses data while you watch. Closing the viewer stops the stream." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Während du zusiehst, verbraucht das Video Daten. Wenn du die Ansicht schließt, endet die Übertragung."
+          }
+        }
+      }
+    },
+    "Live video" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Livevideo"
+          }
+        }
+      }
+    },
+    "Pinch to zoom. Double-tap to zoom in or reset." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziehe zwei Finger auseinander, um zu zoomen. Doppeltippen zum Vergrößern oder Zurücksetzen."
+          }
+        }
+      }
+    },
+    "Video unavailable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video nicht verfügbar"
+          }
+        }
+      }
+    },
+    "No playable frames arrived. Video reception has stopped." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine abspielbaren Videobilder empfangen. Der Videoempfang wurde beendet."
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        }
+      }
+    },
+    "Waiting for video…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warten auf das Video …"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

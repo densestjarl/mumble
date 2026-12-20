@@ -23,6 +23,7 @@ public struct ServerState: Sendable, Equatable {
 
     // A new membership gets a new generation even when an ID and name are reused.
     private var nextGeneration: UInt64 = 0
+    private(set) var videoChannelGeneration: UInt64 = 0
     private(set) var userGenerations: [UInt32: UInt64] = [:]
     private(set) var channelGenerations: [UInt32: UInt64] = [:]
 
@@ -369,6 +370,8 @@ public struct ServerState: Sendable, Equatable {
             userGenerations[session] = nextGeneration
         }
         if let moved, !isNew {
+            // A delayed Watch tap must not survive a move out and back.
+            if session == ownSession { videoChannelGeneration += 1 }
             events.append(.userMoved(session, from: moved.from, to: moved.to, actor: actor))
         }
         var withoutMove = user
