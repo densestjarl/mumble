@@ -68,3 +68,17 @@ Tap **Watch** beside a live screen or camera in your channel. Pinch and pan to i
 The [protocol sources](Proto/README.md) are shared with the server. On Linux, run the loopback tests with a built fork server to enable both video transport cases.
 
     MUMBLE_FORK_SERVER=/absolute/path/to/mumble-server swift test --force-resolved-versions --no-parallel
+
+## Encrypted file protocol
+
+The MumbleFiles package implements the [desktop protocol](../../PROTOCOL.md) with the fork's pinned liboqs and Argon2 libraries. Apple builds use CryptoKit. Linux builds use Swift Crypto. The file includes a signed manifest and a separate key envelope for each recipient. Both identities must match the authenticated session. Password mode requires the session and a password of at least eight UTF-8 bytes. The app limits each file to 256 MiB or the server limit, whichever is smaller. It accepts Argon2 memory costs from 64 through 256 MiB and sends with the desktop default of 256 MiB.
+
+To run the cross-client tests on Linux, configure the [desktop build](../../docs/dev/build-instructions/README.md) in the repository's `build` directory with client and tests enabled. From this directory run the following commands.
+
+```sh
+cmake --build ../../build --target NobleFilePeer
+MUMBLE_FILE_PEER="$(realpath ../../build/tests/NobleFilePeer)" \
+    swift test --force-resolved-versions --no-parallel --filter MumbleFilesTests
+```
+
+The test peer uses anonymous pipes in place of the relay. It compares both representations of the safety number and runs the Qt file engine in both directions, with and without a password. A passing run requires identical file bytes and an authenticated delivery receipt. These tests skip the desktop peer when the environment variable is absent.
