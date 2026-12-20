@@ -9,6 +9,17 @@ public struct ChatDestination: Hashable, Sendable {
     public let name: String
     private let generation: UInt64
 
+    // A rename does not create a new channel. User identity changes and
+    // channel recreation increment the corresponding generation.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.target == rhs.target && lhs.generation == rhs.generation
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(target)
+        hasher.combine(generation)
+    }
+
     public init?(_ target: TextMessageTarget, in state: ServerState) {
         self.target = target
         switch target {
@@ -26,11 +37,12 @@ public struct ChatDestination: Hashable, Sendable {
 }
 
 public struct Conversation: Hashable, Sendable {
-    public let connection: UUID
+    /// Notices belong to the server session, across reconnects.
+    public let connection: UUID?
     public let destination: ChatDestination?
 
     public init(connection: UUID, destination: ChatDestination?) {
-        self.connection = connection
+        self.connection = destination == nil ? nil : connection
         self.destination = destination
     }
 
@@ -62,6 +74,7 @@ public struct ConversationHistory: Sendable {
 
     private var entries: [Entry] = []
     private var drafts: [Conversation: String] = [:]
+    private var draftOrder: [Conversation] = []
     private var pending: [Conversation: UUID] = [:]
     public private(set) var errors: [Conversation: String] = [:]
     public private(set) var visible: Conversation?
@@ -83,7 +96,7 @@ public struct ConversationHistory: Sendable {
     public var recent: [Conversation] {
         var seen = Set<Conversation>()
         var result = entries.reversed().compactMap { seen.insert($0.conversation).inserted ? $0.conversation : nil }
-        result += drafts.keys.filter { seen.insert($0).inserted }
+        result += draftOrder.reversed().filter { seen.insert($0).inserted }
         return result
     }
 
@@ -113,6 +126,10 @@ public struct ConversationHistory: Sendable {
     public func draft(in conversation: Conversation) -> String { drafts[conversation] ?? "" }
 
     public mutating func setDraft(_ text: String, in conversation: Conversation) {
+        if draftOrder.last != conversation || text.isEmpty {
+            draftOrder.removeAll { $0 == conversation }
+            if !text.isEmpty { draftOrder.append(conversation) }
+        }
         drafts[conversation] = text.isEmpty ? nil : text
         errors[conversation] = nil
     }
@@ -133,7 +150,7 @@ public struct ConversationHistory: Sendable {
         let conversation = request.conversation
         guard pending[conversation] == request.id else { return }
         pending[conversation] = nil
-        if drafts[conversation] == request.text { drafts[conversation] = nil }
+        if drafts[conversation] == request.text { setDraft("", in: conversation) }
         append(message, to: conversation)
     }
 

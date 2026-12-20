@@ -95,6 +95,7 @@ struct ChatVoiceBar: View {
 private struct PushToTalkButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @State private var owner = UUID()
     @GestureState private var holding = false
     let isPushToTalk: Bool
     var compact = false
@@ -123,11 +124,11 @@ private struct PushToTalkButton: View {
         // GestureState resets even on cancellation, when onEnded is skipped.
         .gesture(DragGesture(minimumDistance: 0).updating($holding) { _, held, _ in held = true })
         .onChange(of: holding) { _, down in
-            if !down || (active && scenePhase == .active) { model.setPushToTalk(down) }
+            if !down || (active && scenePhase == .active) { model.setScreenPressed(down, owner: owner) }
         }
-        .onChange(of: active) { if !active { model.setPushToTalk(false) } }
-        .onChange(of: scenePhase) { if scenePhase != .active { model.setPushToTalk(false) } }
-        .onDisappear { model.setPushToTalk(false) }
+        .onChange(of: active) { if !active { model.setScreenPressed(false, owner: owner) } }
+        .onChange(of: scenePhase) { if scenePhase != .active { model.setScreenPressed(false, owner: owner) } }
+        .onDisappear { model.setScreenPressed(false, owner: owner) }
         .sensoryFeedback(.impact, trigger: model.isPushToTalkPressed)
         .accessibilityElement()
         .accessibilityLabel("Push to Talk")

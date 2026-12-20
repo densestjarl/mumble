@@ -5,12 +5,19 @@ import MumbleKit
 import SwiftUI
 
 private extension Conversation {
-    var title: String {
+    @MainActor func title(in model: AppModel) -> String {
         guard let destination else { return String(localized: "Server notices") }
-        if case .tree = destination.target {
-            return String(localized: "\(destination.name) and subchannels")
+        let current = model.conversation(for: destination.target)
+        let name = current == self ? current?.destination?.name ?? destination.name : destination.name
+        switch destination.target {
+        case .channel(let id), .tree(let id):
+            let title = name.isEmpty ? String(localized: "Channel \(Int(id))") : name
+            if case .tree = destination.target {
+                return String(localized: "\(title) and subchannels")
+            }
+            return title
+        case .users: return name
         }
-        return destination.name
     }
 
     var symbol: String {
@@ -89,10 +96,11 @@ struct ConversationsView: View {
                     .frame(width: 38, height: 38)
                     .background(.tint.opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: conversation.title).font(.headline)
+                    Text(verbatim: conversation.title(in: model)).font(.headline)
                     if conversation.destination != nil && !model.canSend(in: conversation) {
                         Text("Read only").foregroundStyle(.secondary).font(.caption)
-                    } else if !draft.isEmpty {
+                    }
+                    if !draft.isEmpty {
                         Text("Draft").font(.caption).foregroundStyle(.orange)
                     } else if let last = model.chat.messages(in: conversation).last {
                         Text(verbatim: last.text).lineLimit(1).foregroundStyle(.secondary).font(.subheadline)
@@ -158,14 +166,15 @@ struct ChatView: View {
             }
             .background(.bar)
         }
-        .navigationTitle(conversation.title)
+        .navigationTitle(conversation.title(in: model))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Label(conversation.title, systemImage: conversation.symbol)
+                let title = conversation.title(in: model)
+                Label(title, systemImage: conversation.symbol)
                     .labelStyle(.titleAndIcon).font(.headline).lineLimit(1)
-                    .accessibilityLabel(conversation.isDirect ? Text("Private message") : Text(conversation.title))
-                    .accessibilityValue(Text(conversation.title))
+                    .accessibilityLabel(conversation.isDirect ? Text("Private message to \(title)") : Text(verbatim: title))
+                    .accessibilityAddTraits(.isHeader)
             }
         }
         .onAppear {

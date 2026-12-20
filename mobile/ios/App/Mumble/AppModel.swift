@@ -468,12 +468,14 @@ final class AppModel {
         isConnectTimeoutPaused = false
         backgroundReconnectTask?.cancel()
         backgroundReconnectTask = nil
-        restoreState = nil
-        pendingChannel = nil
-        channelJoinError = nil
+        chat = ConversationHistory()
+        server = ServerState()
         sessionFavorite = nil
         sessionPassword = nil
         sessionIdentity = nil
+        restoreState = nil
+        pendingChannel = nil
+        channelJoinError = nil
         isAudioSuspended = false
         hardwareButtons.update(enabled: false, title: "", subtitle: nil)
         systemPushToTalk.sessionEnded()
@@ -656,7 +658,13 @@ final class AppModel {
     let systemPushToTalk = SystemPushToTalk()
 
     /// Hold down (`true`) or release the push-to-talk button.
-    func setPushToTalk(_ pressed: Bool, source: PushToTalkLatch.Source = .screen) {
+    func setScreenPressed(_ pressed: Bool, owner: UUID) {
+        guard !pressed || canTransmitWithButton(source: .screen) else { return }
+        latch.setScreenPressed(pressed, owner: owner)
+        applyLatch()
+    }
+
+    func setPushToTalk(_ pressed: Bool, source: PushToTalkLatch.Source) {
         if pressed {
             guard canTransmitWithButton(source: source) else { return }
             latch.press(source)

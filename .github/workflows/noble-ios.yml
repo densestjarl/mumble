@@ -40,4 +40,7 @@ jobs:
         run: |
           xcodebuild -project App/NobleChat.xcodeproj -scheme NobleChat \
             -destination 'generic/platform=iOS' -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/ios" \
             -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/ios/Build/Products/Debug-iphoneos/NobleChat.app"
+          grep -q 'BoringSSL' "$app/Acknowledgements.txt"

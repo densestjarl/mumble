@@ -142,6 +142,7 @@ struct ChannelJoinStatus: View {
                 Label(error, systemImage: "mic.slash.fill").font(.subheadline)
                 HStack {
                     Button("Retry") { model.retryChannelJoin() }.buttonStyle(.borderedProminent)
+                        .tint(Color("ActionFill"))
                     Button("Disconnect", role: .destructive) { model.disconnect() }.buttonStyle(.bordered)
                 }
             } else {

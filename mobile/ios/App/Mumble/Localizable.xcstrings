@@ -2820,6 +2820,16 @@
           }
         }
       }
+    },
+    "Private message to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private Nachricht an %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -1,6 +1,8 @@
 // Copyright (C) 2026 Stephan Eichmeier, DL4STE
 // SPDX-License-Identifier: BSD-3-Clause
 
+import Foundation
+
 /// Push-to-talk from several sources. Transmitting continues as long as at
 /// least one source is active.
 ///
@@ -26,6 +28,19 @@ public struct PushToTalkLatch: Sendable, Equatable {
             case .screen, .system: false
             case .headset, .shortcut: true
             }
+        }
+    }
+
+    private var screenOwner: UUID?
+
+    /// During navigation two buttons can briefly coexist. An outgoing
+    /// button's cancellation must not release the incoming button's hold.
+    public mutating func setScreenPressed(_ pressed: Bool, owner: UUID) {
+        if pressed {
+            screenOwner = owner
+            press(.screen)
+        } else if screenOwner == owner {
+            release(.screen)
         }
     }
 
@@ -60,6 +75,7 @@ public struct PushToTalkLatch: Sendable, Equatable {
     @discardableResult
     public mutating func release(_ source: Source) -> Bool {
         let was = isActive
+        if source == .screen { screenOwner = nil }
         activeSources.remove(source)
         updateLatch()
         return was != isActive
@@ -82,6 +98,7 @@ public struct PushToTalkLatch: Sendable, Equatable {
     @discardableResult
     public mutating func releaseAll() -> Bool {
         let was = isActive
+        screenOwner = nil
         activeSources.removeAll()
         latchedSince = nil
         return was
