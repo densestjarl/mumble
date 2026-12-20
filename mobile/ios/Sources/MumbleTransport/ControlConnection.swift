@@ -22,6 +22,12 @@ public actor ControlConnection {
 
     /// Connects the transport and starts reading.
     public func start() async throws {
+        try await start(delivering: nil)
+    }
+
+    /// The app consumes each frame in order before requesting more bytes.
+    /// The public stream API remains available to standalone clients.
+    package func start(delivering handle: (@Sendable (ControlMessage) async -> Void)?) async throws {
         guard !started else { throw TransportError.alreadyConnected }
         started = true
         try await transport.connect()
@@ -32,7 +38,13 @@ public actor ControlConnection {
             do {
                 for try await chunk in transport.incoming {
                     for frame in try decoder.feed(chunk) {
-                        continuation.yield(try ControlMessage(frame: frame))
+                        guard !Task.isCancelled else { return }
+                        let message = try ControlMessage(frame: frame)
+                        if let handle {
+                            await handle(message)
+                        } else {
+                            continuation.yield(message)
+                        }
                     }
                 }
                 continuation.finish()

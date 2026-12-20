@@ -44,6 +44,8 @@ public enum ControlMessage: Sendable {
     case serverConfig(MumbleProto_ServerConfig)
     case suggestConfig(MumbleProto_SuggestConfig)
     case pluginDataTransmission(MumbleProto_PluginDataTransmission)
+    case fileTransferControl(MumbleProto_FileTransferControl)
+    case fileData(MumbleProto_FileData)
     /// Message of a type this client does not know.
     case unknown(rawType: UInt16, payload: [UInt8])
 
@@ -77,6 +79,8 @@ public enum ControlMessage: Sendable {
         case .serverConfig: .serverConfig
         case .suggestConfig: .suggestConfig
         case .pluginDataTransmission: .pluginDataTransmission
+        case .fileTransferControl: .fileTransferControl
+        case .fileData: .fileData
         case .unknown(let rawType, _): MessageType(rawValue: rawType)
         }
     }
@@ -117,6 +121,8 @@ public enum ControlMessage: Sendable {
             case .serverConfig: self = .serverConfig(try Self.decode(p))
             case .suggestConfig: self = .suggestConfig(try Self.decode(p))
             case .pluginDataTransmission: self = .pluginDataTransmission(try Self.decode(p))
+            case .fileTransferControl: self = .fileTransferControl(try Self.decode(p))
+            case .fileData: self = .fileData(try Self.decode(p))
             }
         } catch {
             throw .malformedPayload(type: type, underlying: error)
@@ -156,6 +162,8 @@ public enum ControlMessage: Sendable {
             case .serverConfig(let m): type = .serverConfig; payload = try m.serializedBytes()
             case .suggestConfig(let m): type = .suggestConfig; payload = try m.serializedBytes()
             case .pluginDataTransmission(let m): type = .pluginDataTransmission; payload = try m.serializedBytes()
+            case .fileTransferControl(let m): type = .fileTransferControl; payload = try m.serializedBytes()
+            case .fileData(let m): type = .fileData; payload = try m.serializedBytes()
             case .unknown(let rawType, let bytes):
                 return ControlFrame(rawType: rawType, payload: bytes)
             }

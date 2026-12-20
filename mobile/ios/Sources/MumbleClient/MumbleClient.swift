@@ -3,6 +3,7 @@
 
 import Foundation
 import MumbleAudio
+import MumbleFiles
 import MumbleModel
 import MumbleProto
 import MumbleProtocol
@@ -54,7 +55,7 @@ public struct ClientConfiguration: Sendable {
 public enum ConnectionState: Sendable, Equatable {
     case idle
     case connecting
-    /// Logged in, the server is sending channels and users.
+    /// Logging in and receiving channels and users.
     case synchronizing
     case connected
     /// Disconnected; `reason` is set on an error or a rejection.
@@ -144,6 +145,9 @@ public actor MumbleClient {
     public nonisolated var serverCertificate: ServerCertificateChain? { controlTransport.serverCertificate }
 
     var selectedVideo: SelectedVideo?
+    public internal(set) var fileTransfers: FileTransfers?
+    var fileServiceID: UUID?
+    var changingFileSupport = false
     private let control: ControlConnection
     private nonisolated let controlTransport: any ByteStreamTransport
     private let statesContinuation: AsyncStream<ConnectionState>.Continuation
@@ -182,15 +186,14 @@ public actor MumbleClient {
         guard connectionState == .idle else { throw TransportError.alreadyConnected }
         setState(.connecting)
         do {
-            try await control.start()
-        } catch {
-            disconnectCause = DisconnectCause(connectError: error)
-            setState(.disconnected(reason: String(describing: error)))
-            await session.finish()
-            throw error
-        }
-        startPumps()
-        do {
+            try await control.start { [weak self] message in
+                await self?.handle(message)
+            }
+            if case .disconnected(let reason) = connectionState { throw ClientError.disconnected(reason) }
+            startPumps()
+            // A server can finish login before the transport reports
+            // completion of the Authenticate write.
+            if connectionState == .connecting { setState(.synchronizing) }
             try await control.authenticate(
                 username: configuration.username,
                 password: configuration.password,
@@ -200,15 +203,18 @@ public actor MumbleClient {
                 receiveVideo: false
             )
         } catch {
-            disconnectCause = DisconnectCause(connectError: error)
-            setState(.disconnected(reason: String(describing: error)))
-            await session.finish()
+            // Preserve a concurrent rejection or explicit disconnect.
+            if case .disconnected = connectionState {} else {
+                disconnectCause = DisconnectCause(connectError: error)
+                setState(.disconnected(reason: String(describing: error)))
+                await session.finish()
+            }
             for task in tasks { task.cancel() }
             tasks.removeAll()
             await control.close()
             throw error
         }
-        setState(.synchronizing)
+        if case .disconnected = connectionState { return }
         startPinging()
     }
 
@@ -240,6 +246,7 @@ public actor MumbleClient {
         for task in tasks { task.cancel() }
         tasks.removeAll()
         await discardVideoSubscription()
+        await retireFileTransfers()
         await session.finish()
         await control.close()
         await voice.close()
@@ -443,10 +450,9 @@ public actor MumbleClient {
         let messages = control.messages
         tasks.append(Task { [weak self] in
             do {
-                for try await message in messages {
-                    guard let self else { return }
-                    await self.handle(message)
-                }
+                // The reader delivers messages directly to handle(_:).
+                // This stream now only reports end of input or an error.
+                for try await _ in messages {}
                 await self?.connectionEnded(reason: nil, cause: .connectionLost(nil))
             } catch {
                 let reason = String(describing: error)
@@ -523,8 +529,12 @@ public actor MumbleClient {
     }
 
     private func handle(_ message: ControlMessage) async {
+        if case .disconnected = connectionState { return }
         lastReceived = .now
         switch message {
+        case .fileTransferControl, .fileData:
+            await receiveFileMessage(message)
+            return
         case .udpTunnel(let bytes):
             await voice.handleTunnel(bytes)
             return
@@ -562,6 +572,7 @@ public actor MumbleClient {
                 if let own = await session.state.ownUser {
                     transmitter.setMuted(own.isSelfMuted || own.isMuted || own.isSuppressed)
                 }
+                if case .disconnected = connectionState { return }
                 setState(.connected)
                 await receiver.start()
                 await voice.startUDP()
@@ -578,6 +589,13 @@ public actor MumbleClient {
             }
         }
         if selectedVideo != nil && !events.isEmpty { await checkVideoSubscription() }
+        if fileTransfers != nil {
+            switch message {
+            case .serverConfig, .channelRemove, .userState, .userRemove:
+                await refreshFileTransfers()
+            default: break
+            }
+        }
     }
 
     private func connectionEnded(reason: String?, cause: DisconnectCause) async {
@@ -587,6 +605,7 @@ public actor MumbleClient {
         disconnectCause = cause
         setState(.disconnected(reason: reason))
         await discardVideoSubscription()
+        await retireFileTransfers()
         await session.finish()
         await control.close()
     }

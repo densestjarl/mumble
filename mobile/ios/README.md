@@ -98,3 +98,9 @@ Each transfer belongs to one connection, one private recipient and one continuou
 A new contact gets 60 seconds to compare the safety numbers. Both parties can display the number once the handshake finishes. A sender releases its manifest only after verification. Incoming chunks may be staged encrypted while approval is pending. The app withholds metadata, decryption and receipts until both approval and a signed manifest are present. If the file requires a password, the sender can wait up to five minutes for a receipt.
 
 One chunk at a time waits for relay admission. Retries reuse its exact ciphertext. The sender can receive the authenticated delivery receipt before or after the final admission. Both must arrive before it shows Delivered. A cancellation or stalled transfer releases its private staging files.
+
+### Testing the file relay
+
+The [relay integration test](Tests/IntegrationTests/FileRelayTests.swift) connects three clients, verifies the two participants, sends and saves a file, and checks that disabling transfers removes eligibility. On Linux, set `MUMBLE_FORK_SERVER` as above. It also inspects the third client's wire messages for unintended delivery.
+
+On macOS, start an isolated fork server on the loopback interface with file transfers enabled. Run `NOBLE_TEST_PORT=64738 swift test --force-resolved-versions --filter FileRelayTests` with its port. This test accepts the local test server's temporary TLS certificate and uses disposable in-memory identities. Production transfers require a TLS certificate and the device Keychain. Neither capability is advertised until explicitly enabled on a supported connection.
