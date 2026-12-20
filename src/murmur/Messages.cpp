@@ -1055,25 +1055,6 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 			bBroadcast = true;
 		}
 
-		if (msg.has_receive_video()) {
-			// Pin a request to the actual share rather than a recyclable
-			// session number. A bad selection must never enable all video.
-			uSource->bReceiveVideo         = msg.receive_video();
-			uSource->m_selectedVideoStream = {};
-			if (uSource->bReceiveVideo && msg.has_video_source_session()) {
-				const ServerUser *sender = qhUsers.value(msg.video_source_session());
-				if (sender && sender != uSource && sender->bScreenSharing && sender->cChannel == uSource->cChannel
-					&& !sender->m_videoStream.isNull()) {
-					uSource->m_selectedVideoStream = sender->m_videoStream;
-				} else {
-					uSource->bReceiveVideo = false;
-				}
-			}
-			// Other fields in this update may still require a broadcast.
-			msg.clear_receive_video();
-			msg.clear_video_source_session();
-		}
-
 		if (msg.has_plugin_context()) {
 			pDstServerUser->ssContext = msg.plugin_context();
 
@@ -1194,6 +1175,26 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 		userEnterChannel(pDstServerUser, c, msg);
 		log(uSource, QString("Moved %1 to %2").arg(QString(*pDstServerUser), QString(*c)));
 		bBroadcast = true;
+	}
+
+	// Apply a mixed move and selection in the destination channel. Pin
+	// the actual share, since a session number can be reused.
+	if (msg.has_receive_video()) {
+		QWriteLocker wl(&qrwlVoiceThread);
+		uSource->bReceiveVideo         = msg.receive_video();
+		uSource->m_selectedVideoStream = {};
+		if (uSource->bReceiveVideo && msg.has_video_source_session()) {
+			const ServerUser *sender = qhUsers.value(msg.video_source_session());
+			if (sender && sender != uSource && sender->sState == ServerUser::Authenticated && sender->bScreenSharing
+				&& sender->cChannel == uSource->cChannel && !sender->m_videoStream.isNull()) {
+				uSource->m_selectedVideoStream = sender->m_videoStream;
+			} else {
+				uSource->bReceiveVideo = false;
+			}
+		}
+		// Other fields in this update may still require a broadcast.
+		msg.clear_receive_video();
+		msg.clear_video_source_session();
 	}
 
 	// Handle channel listening

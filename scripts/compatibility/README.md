@@ -21,7 +21,7 @@ The script also checks transport IDs for removals, renumbering and collisions.
 Review version negotiation, feature gating and PROTOCOL.md separately.
 
 Check [video relay preferences](../../docs/dev/VideoRelay.md) through the TLS
-tunnel with five loopback peers and a temporary database.
+tunnel with local peers on isolated servers, including a limited egress budget.
 
 ```sh
 /usr/bin/python3 -B scripts/compatibility/check_video.py /path/to/mumble-server

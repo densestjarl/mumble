@@ -2287,11 +2287,23 @@ void Server::userEnterChannel(User *p, Channel *c, MumbleProto::UserState &mpus)
 
 	Channel *old = p->cChannel;
 
+	auto *user = static_cast< ServerUser * >(p);
+
+	const QUuid nextStream = user->bScreenSharing ? QUuid::createUuid() : QUuid();
+
 	{
 		QWriteLocker wl(&qrwlVoiceThread);
 		c->addUser(p);
 
-		bool mayspeak = ChanACL::hasPermission(static_cast< ServerUser * >(p), c, ChanACL::Speak, nullptr);
+		// A single-share request is scoped to both participants' channel
+		// membership. A channel deletion can already have cleared old.
+		if (!user->m_selectedVideoStream.isNull()) {
+			user->bReceiveVideo         = false;
+			user->m_selectedVideoStream = {};
+		}
+		user->m_videoStream = nextStream;
+
+		bool mayspeak = ChanACL::hasPermission(user, c, ChanACL::Speak, nullptr);
 		bool sup      = p->bSuppress;
 
 		if (mayspeak == sup) {
