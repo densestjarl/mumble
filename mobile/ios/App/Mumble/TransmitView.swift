@@ -48,7 +48,7 @@ struct ChatVoiceBar: View {
     @AppStorage(AppSettings.Key.transmitMode) private var mode = AppSettings.Default.transmitMode
 
     var body: some View {
-        if model.pendingChannel != nil {
+        if model.connectionState == .connected, model.pendingChannel != nil {
             ChannelJoinStatus()
         } else if model.connectionState == .connected {
             HStack(spacing: 8) {

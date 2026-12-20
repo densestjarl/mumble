@@ -41,8 +41,22 @@ struct InviteTests {
         #expect(try MumbleURL(validating: url.absoluteString).address == link.address)
     }
 
+    @Test func shareUnicodeNamesAndMatchHostnames() throws {
+        let path = ["Büro", "東京", "🎙️/50%"]
+        let address = ServerAddress(host: "Voice.Example")
+        let url = try #require(MumbleURL.shareURL(for: address, title: "Café", path: path))
+        #expect(url.absoluteString.contains("/B%C3%BCro/"))
+        let shared = try MumbleURL(validating: url.absoluteString)
+        #expect(shared.channelPath == path)
+        let lower = try #require(ServerAddress(parsing: "noblechat://voice.example/Room"))
+        #expect(shared.address == lower)
+        #expect(Set([address, lower]).count == 1)
+        #expect(address != ServerAddress(host: "voice.example", port: 5000))
+    }
+
     @Test func invalidDestinationsAreRejected() {
         for url in ["mumble://example/A%0AB", "mumble://example/..", "https://example/room", "mumble://example/%FF",
+                    "mumble://abc%FF:pw@example", "mumble://abc:pw%FF@example",
                     "mumble://a%2Fb", "mumble://example/room?title=x%E2%80%AEy", "mumble://a:0/test"] {
             #expect(MumbleURL(url) == nil, "Accepted \(url)")
         }

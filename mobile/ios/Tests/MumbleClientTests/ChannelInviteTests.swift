@@ -74,6 +74,40 @@ struct ChannelInviteTests {
         await client.disconnect()
     }
 
+    @Test(arguments: [ChannelInviteError.disconnected, .unavailable, .denied])
+    func aLostTransportOrDestinationCannotConfirmAMove(expected: ChannelInviteError) async throws {
+        let transport = InMemoryTransport()
+        let client = MumbleClient(controlTransport: transport, datagramTransport: nil,
+                                  configuration: .init(username: "Listener"))
+        try await client.connect()
+        for item in login { await transport.deliver(try item.encoded()) }
+        try await client.waitUntilSynchronized()
+
+        let result = Task { try await client.joinInvite(path: ["Second", "Lobby"], timeout: .seconds(2)) }
+        var decoder = ControlFrameDecoder()
+        request: for await chunk in transport.outgoing {
+            for frame in try decoder.feed(chunk) {
+                guard case .userState(var move) = try ControlMessage(frame: frame), move.hasChannelID else { continue }
+                switch expected {
+                case .disconnected:
+                    await transport.finish()
+                case .unavailable:
+                    var removed = MumbleProto_ChannelRemove()
+                    removed.channelID = 4
+                    await transport.deliver(try ControlMessage.channelRemove(removed).encoded())
+                    await transport.deliver(try room(4, "Lobby", parent: 2).encoded())
+                    await transport.deliver(try ControlMessage.userState(move).encoded())
+                default:
+                    move.channelID = 3
+                    await transport.deliver(try ControlMessage.userState(move).encoded())
+                }
+                break request
+            }
+        }
+        await #expect(throws: expected) { try await result.value }
+        await client.disconnect()
+    }
+
     @Test func noReplyDoesNotCountAsAJoin() async throws {
         let transport = InMemoryTransport()
         let client = MumbleClient(controlTransport: transport, datagramTransport: nil,

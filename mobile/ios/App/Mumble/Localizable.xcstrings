@@ -2830,6 +2830,46 @@
           }
         }
       }
+    },
+    "Microphone off until the channel is confirmed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofon bis zur Kanalbestätigung ausgeschaltet"
+          }
+        }
+      }
+    },
+    "Root channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stammkanal"
+          }
+        }
+      }
+    },
+    "Use invite password for this session" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einladungspasswort für diese Sitzung verwenden"
+          }
+        }
+      }
+    },
+    "Update saved channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeicherten Kanal ändern"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

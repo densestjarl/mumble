@@ -28,7 +28,7 @@ struct NobleChatApp: App {
                     }
                 }
                 .alert("Link not usable",
-                       isPresented: Binding(get: { model.linkError != nil }, set: { if !$0 { model.linkError = nil } })) {
+                       isPresented: Binding(get: { model.linkError != nil && model.trustRequest == nil }, set: { if !$0 { model.linkError = nil } })) {
                     Button("OK", role: .cancel) { model.linkError = nil }
                 } message: {
                     Text(model.linkError ?? "")
@@ -43,16 +43,21 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
-        Group {
-            if model.isSessionActive {
-                NavigationStack { ServerView() }
-            } else {
-                NavigationStack { ServerListView() }
+        // Keep the certificate alert on a stable presenter. Starting TLS
+        // from a dismissing sheet can swallow the alert and stall login.
+        ZStack {
+            Group {
+                if model.isSessionActive {
+                    NavigationStack { ServerView() }
+                } else {
+                    NavigationStack { ServerListView() }
+                }
             }
-        }
-        .sheet(item: $model.inviteRequest) { request in
-            JoinInviteView(invite: request.link)
+            .allowsHitTesting(model.inviteRequest == nil)
+            .accessibilityHidden(model.inviteRequest != nil)
+            if let request = model.inviteRequest, model.trustRequest == nil {
+                JoinInviteView(invite: request.link).id(request.id)
+            }
         }
         .alert(
             trustTitle,
