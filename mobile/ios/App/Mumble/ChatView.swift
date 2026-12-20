@@ -4,122 +4,219 @@
 import MumbleKit
 import SwiftUI
 
-/// Chat history of the connection with an input line. Without another
-/// choice, a message goes to the own channel.
-struct ChatView: View {
-    @Environment(AppModel.self) private var model
-    @State private var draft = ""
-    /// Selected recipient; `nil` means: own channel.
-    @State private var target: TextMessageTarget?
-    @FocusState private var inputFocused: Bool
-
-    init(target: TextMessageTarget? = nil) {
-        _target = State(initialValue: target)
+private extension Conversation {
+    var title: String {
+        guard let destination else { return String(localized: "Server notices") }
+        if case .tree = destination.target {
+            return String(localized: "\(destination.name) and subchannels")
+        }
+        return destination.name
     }
 
-    private var effectiveTarget: TextMessageTarget {
-        target ?? .channel(model.server.ownUser?.channelID ?? Channel.rootID)
+    var symbol: String {
+        switch destination?.target {
+        case .users: "person.fill"
+        case .channel: "number"
+        case .tree: "point.3.connected.trianglepath.dotted"
+        case nil: "info.circle"
+        }
+    }
+
+    var isDirect: Bool {
+        if case .users = destination?.target { return true }
+        return false
+    }
+}
+
+/// Only the current connection's conversations are writable. Retired drafts
+/// remain available to read or discard until the user leaves the server.
+struct ConversationsView: View {
+    @Environment(AppModel.self) private var model
+
+    private var current: Conversation? {
+        model.server.ownUser.flatMap { model.conversation(for: .channel($0.channelID)) }
+    }
+
+    private var people: [Conversation] {
+        let recent = Set(model.chat.recent)
+        return model.server.users.values
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            .compactMap { model.conversation(for: .users([$0.session])) }
+            .filter { !recent.contains($0) }
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            List(model.messages) { message in
-                MessageBubble(message: message)
-                    .listRowSeparator(.hidden)
-                    .id(message.id)
-            }
-            .listStyle(.plain)
-            .overlay {
-                if model.messages.isEmpty {
-                    ContentUnavailableView("No Messages Yet", systemImage: "bubble.left.and.bubble.right")
+        List {
+            if let current, let own = model.server.ownUser {
+                Section("Voice channel") {
+                    row(current)
+                    if let tree = model.conversation(for: .tree(own.channelID)),
+                       !model.server.children(of: own.channelID).isEmpty {
+                        row(tree)
+                    }
                 }
             }
-            .onChange(of: model.messages.last?.id) {
-                if let last = model.messages.last?.id {
-                    withAnimation { proxy.scrollTo(last, anchor: .bottom) }
+            let recent = model.chat.recent.filter { conversation in
+                guard conversation != current else { return false }
+                if let own = model.server.ownUser, !model.server.children(of: own.channelID).isEmpty {
+                    return conversation != model.conversation(for: .tree(own.channelID))
+                }
+                return true
+            }
+            if !recent.isEmpty {
+                Section("Recent") {
+                    ForEach(recent, id: \.self) { row($0) }
                 }
             }
-            .onAppear {
-                if let last = model.messages.last?.id { proxy.scrollTo(last, anchor: .bottom) }
+            if !people.isEmpty {
+                Section("Start a private conversation") {
+                    ForEach(people, id: \.self) { row($0) }
+                }
             }
         }
-        .safeAreaInset(edge: .bottom) { inputBar }
         .navigationTitle("Messages")
+        .navigationDestination(for: Conversation.self) { ChatView(conversation: $0) }
+        .safeAreaInset(edge: .bottom) { ChatVoiceBar() }
+    }
+
+    private func row(_ conversation: Conversation) -> some View {
+        let draft = model.chat.draft(in: conversation)
+        let count = model.chat.unread(in: conversation)
+        return NavigationLink(value: conversation) {
+            HStack(spacing: 12) {
+                Image(systemName: conversation.symbol)
+                    .foregroundStyle(.tint)
+                    .frame(width: 38, height: 38)
+                    .background(.tint.opacity(0.12), in: Circle())
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: conversation.title).font(.headline)
+                    if conversation.destination != nil && !model.canSend(in: conversation) {
+                        Text("Read only").foregroundStyle(.secondary).font(.caption)
+                    } else if !draft.isEmpty {
+                        Text("Draft").font(.caption).foregroundStyle(.orange)
+                    } else if let last = model.chat.messages(in: conversation).last {
+                        Text(verbatim: last.text).lineLimit(1).foregroundStyle(.secondary).font(.subheadline)
+                    }
+                }
+                Spacer()
+                if count > 0 {
+                    Text(count, format: .number)
+                        .font(.caption.bold()).monospacedDigit()
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(.tint.opacity(0.15), in: Capsule())
+                        .accessibilityLabel(Text("\(count) unread"))
+                }
+            }
+        }
+    }
+}
+
+struct ChatView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isOnScreen = false
+    let conversation: Conversation
+
+    private var draft: Binding<String> {
+        Binding(get: { model.chat.draft(in: conversation) },
+                set: { model.chat.setDraft($0, in: conversation) })
+    }
+
+    var body: some View {
+        let messages = model.chat.messages(in: conversation)
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    ForEach(messages) { message in
+                        MessageBubble(message: message).id(message.id)
+                    }
+                }
+                .padding()
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .defaultScrollAnchor(.bottom)
+            .overlay {
+                if messages.isEmpty {
+                    ContentUnavailableView("No Messages Yet", systemImage: conversation.symbol)
+                }
+            }
+            .onChange(of: messages.last?.id) {
+                if let last = messages.last {
+                    withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                ChatVoiceBar()
+                if conversation.destination != nil {
+                    Divider()
+                    composer
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                }
+            }
+            .background(.bar)
+        }
+        .navigationTitle(conversation.title)
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { model.isChatVisible = true }
-        .onDisappear { model.isChatVisible = false }
-    }
-
-    private var inputBar: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Menu {
-                Button { target = nil } label: { Label("Own Channel", systemImage: "bubble.left.and.bubble.right") }
-                if let channel = model.server.ownUser?.channelID {
-                    Button { target = .tree(channel) } label: {
-                        Label("Own Channel with Subchannels", systemImage: "list.bullet.indent")
-                    }
-                }
-                Section("Private") {
-                    ForEach(otherUsers) { user in
-                        Button(user.name) { target = .users([user.session]) }
-                    }
-                }
-            } label: {
-                Label("To: \(targetDescription)", systemImage: "chevron.up.chevron.down")
-                    .font(.caption)
-            }
-            HStack(alignment: .bottom) {
-                TextField("Message", text: $draft, axis: .vertical)
-                    .lineLimit(1...5)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($inputFocused)
-                    .submitLabel(.send)
-                    .onSubmit(send)
-                Button(action: send) {
-                    Image(systemName: "arrow.up.circle.fill").font(.title)
-                }
-                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                          || model.connectionState != .connected)
-                .accessibilityLabel("Send")
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Label(conversation.title, systemImage: conversation.symbol)
+                    .labelStyle(.titleAndIcon).font(.headline).lineLimit(1)
+                    .accessibilityLabel(conversation.isDirect ? Text("Private message") : Text(conversation.title))
+                    .accessibilityValue(Text(conversation.title))
             }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(.bar)
-    }
-
-    private var otherUsers: [User] {
-        model.server.users.values
-            .filter { $0.session != model.server.ownSession }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
-
-    private var targetDescription: String {
-        switch effectiveTarget {
-        case .channel(let id):
-            let name = channelName(id)
-            return target == nil ? String(localized: "own channel (\(name))") : name
-        case .tree(let id):
-            return String(localized: "\(channelName(id)) with subchannels")
-        case .users(let sessions):
-            return sessions.compactMap { model.server.users[$0]?.name }.joined(separator: ", ")
+        .onAppear {
+            isOnScreen = true
+            if scenePhase == .active { model.chat.show(conversation) }
+        }
+        .onChange(of: scenePhase) {
+            if isOnScreen && scenePhase == .active { model.chat.show(conversation) }
+            else { model.chat.hide(conversation) }
+        }
+        .onDisappear {
+            isOnScreen = false
+            model.chat.hide(conversation)
         }
     }
 
-    private func channelName(_ id: UInt32) -> String {
-        model.server.channels[id]?.name ?? String(localized: "Channel \(Int(id))")
-    }
-
-    private func send() {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        // The private recipient has left the server: back to the channel.
-        if case .users(let sessions) = effectiveTarget, sessions.allSatisfy({ model.server.users[$0] == nil }) {
-            target = nil
-            return
+    @ViewBuilder private var composer: some View {
+        if model.canSend(in: conversation) {
+            VStack(alignment: .leading, spacing: 4) {
+                if let error = model.chat.errors[conversation] {
+                    Text(verbatim: error).foregroundStyle(.red).font(.caption)
+                }
+                HStack(alignment: .bottom, spacing: 8) {
+                    TextField(conversation.isDirect ? "Private message" : "Message", text: draft, axis: .vertical)
+                        .lineLimit(1...4)
+                        .textFieldStyle(.roundedBorder)
+                        .submitLabel(.send)
+                        .onSubmit { model.sendDraft(in: conversation) }
+                    Button { model.sendDraft(in: conversation) } label: {
+                        Image(systemName: "arrow.up.circle.fill")
+                            .font(.title).frame(width: 44, height: 44)
+                    }
+                    .disabled(draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                              || model.chat.isSending(in: conversation))
+                    .accessibilityLabel("Send")
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(conversation.isDirect ? "Recipient unavailable" : "Channel unavailable", systemImage: "lock.fill")
+                    .font(.subheadline.bold())
+                if !draft.wrappedValue.isEmpty {
+                    Text("This draft has not been sent. Open a new conversation to choose a recipient.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    ScrollView { Text(verbatim: draft.wrappedValue).textSelection(.enabled) }
+                        .frame(maxHeight: 72)
+                    Button("Discard draft", role: .destructive) { draft.wrappedValue = "" }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        model.sendText(text, to: effectiveTarget)
-        draft = ""
     }
 }
 
@@ -128,48 +225,22 @@ private struct MessageBubble: View {
 
     var body: some View {
         HStack {
-            if message.isOwn { Spacer(minLength: 40) }
-            VStack(alignment: message.isOwn ? .trailing : .leading, spacing: 2) {
-                Text(header)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+            if message.isOwn { Spacer(minLength: 28) }
+            VStack(alignment: message.isOwn ? .trailing : .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(message.isOwn ? String(localized: "Me") : message.senderName).fontWeight(.semibold)
+                    Text(message.date, style: .time).foregroundStyle(.secondary)
+                }
+                .font(.caption)
                 Text(verbatim: message.text)
                     .textSelection(.enabled)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(background))
-                    .foregroundStyle(message.isOwn ? Color.white : Color.primary)
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 9)
+                    .background(message.isOwn ? Color.accentColor.opacity(0.17) : Color(uiColor: .secondarySystemBackground),
+                                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
-            if !message.isOwn { Spacer(minLength: 40) }
+            if !message.isOwn { Spacer(minLength: 28) }
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private var background: Color {
-        if message.isOwn { return .accentColor }
-        switch message.kind {
-        case .privateMessage: return .purple.opacity(0.2)
-        case .server: return .orange.opacity(0.2)
-        default: return Color.secondary.opacity(0.15)
-        }
-    }
-
-    private var header: String {
-        let time = message.date.formatted(date: .omitted, time: .shortened)
-        let sender = message.isOwn ? String(localized: "Me") : message.senderName
-        let from = "\(time) · \(sender)"
-        switch message.kind {
-        case .channel:
-            guard let name = message.targetName else { return from }
-            return String(localized: "\(from) in \(name)")
-        case .tree:
-            guard let name = message.targetName else { return from }
-            return String(localized: "\(from) in \(name) (with subchannels)")
-        case .privateMessage:
-            return message.isOwn ? String(localized: "\(from) privately to \(message.targetName ?? "?")")
-                : String(localized: "\(from) privately")
-        case .server:
-            return from
-        }
     }
 }

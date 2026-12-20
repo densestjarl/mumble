@@ -42,41 +42,95 @@ struct TransmitPanel: View {
     }
 }
 
-/// Large button: hold to talk. In the other modes it only shows whether
-/// transmitting is in progress.
-private struct PushToTalkButton: View {
+/// The voice destination stays visible even in a private text conversation.
+struct ChatVoiceBar: View {
     @Environment(AppModel.self) private var model
-    let isPushToTalk: Bool
+    @AppStorage(AppSettings.Key.transmitMode) private var mode = AppSettings.Default.transmitMode
 
     var body: some View {
-        let isPTT = isPushToTalk
-        let enabled = model.microphoneAvailable && !model.isSelfMuted
-        ZStack {
-            Circle()
-                .fill(model.isTransmitting ? Color.red : (isPTT && enabled ? Color.accentColor : Color.gray.opacity(0.4)))
-            VStack(spacing: 4) {
-                Image(systemName: model.isTransmitting ? "waveform" : "mic.fill")
-                    .font(.system(size: 34, weight: .semibold))
-                    .symbolEffect(.variableColor.iterative, isActive: model.isTransmitting)
-                Text(caption(isPTT: isPTT))
-                    .font(.caption.weight(.semibold))
+        if model.connectionState == .connected {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Voice: \(model.currentChannelTitle)")
+                        .font(.subheadline.weight(.semibold)).lineLimit(1)
+                    let speakers = model.server.talkingUsers.map(\.name)
+                    if !speakers.isEmpty {
+                        Label(speakers.joined(separator: ", "), systemImage: "waveform")
+                            .foregroundStyle(.tint).lineLimit(1).font(.caption)
+                    } else {
+                        Text(status).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                Button { model.toggleSelfMute() } label: {
+                    Image(systemName: model.isSelfMuted ? "mic.slash.fill" : "mic.fill")
+                        .frame(width: 44, height: 44)
+                        .background(Color.secondary.opacity(0.10), in: Circle())
+                        .foregroundStyle(model.isSelfMuted ? Color.red : .primary)
+                }
+                .accessibilityLabel(model.isSelfMuted ? Text("Unmute") : Text("Mute"))
+                PushToTalkButton(isPushToTalk: mode == TransmitMode.pushToTalk.rawValue, compact: true)
             }
-            .foregroundStyle(.white)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(.bar)
+        } else {
+            Label("Reconnecting…", systemImage: "antenna.radiowaves.left.and.right.slash")
+                .font(.subheadline).frame(maxWidth: .infinity).padding(10).background(.bar)
         }
-        .frame(width: 120, height: 120)
+    }
+
+    private var status: String {
+        if !model.microphoneAvailable { return String(localized: "Receive only") }
+        if model.isSelfMuted { return String(localized: "Muted") }
+        return switch AppSettings.transmitMode {
+        case .continuous: String(localized: "Continuous")
+        case .voiceActivation: String(localized: "Voice activation")
+        case .pushToTalk: String(localized: "Push to Talk")
+        }
+    }
+}
+
+private struct PushToTalkButton: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+    @GestureState private var holding = false
+    let isPushToTalk: Bool
+    var compact = false
+
+    var body: some View {
+        let enabled = model.microphoneAvailable && !model.isSelfMuted && !model.isAudioSuspended
+        let active = isPushToTalk && enabled
+        let tint = model.isTransmitting ? Color.red : (active ? .accentColor : Color.secondary)
+        let layout = compact ? AnyLayout(HStackLayout(spacing: 5)) : AnyLayout(VStackLayout(spacing: 4))
+        layout {
+            Image(systemName: model.isTransmitting ? "waveform" : "mic.fill")
+                .font(.system(size: compact ? 17 : 34, weight: .semibold))
+                .symbolEffect(.variableColor.iterative, isActive: model.isTransmitting)
+            Text(caption(isPTT: isPushToTalk))
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(tint)
+        .frame(width: compact ? 108 : 120, height: compact ? 44 : 120)
+        .background(tint.opacity(0.17), in: Capsule())
+        .overlay(Capsule().stroke(tint.opacity(0.45)))
         .scaleEffect(model.isPushToTalkPressed ? 0.94 : 1)
         .animation(.easeOut(duration: 0.1), value: model.isPushToTalkPressed)
-        .contentShape(Circle())
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in if isPTT && enabled { model.setPushToTalk(true) } }
-                .onEnded { _ in model.setPushToTalk(false) }
-        )
+        .contentShape(Capsule())
+        // GestureState resets even on cancellation, when onEnded is skipped.
+        .gesture(DragGesture(minimumDistance: 0).updating($holding) { _, held, _ in held = true })
+        .onChange(of: holding) { _, down in
+            if !down || (active && scenePhase == .active) { model.setPushToTalk(down) }
+        }
+        .onChange(of: active) { if !active { model.setPushToTalk(false) } }
+        .onChange(of: scenePhase) { if scenePhase != .active { model.setPushToTalk(false) } }
+        .onDisappear { model.setPushToTalk(false) }
         .sensoryFeedback(.impact, trigger: model.isPushToTalkPressed)
         .accessibilityElement()
         .accessibilityLabel("Push to Talk")
         .accessibilityValue(model.isTransmitting ? Text("transmitting") : Text("off"))
-        .accessibilityHint(isPTT ? Text("Double-tap and hold to talk") : Text("Shows whether transmitting"))
+        .accessibilityHint(isPushToTalk ? Text("Double-tap and hold to talk") : Text("Shows whether transmitting"))
         .accessibilityAddTraits(.isButton)
     }
 
