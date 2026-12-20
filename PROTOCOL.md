@@ -118,17 +118,18 @@ grow a transfer beyond its signed size.
 
 ## 4. Control-channel framing (inside `FileTransferControl.payload`)
 
-2-byte header `{version:4 = 1, type:4}` followed by the body:
+Each payload starts with a single byte. Its high nibble holds version 1 and its low nibble holds the record type.
 
 - Types 1–4: handshake frames **M1–M4**, canonical CBOR bodies, exactly PQShield §6
   (fields, order, transcript stages TH1/TH_hs/TH_fin/TH_full, signatures, Finished MACs).
-  Cleartext at this layer (they are, however, inside Mumble's TLS + OCB2 channel crypto —
-  the relay still sees them, exactly as PQShield assumes).
-- Types 5–9: `CTL_MANIFEST`, `CTL_COMPLETE`, `CTL_ABORT`, `CTL_RECEIPT`, `CTL_PROGRESS` — post-handshake control
-  records, framed `{seq(u64), type(u8), ciphertext, tag}` per PQShield §8: AES-256-GCM
-  under the direction's control key, nonce = 4-byte direction prefix ‖ uint64be(seq),
-  header as AAD, **strict `seq == expected`** (any gap/duplicate/reorder is fatal).
-  Handshake records are only sent after both Finished MACs verified (no 0-RTT).
+  The relay sees the handshake inside the TLS connection.
+- Types 5–9 are post-handshake control records. The types are
+  `CTL_MANIFEST`, `CTL_COMPLETE`, `CTL_ABORT`, `CTL_RECEIPT` and `CTL_PROGRESS`.
+  The wire order is `{header(u8), seq(u64be), ciphertext, tag}`. The first nine
+  bytes (header and sequence) are the AAD. The AES-256-GCM nonce is the four-byte
+  direction prefix followed by `uint64be(seq)`. Each direction starts at sequence
+  zero and accepts only the exact next sequence.
+  Both Finished MACs must verify before sending these records.
 
 `CTL_RECEIPT` authenticates a canonical CBOR byte string containing the transfer ID
 under the selected peer's pairwise control key. Receivers send it only after size,
