@@ -84,22 +84,76 @@ test('Noble Chat preserves the complete invite and escapes each channel exactly 
 	assert.equal(join.parseInvite('#voice.example/Rooms/%2e%2e/Other'), null);
 });
 
-test('an iPhone offers both clients without desktop downloads, fetches or automatic navigation', () => {
+function renderPage(userAgent, maxTouchPoints = 0, hash = '#voice.example/Lobby/Team%20A') {
 	const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-	const elements = new Map([...html.matchAll(/id="([^"]+)"/g)].map(([, id]) => [id, { addEventListener() {} }]));
+	const elements = new Map([...html.matchAll(/<[^>]+ id="([^"]+)"[^>]*>/g)].map(([tag, id]) => [id, {
+		value: '', hidden: /\bhidden\b/.test(tag),
+		addEventListener(event, handler) { this[event] = handler; },
+	}]));
+	const navigate = () => assert.fail('Navigation requires a click');
+	const location = {
+		hash, get href() { return 'https://join.example/' + hash; },
+		set href(value) { navigate(); }, assign: navigate, replace: navigate,
+	};
+	const requests = [];
 	vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'page.js'), 'utf8'), {
 		self: { MumbleJoin: join },
-		location: { hash: '#voice.example/Lobby/Team%20A' },
+		location,
 		document: { getElementById: (id) => elements.get(id) },
-		window: { addEventListener() {} },
-		navigator: { userAgent: 'iPhone' },
+		window: { addEventListener() {}, location },
+		navigator: { userAgent, maxTouchPoints },
+		fetch(url) {
+			requests.push(url);
+			return Promise.resolve({ ok: false });
+		},
 	});
-	assert.equal(elements.get('invite').hidden, false);
-	assert.equal(elements.get('invite-channel').textContent, 'Lobby › Team A');
-	assert.equal(elements.get('install-step').hidden, true);
-	assert.equal(elements.get('join').href, 'noblechat://voice.example/Lobby/Team%20A/?version=1.2.0');
-	assert.equal(elements.get('ios-options').hidden, false);
-	assert.equal(elements.get('other-client').href, 'mumble://voice.example/Lobby/Team%20A/?version=1.2.0');
+	return { element: (id) => elements.get(id), requests };
+}
+
+test('iPhone and iPad offer both clients without desktop downloads or automatic navigation', () => {
+	for (const [agent, touches] of [['iPhone', 1], ['Macintosh', 5]]) {
+		const { element, requests } = renderPage(agent, touches);
+		assert.deepEqual(requests, []);
+		assert.equal(element('invite').hidden, false);
+		assert.equal(element('invite-channel-row').hidden, false);
+		assert.equal(element('invite-channel').textContent, 'Lobby › Team A');
+		assert.equal(element('install-step').hidden, true);
+		assert.equal(element('join').textContent, 'Open in Noble Chat');
+		assert.equal(element('join').href, 'noblechat://voice.example/Lobby/Team%20A/?version=1.2.0');
+		assert.equal(element('ios-options').hidden, false);
+		assert.equal(element('other-client').href, 'mumble://voice.example/Lobby/Team%20A/?version=1.2.0');
+	}
+});
+
+test('desktop and Android keep their original actions and release lookup policy', () => {
+	for (const [agent, touches] of [['Windows', 10], ['Macintosh', 0], ['Linux', 0], ['Android', 5]]) {
+		const { element, requests } = renderPage(agent, touches, '#voice.example');
+		assert.equal(element('install-step').hidden, false);
+		assert.equal(element('ios-options').hidden, true);
+		assert.equal(element('invite-channel-row').hidden, true);
+		assert.equal(element('join').href, 'mumble://voice.example/?version=1.2.0');
+		assert.deepEqual(requests, agent === 'Android' ? [] : [join.RELEASES_API]);
+	}
+});
+
+test('builder validates the final link and clears stale results after an invalid edit', () => {
+	const { element } = renderPage('iPhone', 1, '');
+	element('b-host').value = 'voice.example';
+	for (const [field, value] of [['title', 'X\u202eY'], ['title', 'X\u0007Y'], ['password', '@'.repeat(1500)],
+		['channel', 'Rooms/../Other'], ['channel', 'Room/'.repeat(65)], ['channel', '\ud800'], ['title', '\ud800']]) {
+		element('builder-form').input();
+		assert.equal(element('b-link').value, 'https://join.example/#voice.example');
+		element('b-' + field).value = value;
+		element('builder-form').input();
+		assert.equal(element('b-result').hidden, true);
+		assert.equal(element('b-error').hidden, false);
+		assert.equal(element('b-link').value, '');
+		element('b-' + field).value = '';
+	}
+	element('b-title').value = 'Game night';
+	element('b-password').value = 'a/b@c';
+	element('builder-form').input();
+	assert.equal(element('b-link').value, 'https://join.example/#:a%2Fb%40c@voice.example?title=Game%20night');
 });
 
 test('picks the newest complete release and prefers stable ones', () => {

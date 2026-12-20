@@ -84,12 +84,23 @@
 		const update = () => {
 			const host = $('b-host').value.trim();
 			const port = $('b-port').value.trim();
-			const channel = $('b-channel').value.trim().split('/').map(encodeURIComponent).join('/');
-			let invite = host ? join.parseInvite(host + (port ? ':' + port : '') + (channel ? '/' + channel : '')) : null;
-			if (invite) {
-				invite = { ...invite, title: $('b-title').value.trim(), password: $('b-password').value };
-				$('b-link').value = join.inviteUrl(location.href, invite);
+			let invite = null;
+			try {
+				const channel = $('b-channel').value.trim().split('/').map(encodeURIComponent).join('/');
+				const address = host && join.parseInvite(host + (port ? ':' + port : '') + (channel ? '/' + channel : ''));
+				if (address) {
+					const fragment = join.inviteUrl('', {
+						...address, title: $('b-title').value.trim(), password: $('b-password').value,
+					});
+					invite = join.parseInvite(fragment);
+				}
+			} catch (error) {
+				// encodeURIComponent rejects unpaired surrogates while editing.
+				if (error.name !== 'URIError') {
+					throw error;
+				}
 			}
+			$('b-link').value = invite ? join.inviteUrl(location.href, invite) : '';
 			$('b-result').hidden = !invite;
 			$('b-error').hidden = !host || Boolean(invite);
 		};
