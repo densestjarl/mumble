@@ -40,3 +40,9 @@ See the [client and Mumble licenses](LICENSE), [libopus notice](Sources/COpus/op
 Open Messages to see your current channel, recent threads and other people on the server. Use a channel's context menu for other channels. Private text and channel messages have separate drafts and unread counts. The voice bar always names the live voice channel, including while writing to one person.
 
 A departed recipient or retired connection leaves a read-only thread. Copy or discard its unsent draft, then explicitly open a new thread to send again. History and drafts stay in memory during reconnects and are cleared when leaving the server. A successful text send means the client wrote the message to its transport. Mumble has no text delivery receipt.
+
+## Channel invites
+
+Open a `mumble://` or `noblechat://` link and check the host, port and full channel path before joining. A link without a channel offers the root channel. You can reuse an existing connection, save a new server and its channel, or explicitly update a saved destination without replacing its credentials. A password from the link is used for this session only. The Share action creates a Mumble link without a username, password, certificate or access tokens.
+
+The app waits for server sync and resolves each path segment beneath its parent. An unavailable, ambiguous or denied channel leaves the microphone disconnected. Retry or disconnect from the join panel. After a network interruption the app resolves the destination again and waits for confirmation before resuming capture.

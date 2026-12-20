@@ -18,6 +18,7 @@ final class FavoriteServer {
     var certificateHash: String? = nil
     /// Access tokens, separated by line breaks.
     var accessTokens: String
+    var channelPath: [String]? = nil
     var createdAt: Date
     var lastConnectedAt: Date? = nil
 
@@ -34,9 +35,11 @@ final class FavoriteServer {
 
     /// As a value type, e.g. for editing and connecting.
     var value: ServerFavorite {
-        ServerFavorite(name: name, host: host, port: UInt16(clamping: port), username: username,
+        var favorite = ServerFavorite(name: name, host: host, port: UInt16(clamping: port), username: username,
                        certificateHash: certificateHash,
                        accessTokens: accessTokens.split(separator: "\n").map(String.init))
+        favorite.channelPath = channelPath
+        return favorite
     }
 
     func update(from favorite: ServerFavorite) {
@@ -46,6 +49,7 @@ final class FavoriteServer {
         port = Int(favorite.port)
         username = favorite.username
         certificateHash = favorite.certificateHash
+        channelPath = favorite.channelPath
         accessTokens = favorite.accessTokens.joined(separator: "\n")
     }
 

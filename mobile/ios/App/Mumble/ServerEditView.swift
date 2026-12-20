@@ -63,6 +63,10 @@ struct ServerEditView: View {
                         .autocorrectionDisabled()
                     TextField("Port", text: $portText, prompt: Text(verbatim: "64738"))
                         .keyboardType(.numberPad)
+                    if let path = draft.channelPath {
+                        LabeledContent("Channel", value: path.isEmpty ? String(localized: "Root channel") : path.joined(separator: " › "))
+                        Button("Clear channel") { draft.channelPath = nil }
+                    }
                 } header: {
                     Text("Server")
                 }

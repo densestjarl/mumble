@@ -94,6 +94,7 @@ targets:
           - CFBundleURLName: com.densestjarl.noblechat.link
             CFBundleURLSchemes:
               - mumble
+              - noblechat
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.densestjarl.noblechat
