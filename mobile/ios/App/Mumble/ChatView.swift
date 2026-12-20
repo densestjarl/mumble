@@ -4,7 +4,7 @@
 import MumbleKit
 import SwiftUI
 
-private extension Conversation {
+extension Conversation {
     @MainActor func title(in model: AppModel) -> String {
         guard let destination else { return String(localized: "Server notices") }
         let current = model.conversation(for: destination.target)
@@ -103,7 +103,7 @@ struct ConversationsView: View {
                     if !draft.isEmpty {
                         Text("Draft").font(.caption).foregroundStyle(.orange)
                     } else if let last = model.chat.messages(in: conversation).last {
-                        Text(verbatim: last.text).lineLimit(1).foregroundStyle(.secondary).font(.subheadline)
+                        Text(verbatim: last.summary).lineLimit(1).foregroundStyle(.secondary).font(.subheadline)
                     }
                 }
                 Spacer()
@@ -191,13 +191,17 @@ struct ChatView: View {
         }
     }
 
-    @ViewBuilder private var composer: some View {
-        if model.canSend(in: conversation) {
-            VStack(alignment: .leading, spacing: 4) {
-                if let error = model.chat.errors[conversation] {
-                    Text(verbatim: error).foregroundStyle(.red).font(.caption)
-                }
-                HStack(alignment: .bottom, spacing: 8) {
+    private var composer: some View {
+        let available = model.canSend(in: conversation)
+        return VStack(alignment: .leading, spacing: 4) {
+            if available, let error = model.chat.errors[conversation] {
+                Text(verbatim: error).foregroundStyle(.red).font(.caption)
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                // Keep the picker, preview and error presenter mounted even
+                // when the recipient leaves during selection or delivery.
+                ChatAttachmentButton(conversation: conversation)
+                if available {
                     TextField(conversation.isDirect ? "Private message" : "Message", text: draft, axis: .vertical)
                         .lineLimit(1...4)
                         .textFieldStyle(.roundedBorder)
@@ -210,22 +214,26 @@ struct ChatView: View {
                     .disabled(draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                               || model.chat.isSending(in: conversation))
                     .accessibilityLabel("Send")
+                } else {
+                    unavailableDraft
                 }
             }
-        } else {
-            VStack(alignment: .leading, spacing: 6) {
-                Label(conversation.isDirect ? "Recipient unavailable" : "Channel unavailable", systemImage: "lock.fill")
-                    .font(.subheadline.bold())
-                if !draft.wrappedValue.isEmpty {
-                    Text("This draft has not been sent. Open a new conversation to choose a recipient.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    ScrollView { Text(verbatim: draft.wrappedValue).textSelection(.enabled) }
-                        .frame(maxHeight: 72)
-                    Button("Discard draft", role: .destructive) { draft.wrappedValue = "" }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private var unavailableDraft: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(conversation.isDirect ? "Recipient unavailable" : "Channel unavailable", systemImage: "lock.fill")
+                .font(.subheadline.bold())
+            if !draft.wrappedValue.isEmpty {
+                Text("This draft has not been sent. Open a new conversation to choose a recipient.")
+                    .font(.caption).foregroundStyle(.secondary)
+                ScrollView { Text(verbatim: draft.wrappedValue).textSelection(.enabled) }
+                    .frame(maxHeight: 72)
+                Button("Discard draft", role: .destructive) { draft.wrappedValue = "" }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -241,15 +249,20 @@ private struct MessageBubble: View {
                     Text(message.date, style: .time).foregroundStyle(.secondary)
                 }
                 .font(.caption)
-                Text(verbatim: message.text)
-                    .textSelection(.enabled)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 9)
-                    .background(message.isOwn ? Color.accentColor.opacity(0.17) : Color(uiColor: .secondarySystemBackground),
-                                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                if !message.text.isEmpty {
+                    Text(verbatim: message.text)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 9)
+                        .background(message.isOwn ? Color.accentColor.opacity(0.17) : Color(uiColor: .secondarySystemBackground),
+                                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                ForEach(message.media.indices, id: \.self) { index in
+                    InlineAttachment(media: message.media[index])
+                }
             }
             if !message.isOwn { Spacer(minLength: 28) }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: message.media.isEmpty ? .combine : .contain)
     }
 }

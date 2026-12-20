@@ -117,9 +117,9 @@ public struct ConversationHistory: Sendable {
 
     public mutating func append(_ message: ChatMessage, to conversation: Conversation) {
         entries.append(Entry(conversation: conversation, message: message, unread: !message.isOwn && conversation != visible))
-        bytes += message.html.utf8.count
+        bytes += message.storedBytes
         while entries.count > limit || (bytes > byteLimit && entries.count > 1) {
-            bytes -= entries.removeFirst().message.html.utf8.count
+            bytes -= entries.removeFirst().message.storedBytes
         }
     }
 

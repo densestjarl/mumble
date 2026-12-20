@@ -278,6 +278,31 @@ public actor MumbleClient {
         if let limit = state.configuration.messageLength, limit > 0, html.utf8.count > limit {
             throw ClientError.messageTooLong(limit: Int(limit))
         }
+        return try await writeChat(text: text.trimmingCharacters(in: .whitespacesAndNewlines), html: html,
+                                   to: target, state: state)
+    }
+
+    // Stay in the caller's task while running the encoder off the client actor.
+    private nonisolated func encode(_ media: ChatMedia, for configuration: ServerConfiguration) async throws -> String {
+        try media.html(for: configuration)
+    }
+
+    /// A picker or encoder may finish after a participant has left. The
+    /// original conversation, including its connection and membership, is
+    /// rechecked after encoding and immediately before sending.
+    public func sendMedia(_ media: ChatMedia, in conversation: Conversation) async throws -> ChatMessage {
+        let configuration = await session.state.configuration
+        let html = try await encode(media, for: configuration)
+        let state = await session.state
+        try Task.checkCancellation()
+        guard connectionState == .connected, conversation.canSend(in: state, connection: connectionID),
+              let target = conversation.destination?.target else { throw ClientError.recipientUnavailable }
+        try ChatMedia.validate(htmlBytes: html.utf8.count, for: state.configuration)
+        return try await writeChat(text: "", html: html, media: [media], to: target, state: state)
+    }
+
+    private func writeChat(text: String, html: String, media: [ChatMedia] = [],
+                           to target: TextMessageTarget, state: ServerState) async throws -> ChatMessage {
         var message = MumbleProto_TextMessage()
         switch target {
         case .channel(let id): message.channelID = [id]
@@ -286,8 +311,7 @@ public actor MumbleClient {
         }
         message.message = html
         try await control.send(.textMessage(message))
-        return ChatMessage(own: text.trimmingCharacters(in: .whitespacesAndNewlines), html: html,
-                           target: target, state: state)
+        return ChatMessage(own: text, html: html, target: target, state: state, media: media)
     }
 
     /// Requests a channel description that was too long; it arrives as
