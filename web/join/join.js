@@ -44,7 +44,10 @@
 
 	// Returns { host, port, channel, title, password } or null when the text is not a usable invite.
 	function parseInvite(fragment) {
-		const text = String(fragment || '').replace(/^#/, '').replace(/^mumble:\/\//i, '');
+		const text = String(fragment || '').replace(/^#/, '').replace(/^(?:mumble|noblechat):\/\//i, '');
+		if (text.length > 4096) {
+			return null;
+		}
 		const match = INVITE.exec(text);
 		if (!match) {
 			return null;
@@ -56,13 +59,21 @@
 		}
 		let channel, password, title;
 		try {
-			channel = decodeURIComponent(match[4] || '').replace(/^\/+|\/+$/g, '');
+			// Split before decoding. A literal slash in a name is not a channel boundary.
+			channel = (match[4] || '').split('/').filter(Boolean).map(decodeURIComponent);
+			if (channel.length > 64 || channel.some((name) => name === '.' || name === '..')) {
+				return null;
+			}
 			password = decodeURIComponent(match[1] || '');
-			title = (new URLSearchParams(match[5] || '').get('title') || '').trim().slice(0, 80);
+			title = Array.from((new URLSearchParams(match[5] || '').get('title') || '').trim()).slice(0, 80).join('');
+			if ([title, ...channel].some((value) => /[\p{Cc}\p{Bidi_Control}]/u.test(value))) {
+				return null;
+			}
 		} catch (error) {
 			return null;
 		}
-		return { host, port, channel, title, password };
+		const invite = { host, port, channel, title, password };
+		return nobleChatUrl(invite).length <= 4096 ? invite : null;
 	}
 
 	function authority(invite) {
@@ -70,7 +81,7 @@
 	}
 
 	function channelPath(invite) {
-		return invite.channel ? '/' + invite.channel.split('/').map(encodeURIComponent).join('/') : '';
+		return invite.channel.length ? '/' + invite.channel.map(encodeURIComponent).join('/') : '';
 	}
 
 	// The link the installed client is registered for.
@@ -88,6 +99,11 @@
 			+ query.toString().replace(/\+/g, '%20');
 	}
 
+	// Target Noble Chat explicitly when multiple clients claim mumble://.
+	function nobleChatUrl(invite) {
+		return mumbleUrl(invite).replace(/^mumble:/, 'noblechat:');
+	}
+
 	// The https link to share. pageUrl is the address this page is served from.
 	function inviteUrl(pageUrl, invite) {
 		const login = invite.password ? ':' + encodeURIComponent(invite.password) + '@' : '';
@@ -95,9 +111,13 @@
 		return String(pageUrl).replace(/[#?].*$/, '') + '#' + login + authority(invite) + channelPath(invite) + title;
 	}
 
-	function detectPlatform(userAgent) {
+	function detectPlatform(userAgent, maxTouchPoints = 0) {
 		const agent = String(userAgent || '');
-		if (/Android|iPhone|iPad|iPod/i.test(agent)) {
+		// iPadOS Safari can request the desktop site with a Mac user agent.
+		if (/iPhone|iPad|iPod/i.test(agent) || (/Macintosh/i.test(agent) && maxTouchPoints > 1)) {
+			return 'ios';
+		}
+		if (/Android/i.test(agent)) {
 			return 'mobile';
 		}
 		if (/Windows/i.test(agent)) {
@@ -150,7 +170,7 @@
 
 	const api = {
 		DEFAULT_PORT, PACKAGES, RELEASES_API, RELEASES_PAGE,
-		authority, detectPlatform, inviteUrl, mumbleUrl, parseInvite, pickDownload,
+		authority, detectPlatform, inviteUrl, mumbleUrl, nobleChatUrl, parseInvite, pickDownload,
 	};
 	if (typeof module === 'object' && module.exports) {
 		module.exports = api;

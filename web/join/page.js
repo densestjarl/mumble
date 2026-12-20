@@ -23,11 +23,13 @@
 		$('invite-title').textContent = invite.title ? 'Join ' + invite.title : 'You are invited';
 		document.title = invite.title ? 'Join ' + invite.title : document.title;
 		$('invite-address').textContent = join.authority(invite);
+		$('invite-channel-row').hidden = !invite.channel.length;
+		$('invite-channel').textContent = invite.channel.join(' › ');
 		$('manual-host').textContent = invite.host;
 		$('manual-port').textContent = String(invite.port);
 		$('all-downloads').href = join.RELEASES_PAGE;
 
-		const platform = join.detectPlatform(navigator.userAgent);
+		const platform = join.detectPlatform(navigator.userAgent, navigator.maxTouchPoints);
 		const pack = join.PACKAGES[platform];
 		if (platform === 'mobile') {
 			$('install-intro').textContent = 'Mumble runs on Windows, macOS and Ubuntu. Open this link on a computer.';
@@ -53,7 +55,18 @@
 			$('download').href = join.RELEASES_PAGE;
 		}
 
-		$('join').href = join.mumbleUrl(invite);
+		if (platform === 'ios') {
+			$('install-step').hidden = true;
+			$('join').textContent = 'Open in Noble Chat';
+			$('join').href = join.nobleChatUrl(invite);
+			$('ios-options').hidden = false;
+			$('other-client').href = join.mumbleUrl(invite);
+			$('join-hint').textContent = 'Noble Chat needs to be installed on this device. '
+				+ 'You can also use another Mumble client or open this invite on a computer.';
+			$('manual-intro').textContent = 'Add a server in your voice app using these details.';
+		} else {
+			$('join').href = join.mumbleUrl(invite);
+		}
 		$('join').addEventListener('click', () => {
 			// A browser gives no signal when no program handles the link. If the page is
 			// still in front shortly afterwards, Mumble most likely is not installed.
@@ -71,12 +84,23 @@
 		const update = () => {
 			const host = $('b-host').value.trim();
 			const port = $('b-port').value.trim();
-			const channel = $('b-channel').value.trim().split('/').map(encodeURIComponent).join('/');
-			let invite = host ? join.parseInvite(host + (port ? ':' + port : '') + (channel ? '/' + channel : '')) : null;
-			if (invite) {
-				invite = { ...invite, title: $('b-title').value.trim(), password: $('b-password').value };
-				$('b-link').value = join.inviteUrl(location.href, invite);
+			let invite = null;
+			try {
+				const channel = $('b-channel').value.trim().split('/').map(encodeURIComponent).join('/');
+				const address = host && join.parseInvite(host + (port ? ':' + port : '') + (channel ? '/' + channel : ''));
+				if (address) {
+					const fragment = join.inviteUrl('', {
+						...address, title: $('b-title').value.trim(), password: $('b-password').value,
+					});
+					invite = join.parseInvite(fragment);
+				}
+			} catch (error) {
+				// encodeURIComponent rejects unpaired surrogates while editing.
+				if (error.name !== 'URIError') {
+					throw error;
+				}
 			}
+			$('b-link').value = invite ? join.inviteUrl(location.href, invite) : '';
 			$('b-result').hidden = !invite;
 			$('b-error').hidden = !host || Boolean(invite);
 		};
