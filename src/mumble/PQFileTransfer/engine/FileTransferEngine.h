@@ -280,7 +280,7 @@ private:
 	void refillSendCredit();
 	void sendNextChunk(SendJob &job);
 	void completeSendUpload(SendJob &job);
-	void finishSend(SendJob &job, bool success, const QString &error);
+	void finishSend(SendJob &job, FTTransferInfo::State state, const QString &error = QString());
 	void updateSendState(SendJob &job, FTTransferInfo::State state, const QString &error = QString());
 	void updateReceiveState(ReceiveJob &job, FTTransferInfo::State state, const QString &error = QString());
 	/// Takes the owning pointer: failure paths remove the job from the map,

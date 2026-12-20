@@ -25,6 +25,7 @@
 #include <cerrno>
 #include <filesystem>
 #include <limits>
+#include <utility>
 
 #ifdef Q_OS_WIN
 #	include <io.h>
@@ -181,9 +182,13 @@ QByteArray FileTransferEngine::preManifestKey(unsigned int peerSession) {
 
 void FileTransferEngine::onControlMessage(unsigned int actorSession, const QByteArray &payload,
 										  const std::optional< PeerSnapshot > &observedPeer) {
-	// Established/pending send sessions with this peer
-	for (auto &jobIt : m_sendJobs) {
-		SendJob &job = *jobIt;
+	// A transport or signal handler can retire the job synchronously.
+	// Hold an owning reference until the handler has unwound.
+	for (const auto &entry : std::as_const(m_sendJobs)) {
+		const auto jobPtr = entry;
+		SendJob &job      = *jobPtr;
+		if (job.finishing)
+			continue;
 		for (SendPeer &peer : job.peers) {
 			if (peer.session == actorSession && peer.session_ && !peer.failed) {
 				const auto st = peer.session_->state();
@@ -196,8 +201,11 @@ void FileTransferEngine::onControlMessage(unsigned int actorSession, const QByte
 	}
 
 	// A receipt is authenticated with the selected recipient's pairwise session.
-	for (const auto &jobPtr : m_sendJobs) {
+	for (const auto &entry : std::as_const(m_sendJobs)) {
+		const auto jobPtr = entry;
 		SendJob &job = *jobPtr;
+		if (job.finishing)
+			continue;
 		for (SendPeer &peer : job.peers) {
 			if (peer.session != actorSession || !peer.established || peer.failed || !peer.session_)
 				continue;
@@ -211,7 +219,7 @@ void FileTransferEngine::onControlMessage(unsigned int actorSession, const QByte
 				for (const SendPeer &recipient : job.peers)
 					allReceived = allReceived && recipient.established && !recipient.failed && recipient.received;
 				if (allReceived && job.lastState == FTTransferInfo::State::Verifying)
-					finishSend(job, true, QString());
+					finishSend(job, FTTransferInfo::State::Saved);
 			} else if (type == FTFrame::TypeProgress
 					   && body == encodeCanonical(QCborValue(QStringLiteral("waiting-password")))) {
 				peer.waitingPassword = true;
@@ -219,7 +227,8 @@ void FileTransferEngine::onControlMessage(unsigned int actorSession, const QByte
 					job.handshakeTimer->start(300000);
 			} else if (type == FTFrame::TypeAbort) {
 				peer.failed = true;
-				finishSend(job, false, tr("A recipient cancelled or could not verify the file"));
+				finishSend(job, FTTransferInfo::State::Failed,
+						   tr("A recipient cancelled or could not verify the file"));
 			}
 			return;
 		}
@@ -297,6 +306,7 @@ void FileTransferEngine::processControlForSend(SendJob &job, SendPeer &peer, con
 				const QByteArray m3 = peer.session_->buildM3();
 				if (!m3.isEmpty() && m_transportControl) {
 					m_transportControl(peer.session, m3);
+					return; // M4 or the timer will advance this job.
 				} else {
 					peer.failed = true;
 				}
@@ -312,10 +322,14 @@ void FileTransferEngine::processControlForSend(SendJob &job, SendPeer &peer, con
 					// grace. A quick M4 must not shorten that outstanding deadline.
 					job.handshakeTimer->start(
 						qMax(m_config.identityVerificationTimeoutMSecs, job.handshakeTimer->remainingTime()));
-					updateSendState(job, FTTransferInfo::State::VerifyingIdentity);
+					const auto peerSession  = peer.session;
+					const auto peerName     = peer.name;
 					const QByteArray peerFp = peer.session_->peerFingerprint();
-					emit firstContact(peer.session, peerFp, safetyNumber(identityFingerprint(m_identityPk), peerFp),
-									  job.transferId, true, 0, peer.name, job.sendContext);
+					updateSendState(job, FTTransferInfo::State::VerifyingIdentity);
+					if (!job.finishing && peer.awaitingAuthorization)
+						emit firstContact(peerSession, peerFp, safetyNumber(identityFingerprint(m_identityPk), peerFp),
+										  job.transferId, true, 0, peerName, job.sendContext);
+					return; // Authorization or the timer will advance this job.
 				} else {
 					peer.established = true;
 				}
@@ -886,10 +900,9 @@ quint64 FileTransferEngine::startSend(const QString &filePath, const QString &mi
 	job->handshakeTimer  = std::make_unique< QTimer >(this);
 	job->handshakeTimer->setSingleShot(true);
 	connect(job->handshakeTimer.get(), &QTimer::timeout, this, [this, tid]() {
-		auto it = m_sendJobs.find(tid);
-		if (it != m_sendJobs.end()) {
-			maybeStartHandshakePhase2(*it->get());
-		}
+		const auto active = m_sendJobs.value(tid);
+		if (active)
+			maybeStartHandshakePhase2(*active);
 	});
 	job->handshakeTimer->start(verificationHandshakeTimeout(m_config));
 
@@ -911,11 +924,13 @@ quint64 FileTransferEngine::startSend(const QString &filePath, const QString &mi
 }
 
 void FileTransferEngine::maybeStartHandshakePhase2(SendJob &job) {
+	if (job.finishing || job.manifestSent)
+		return;
 	bool pending = false;
 	for (const SendPeer &peer : job.peers) {
 		if (peer.awaitingAuthorization) {
 			if (!job.handshakeTimer->isActive())
-				finishSend(job, false, tr("Recipient identity authorization timed out"));
+				finishSend(job, FTTransferInfo::State::Failed, tr("Recipient identity authorization timed out"));
 			return;
 		}
 		if (!peer.established && !peer.failed) {
@@ -942,12 +957,11 @@ void FileTransferEngine::maybeStartHandshakePhase2(SendJob &job) {
 	for (const SendPeer &peer : job.peers)
 		anyFailed = anyFailed || peer.failed;
 	if (!anyEstablished || anyFailed) {
-		finishSend(job, false, tr("Not every selected recipient could be reached; no file content was sent"));
+		finishSend(job, FTTransferInfo::State::Failed,
+				   tr("Not every selected recipient could be reached; no file content was sent"));
 		return;
 	}
-	if (!job.manifestSent) {
-		buildAndSendManifests(job);
-	}
+	buildAndSendManifests(job);
 }
 
 void FileTransferEngine::buildAndSendManifests(SendJob &job) {
@@ -961,7 +975,7 @@ void FileTransferEngine::buildAndSendManifests(SendJob &job) {
 		QByteArray pw = job.password;
 		if (!argon2idDerive(pwKey, pw, salt, Argon2Params())) {
 			zeroize(job.password);
-			finishSend(job, false, genericDecryptionError());
+			finishSend(job, FTTransferInfo::State::Failed, genericDecryptionError());
 			return;
 		}
 		zeroize(job.password);
@@ -969,7 +983,8 @@ void FileTransferEngine::buildAndSendManifests(SendJob &job) {
 
 	const QByteArray fpA = identityFingerprint(m_identityPk);
 
-	for (SendPeer &peer : job.peers) {
+	for (qsizetype i = 0; i < job.peers.size(); ++i) {
+		SendPeer &peer = job.peers[i];
 		if (shutdownRequested())
 			return;
 		if (!peer.established || !peer.session_) {
@@ -1014,7 +1029,10 @@ void FileTransferEngine::buildAndSendManifests(SendJob &job) {
 			manifest.wrappedFileKey = layer1;
 		}
 
-		if (!signManifest(manifest, m_sign)) {
+		const bool signedManifest = signManifest(manifest, m_sign);
+		if (job.finishing)
+			return;
+		if (!signedManifest) {
 			peer.failed = true;
 			continue;
 		}
@@ -1025,6 +1043,8 @@ void FileTransferEngine::buildAndSendManifests(SendJob &job) {
 			continue;
 		}
 		m_transportControl(peer.session, frame);
+		if (job.finishing)
+			return;
 	}
 	pwKey.clear();
 
@@ -1035,7 +1055,7 @@ void FileTransferEngine::buildAndSendManifests(SendJob &job) {
 		}
 	}
 	if (noneSucceeded) {
-		finishSend(job, false, genericDecryptionError());
+		finishSend(job, FTTransferInfo::State::Failed, genericDecryptionError());
 		return;
 	}
 
@@ -1047,7 +1067,7 @@ void FileTransferEngine::buildAndSendManifests(SendJob &job) {
 		const auto active = m_sendJobs.value(id);
 		if (active && active->lastState == FTTransferInfo::State::Transferring
 			&& active->progressClock.elapsed() >= m_config.receiveIdleTimeoutMSecs)
-			finishSend(*active, false,
+			finishSend(*active, FTTransferInfo::State::Failed,
 					   active->lastRelayError.isEmpty() ? tr("File delivery stalled; try a lower sending rate")
 														: active->lastRelayError);
 	});
@@ -1171,17 +1191,17 @@ void FileTransferEngine::sendNextChunk(SendJob &job) {
 		if (job.pendingCiphertext.isEmpty()) {
 			const qint64 offset = static_cast< qint64 >(job.nextChunkIndex) * chunkSize;
 			if (!job.file->seek(offset)) {
-				finishSend(job, false, tr("Read error"));
+				finishSend(job, FTTransferInfo::State::Failed, tr("Read error"));
 				return;
 			}
 			const QByteArray chunk = job.file->read(chunkSize);
 			if (chunk.isEmpty()) {
-				finishSend(job, false, tr("Read error"));
+				finishSend(job, FTTransferInfo::State::Failed, tr("Read error"));
 				return;
 			}
 			if (!encryptChunk(job.pendingCiphertext, job.fileKey, job.transferId, job.transferDigest,
 							  job.nextChunkIndex, job.chunkCount, chunk)) {
-				finishSend(job, false, tr("Encryption error"));
+				finishSend(job, FTTransferInfo::State::Failed, tr("Encryption error"));
 				return;
 			}
 		}
@@ -1256,14 +1276,14 @@ void FileTransferEngine::completeSendUpload(SendJob &job) {
 		for (const SendPeer &peer : job.peers)
 			allReceived = allReceived && peer.established && !peer.failed && peer.received;
 		if (allReceived) {
-			finishSend(job, true, QString());
+			finishSend(job, FTTransferInfo::State::Saved);
 		} else {
 			const QByteArray id = job.transferId;
 			disconnect(job.handshakeTimer.get(), nullptr, this, nullptr);
 			connect(job.handshakeTimer.get(), &QTimer::timeout, this, [this, id]() {
 				const auto waiting = m_sendJobs.value(id);
 				if (waiting)
-					finishSend(*waiting, false, tr("Recipient did not confirm file delivery"));
+					finishSend(*waiting, FTTransferInfo::State::Failed, tr("Recipient did not confirm file delivery"));
 			});
 			bool waitingPassword = false;
 			for (const SendPeer &peer : job.peers)
@@ -1276,7 +1296,7 @@ void FileTransferEngine::completeSendUpload(SendJob &job) {
 void FileTransferEngine::relayResponse(const QByteArray &transferId, quint64 index, bool accepted,
 									   quint32 retryAfterMSecs, const QString &reason) {
 	const auto job = m_sendJobs.value(transferId);
-	if (!job || !job->awaitingRelay || index != job->nextChunkIndex)
+	if (!job || job->finishing || !job->awaitingRelay || index != job->nextChunkIndex)
 		return;
 	job->awaitingRelay = false;
 	if (accepted) {
@@ -1300,7 +1320,7 @@ void FileTransferEngine::relayResponse(const QByteArray &transferId, quint64 ind
 		job->retryAtMSecs = m_sendPaceClock.elapsed() + qBound< quint32 >(100, retryAfterMSecs, 5000)
 							+ static_cast< unsigned char >(job->transferId[0]);
 	} else {
-		finishSend(*job, false, reason);
+		finishSend(*job, FTTransferInfo::State::Failed, reason);
 	}
 	if (!m_sendPaceOrder.isEmpty())
 		m_sendPaceTimer->start(0);
@@ -1309,7 +1329,7 @@ void FileTransferEngine::relayResponse(const QByteArray &transferId, quint64 ind
 void FileTransferEngine::relayFailed(const QByteArray &transferId, const QString &reason) {
 	const auto job = m_sendJobs.value(transferId);
 	if (job)
-		finishSend(*job, false, reason);
+		finishSend(*job, FTTransferInfo::State::Failed, reason);
 }
 
 void FileTransferEngine::transportFailed(unsigned int actor, const QByteArray &transferId, const QString &reason) {
@@ -1329,13 +1349,13 @@ void FileTransferEngine::transportFailed(unsigned int actor, const QByteArray &t
 void FileTransferEngine::resolveSendAuthorization(unsigned int peerSession, const QByteArray &transferId,
 												  bool verified) {
 	const auto job = m_sendJobs.value(transferId);
-	if (!job)
+	if (!job || job->finishing)
 		return;
 	for (SendPeer &peer : job->peers) {
 		if (peer.session == peerSession && peer.awaitingAuthorization) {
 			peer.awaitingAuthorization = false;
 			if (!verified) {
-				finishSend(*job, false, tr("Recipient identity was not authorized"));
+				finishSend(*job, FTTransferInfo::State::Failed, tr("Recipient identity was not authorized"));
 				return;
 			}
 			peer.established = true;
@@ -1345,7 +1365,7 @@ void FileTransferEngine::resolveSendAuthorization(unsigned int peerSession, cons
 	}
 }
 
-void FileTransferEngine::finishSend(SendJob &job, bool success, const QString &error) {
+void FileTransferEngine::finishSend(SendJob &job, FTTransferInfo::State state, const QString &error) {
 	if (job.finishing)
 		return;
 	job.finishing     = true;
@@ -1353,18 +1373,16 @@ void FileTransferEngine::finishSend(SendJob &job, bool success, const QString &e
 	QList< QPair< unsigned int, QByteArray > > aborts;
 	for (const SendPeer &peer : job.peers) {
 		anyDelivered = anyDelivered || peer.received;
-		if (!success && peer.session_ && !peer.received
+		if (state != FTTransferInfo::State::Saved && peer.session_ && !peer.received
 			&& peer.session_->state() == FileTransferSession::State::Established) {
 			const QByteArray abort = peer.session_->sealControl(FTFrame::TypeAbort, canonicalEmptyMap);
 			if (!abort.isEmpty())
 				aborts.append({ peer.session, abort });
 		}
 	}
-	updateSendState(job,
-					success        ? FTTransferInfo::State::Saved
-					: anyDelivered ? FTTransferInfo::State::PartiallyDelivered
-								   : FTTransferInfo::State::Failed,
-					error);
+	if (state == FTTransferInfo::State::Failed && anyDelivered)
+		state = FTTransferInfo::State::PartiallyDelivered;
+	updateSendState(job, state, error);
 	cleanupSend(job);
 	for (const auto &abort : aborts)
 		if (m_transportControl)
@@ -1433,21 +1451,8 @@ void FileTransferEngine::cleanupReceive(std::shared_ptr< ReceiveJob > jobPtr, bo
 // Manager requests
 
 void FileTransferEngine::abortTransfer(const QByteArray &transferId) {
-	auto sendIt = m_sendJobs.find(transferId);
-	if (sendIt != m_sendJobs.end()) {
-		SendJob &job = *sendIt->get();
-		if (job.finishing)
-			return;
-		for (SendPeer &peer : job.peers) {
-			if (peer.established && peer.session_ && m_transportControl) {
-				const QByteArray frame = peer.session_->sealControl(FTFrame::TypeAbort, canonicalEmptyMap);
-				if (!frame.isEmpty()) {
-					m_transportControl(peer.session, frame);
-				}
-			}
-		}
-		updateSendState(job, FTTransferInfo::State::Aborted);
-		cleanupSend(job);
+	if (const auto job = m_sendJobs.value(transferId)) {
+		finishSend(*job, FTTransferInfo::State::Aborted);
 		return;
 	}
 	auto recvIt = m_receiveJobs.find(transferId);

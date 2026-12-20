@@ -8,6 +8,42 @@ import MumbleTransport
 import Testing
 @testable import MumbleClient
 
+/// Hold exactly one preference write open to exercise actor reentrancy.
+private actor PausedVideoTransport: ByteStreamTransport {
+    nonisolated let base = InMemoryTransport()
+    nonisolated var incoming: AsyncThrowingStream<[UInt8], any Error> { base.incoming }
+    private var pause: Bool?
+    private var gate: CheckedContinuation<Void, Never>?
+    private(set) var preferences = [Bool]()
+
+    func connect() async throws { try await base.connect() }
+    func close() async { release(); await base.close() }
+    func hold(_ value: Bool) { pause = value }
+    func release() { gate?.resume(); gate = nil }
+
+    func waitUntilHeld() async throws {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while gate == nil {
+            guard ContinuousClock.now < deadline else { throw CancellationError() }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    func send(_ bytes: [UInt8]) async throws {
+        var decoder = ControlFrameDecoder()
+        for frame in try decoder.feed(bytes) {
+            if case .userState(let state) = try ControlMessage(frame: frame), state.hasReceiveVideo {
+                if pause == state.receiveVideo {
+                    pause = nil
+                    await withCheckedContinuation { gate = $0 }
+                }
+                preferences.append(state.receiveVideo)
+            }
+        }
+        try await base.send(bytes)
+    }
+}
+
 @Suite("Opt-in H.264 shares", .timeLimit(.minutes(1)))
 struct VideoTests {
     // A synthetic, single 16 x 16 H.264 baseline IDR with SPS/PPS.
@@ -144,10 +180,7 @@ struct VideoTests {
         #expect(current.isCurrent(in: model))
     }
 
-    @Test(arguments: [1, 2]) func preferencesStayPrivateAndExpireWithTheShare(version: UInt32) async throws {
-        let transport = InMemoryTransport()
-        let client = MumbleClient(controlTransport: transport, datagramTransport: nil,
-                                  configuration: .init(username: "Viewer"))
+    private func login(_ client: MumbleClient, transport: InMemoryTransport, version: UInt32) async throws -> VideoShare {
         try await client.connect()
         var root = MumbleProto_ChannelState()
         root.channelID = 0
@@ -169,7 +202,79 @@ struct VideoTests {
                                       .serverConfig(config), .serverConfig(update), .serverSync(sync)]
         for item in login { await transport.deliver(try item.encoded()) }
         try await client.waitUntilSynchronized()
-        let share = try #require(await client.session.state.videoShares.first)
+        return try #require(await client.session.state.videoShares.first)
+    }
+
+    @Test func staticShareAndRendererRecoveryHaveIndependentDeadlines() {
+        let now = ContinuousClock.now
+        var timer = VideoDisplayMonitor(now: now)
+        let first = timer.update(displaying: true, now: now + .seconds(1))
+        let still = timer.update(displaying: true, now: now + .seconds(90))
+        let recovering = timer.update(displaying: false, now: now + .seconds(91))
+        let retrying = timer.update(displaying: false, now: now + .seconds(102))
+        let timeout = timer.update(displaying: false, now: now + .seconds(103))
+        #expect(first == .displaying && still == .displaying)
+        #expect(recovering == .waiting && retrying == .waiting)
+        #expect(timeout == .timedOut)
+    }
+
+    @Test func preferenceWritesCannotOvertakeOneAnother() async throws {
+        let transport = PausedVideoTransport()
+        let client = MumbleClient(controlTransport: transport, datagramTransport: nil,
+                                  configuration: .init(username: "Viewer"))
+        let share = try await login(client, transport: transport.base, version: 2)
+        await transport.hold(true)
+        let activation = Task { try await client.watch(share) }
+        try await transport.waitUntilHeld()
+        activation.cancel()
+        await transport.release()
+        await #expect(throws: CancellationError.self) { _ = try await activation.value }
+        #expect(await transport.preferences == [true, false])
+
+        let first = try await client.watch(share)
+        await transport.hold(false)
+        let stopping = Task { await client.stopWatching(first.token) }
+        try await transport.waitUntilHeld()
+        let replacement = Task { try await client.watch(share) }
+        #expect(await client.selectedVideo?.token == first.token)
+        await transport.release()
+        await stopping.value
+        let second = try await replacement.value
+        await client.stopWatching(second.token)
+        #expect(await transport.preferences == [true, false, true, false, true, false])
+        await client.disconnect()
+    }
+
+    @Test func shareEndingDuringActivationSendsFinalStop() async throws {
+        let transport = PausedVideoTransport()
+        let client = MumbleClient(controlTransport: transport, datagramTransport: nil,
+                                  configuration: .init(username: "Viewer"))
+        let share = try await login(client, transport: transport.base, version: 2)
+        await transport.hold(true)
+        let activation = Task { try await client.watch(share) }
+        try await transport.waitUntilHeld()
+        var end = MumbleProto_UserState()
+        end.session = share.session
+        end.screenSharing = false
+        await transport.base.deliver(try ControlMessage.userState(end).encoded())
+        let deadline = ContinuousClock.now + .seconds(3)
+        while await client.selectedVideo?.stopping == nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await client.selectedVideo?.stopping != nil)
+        await transport.release()
+        await #expect(throws: VideoSubscriptionError.unavailable) { _ = try await activation.value }
+        #expect(await transport.preferences == [true, false])
+        await client.disconnect()
+    }
+
+    @Test(arguments: [1, 2]) func preferencesStayPrivateAndExpireWithTheShare(version: UInt32) async throws {
+        let transport = InMemoryTransport()
+        let client = MumbleClient(controlTransport: transport, datagramTransport: nil,
+                                  configuration: .init(username: "Viewer"))
+        let share = try await login(client, transport: transport, version: version)
+        var sender = MumbleProto_UserState()
+        sender.session = share.session
         let first = try await client.watch(share)
         await #expect(throws: VideoSubscriptionError.busy) { try await client.watch(share) }
         await client.stopWatching(first.token)
@@ -216,6 +321,10 @@ extension VideoTests {
         let fakeSize = try #require(await stream.convert(frame(0, width: 4096)))
         let rejected = samples.make(fakeSize)
         #expect(rejected == nil)
+        let predicted = H264Sample(width: 16, height: 16, isIDR: false, sps: fakeSize.sps,
+                                   pps: fakeSize.pps, bytes: fakeSize.bytes)
+        let invalid = samples.make(predicted)
+        #expect(invalid == nil)
         let unit = try #require(await stream.convert(frame(1)))
         let prepared = samples.make(unit)
         let sample = try #require(prepared)
