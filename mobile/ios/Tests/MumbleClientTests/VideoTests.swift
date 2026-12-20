@@ -218,6 +218,61 @@ struct VideoTests {
         #expect(timeout == .timedOut)
     }
 
+    @Test func repeatedRejectedFramesTimeOutButIdleScreensDoNot() {
+        let now = ContinuousClock.now
+        var timer = VideoDisplayMonitor(now: now)
+        timer.rejected(now: now)
+        let idle = timer.update(displaying: true, now: now + .seconds(20))
+        #expect(idle == .displaying)
+        for second in 20...32 { timer.rejected(now: now + .seconds(second)) }
+        let timeout = timer.update(displaying: true, now: now + .seconds(32))
+        #expect(timeout == .timedOut)
+        timer.enqueued()
+        let fresh = timer.update(displaying: true, now: now + .seconds(33))
+        #expect(fresh == .displaying)
+    }
+
+    @Test(arguments: [false, true]) func closingReleasesBlockedActivation(timeout: Bool) async throws {
+        let transport = PausedVideoTransport()
+        let client = MumbleClient(controlTransport: transport, datagramTransport: nil,
+                                  configuration: .init(username: "Viewer", pingTimeout: timeout ? .milliseconds(500) : nil))
+        let share = try await login(client, transport: transport.base, version: 2)
+        await transport.hold(true)
+        let activation = Task { try await client.watch(share) }
+        try await transport.waitUntilHeld()
+        // If teardown regresses, release the test transport and fail instead of hanging the suite.
+        let rescue = Task {
+            try await Task.sleep(for: .seconds(4))
+            Issue.record("Connection teardown waited for a stalled preference")
+            await transport.release()
+        }
+        defer { rescue.cancel() }
+        if !timeout { await client.disconnect() }
+        if case .success = await activation.result { Issue.record("Activated video after disconnect") }
+        #expect(await client.selectedVideo == nil)
+        #expect(await client.disconnectCause == (timeout ? .pingTimeout : .requested))
+        if timeout { await client.disconnect() }
+    }
+
+    @Test func reopeningImmediatelyAfterCancellationWaitsForStop() async throws {
+        let transport = PausedVideoTransport()
+        let client = MumbleClient(controlTransport: transport, datagramTransport: nil,
+                                  configuration: .init(username: "Viewer"))
+        let share = try await login(client, transport: transport.base, version: 2)
+        await transport.hold(true)
+        let activation = Task { try await client.watch(share) }
+        try await transport.waitUntilHeld()
+        activation.cancel()
+        let replacement = Task { try await client.watch(share) }
+        try await Task.sleep(for: .milliseconds(25))
+        await transport.release()
+        await #expect(throws: CancellationError.self) { _ = try await activation.value }
+        let reopened = try await replacement.value
+        #expect(await transport.preferences == [true, false, true])
+        await client.stopWatching(reopened.token)
+        await client.disconnect()
+    }
+
     @Test func preferenceWritesCannotOvertakeOneAnother() async throws {
         let transport = PausedVideoTransport()
         let client = MumbleClient(controlTransport: transport, datagramTransport: nil,
