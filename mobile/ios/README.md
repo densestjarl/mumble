@@ -7,7 +7,9 @@ The iOS app connects to Mumble servers. Its Swift package builds independently o
 Run these commands from this directory.
 
 ```sh
-brew install xcodegen
+git -C ../.. submodule update --init -- 3rdparty/liboqs 3rdparty/argon2
+brew install xcodegen cmake ninja
+Scripts/prepare-file-crypto.sh
 swift test --force-resolved-versions --no-parallel
 Scripts/generate-project.sh
 open App/NobleChat.xcodeproj
@@ -24,6 +26,8 @@ xcodebuild -project App/NobleChat.xcodeproj -scheme NobleChat \
 Change [project.yml](App/project.yml) and regenerate the project after adding source files. The generation script copies the SwiftPM lockfile into the generated workspace and assembles the notices shown in Settings. The default build includes in-app push to talk. To enable the optional system control, provision the Push to Talk capability and run `MUMBLE_PUSH_TO_TALK=YES Scripts/generate-project.sh`. See [pushtotalk.yml](App/pushtotalk.yml).
 
 ## Verification
+
+Build the pinned file libraries first with `Scripts/prepare-file-crypto.sh` (CMake 3.28+, Ninja and the two submodules above). Linux also needs the OpenSSL development package. The script builds the host libraries and, on macOS, the arm64 iPhoneOS libraries. XcodeGen runs it automatically.
 
 On Ubuntu with Swift 6.4, `swift test --force-resolved-versions --no-parallel` also runs loopback integration tests when the Ubuntu `mumble-server` package and OpenSSL are installed. Each test uses a temporary database. The macOS tests exercise the portable package. Neither test suite exercises the microphone or Bluetooth routing on a phone.
 

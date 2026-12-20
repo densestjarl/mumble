@@ -2,7 +2,22 @@
 //
 // MumbleKit-Swift: platform-independent protocol core for a Mumble client.
 
+import Foundation
 import PackageDescription
+
+// Built by Scripts/prepare-file-crypto.sh. Refer to the two pinned
+// archives by path so a system installation cannot silently replace one.
+let cryptoRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appendingPathComponent(".build/file-crypto")
+let builds: [(String, [Platform])] = [("host", [.macOS, .linux]), ("iphoneos", [.iOS])]
+let cryptoHeaders: [CSetting] = builds.map { directory, platforms in
+    let root = cryptoRoot.appendingPathComponent(directory).path
+    return .unsafeFlags(["-I\(root)/oqs/include", "-I\(root)/include"], .when(platforms: platforms))
+}
+let cryptoLibraries: [LinkerSetting] = builds.map { directory, platforms in
+    let root = cryptoRoot.appendingPathComponent(directory).path
+    return .unsafeFlags(["\(root)/lib/libnobleoqs.a", "\(root)/lib/libnobleargon.a"], .when(platforms: platforms))
+}
 
 let package = Package(
     name: "MumbleKitSwift",
@@ -22,6 +37,7 @@ let package = Package(
         .library(name: "MumbleCrypto", targets: ["MumbleCrypto"]),
         .library(name: "MumbleAudio", targets: ["MumbleAudio"]),
         .library(name: "MumbleClient", targets: ["MumbleClient"]),
+        .library(name: "MumbleFiles", targets: ["MumbleFiles"]),
         .library(name: "MumbleCredentials", targets: ["MumbleCredentials"]),
     ],
     dependencies: [
@@ -33,6 +49,17 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-crypto.git", from: "5.0.0"),
     ],
     targets: [
+        .target(name: "CFileCrypto", cSettings: cryptoHeaders, linkerSettings: cryptoLibraries + [
+            .linkedLibrary("crypto", .when(platforms: [.linux])),
+        ]),
+        .target(
+            name: "MumbleFiles",
+            dependencies: [
+                "CFileCrypto",
+                .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
+            ]
+        ),
+        .testTarget(name: "MumbleFilesTests", dependencies: ["MumbleFiles"]),
         // Code generated from ../../src/Mumble*.proto (Scripts/generate-proto.sh).
         .target(
             name: "MumbleProto",
@@ -103,7 +130,7 @@ let package = Package(
         .target(
             name: "MumbleClient",
             dependencies: ["MumbleProto", "MumbleProtocol", "MumbleModel", "MumbleTransport",
-                           "MumbleCrypto", "MumbleAudio"],
+                           "MumbleCrypto", "MumbleAudio", "MumbleFiles"],
             resources: [.process("Resources")]
         ),
         // Client certificates: generation (RSA 2048, self-signed), reading and
