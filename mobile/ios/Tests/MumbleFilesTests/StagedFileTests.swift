@@ -63,6 +63,8 @@ struct StagedFileTests {
         try writer.truncate(atOffset: UInt64(sample.count))
         try writer.seek(toOffset: 0)
         try writer.write(contentsOf: Data([42]))
+        #expect(throws: TransferError.sourceChanged) { try snapshot.seal(sender: sender, protected: false) }
+        try writer.truncate(atOffset: 2)
         try writer.close()
         #expect(throws: TransferError.sourceChanged) { try snapshot.seal(sender: sender, protected: false) }
         try FileManager.default.removeItem(at: files.source)
@@ -115,6 +117,31 @@ struct StagedFileTests {
         }
         let sealed = try incoming.completed()
         #expect(throws: TransferError.invalid) { try sealed.verify(using: verified.unlock()) }
+    }
+
+    @Test func validateAlternativeNamesAndRaceAtPublication() throws {
+        let files = try Selection()
+        let ready = try files.ready()
+        #expect(throws: TransferError.unsafeName) { try ready.save(in: files.folder, as: "../Other.bin") }
+        #expect(throws: TransferError.unsafeName) {
+            try FileSnapshot(url: files.source, mime: "", chunkSize: 32768, limit: sample.count, name: "a/b")
+        }
+        let existing = Data("racing writer".utf8)
+        #expect(throws: TransferError.alreadyExists) {
+            try TransferDiskFile.publish(ready.content.layout, in: files.folder) { destination in
+                try destination.write(sample, at: 0)
+                try existing.write(to: files.destination)
+            }
+        }
+        #expect(try Data(contentsOf: files.destination) == existing)
+        #expect(throws: TransferError.alreadyExists) {
+            try TransferDiskFile.publish(ready.content.layout, in: files.folder) { _ in
+                Issue.record("Started a write despite a known collision")
+            }
+        }
+        try ready.save(in: files.folder, as: "Copy.bin")
+        #expect(try Data(contentsOf: files.folder.appendingPathComponent("Copy.bin")) == sample)
+        #expect(try files.exports().count == 2)
     }
 
     @Test func exclusivePublicationAndRetry() throws {

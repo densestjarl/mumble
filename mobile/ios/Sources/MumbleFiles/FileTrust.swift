@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
+import CFileCrypto
 import Foundation
 #if canImport(CryptoKit)
 import CryptoKit
@@ -56,27 +57,26 @@ final class FileTrust: Sendable {
 
     func identity() throws -> TransferIdentity {
         try lock.withLock {
-            let pk = "identity.public"
-            let sk = "identity.private"
-            let key = try storage.read(pk)
-            if var secret = try storage.read(sk) {
-                defer { secret.erase() }
-                guard let key else { throw TransferError.storage }
-                return try TransferIdentity(publicKey: key, secret: SymmetricKey(data: secret))
+            // One SecItemAdd is the commit point. A crash or device lock
+            // cannot leave the public and private halves out of sync.
+            let account = "identity"
+            let split = Int(NC_SIGN_PUBLIC)
+            if var record = try storage.read(account) {
+                defer { record.erase() }
+                guard record.count == split + Int(NC_SIGN_SECRET) else { throw TransferError.storage }
+                let key = Data(record.prefix(split))
+                let secret = SymmetricKey(data: record.dropFirst(split))
+                do {
+                    return try TransferIdentity(publicKey: key, secret: secret)
+                } catch {
+                    throw TransferError.storage
+                }
             }
-            // Never generate a replacement if part of a saved identity
-            // was lost or became unreadable.
-            guard key == nil else { throw TransferError.storage }
             let created = try TransferIdentity()
-            var secret = created.secret.withUnsafeBytes { Data($0) }
-            defer { secret.erase() }
-            try storage.insert(pk, value: created.publicKey)
-            do {
-                try storage.insert(sk, value: secret)
-            } catch {
-                try? storage.remove(pk)
-                throw error
-            }
+            var record = created.publicKey
+            defer { record.erase() }
+            created.secret.withUnsafeBytes { record.append(contentsOf: $0) }
+            try storage.insert(account, value: record)
             return created
         }
     }

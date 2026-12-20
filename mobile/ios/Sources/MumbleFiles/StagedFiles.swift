@@ -9,28 +9,31 @@ struct FileSnapshot: Sendable {
     private let layout: FileLayout
     private let hashes: [Data]
 
-    init(url: URL, mime: String, chunkSize: Int, limit: Int) throws {
+    init(url: URL, mime: String, chunkSize: Int, limit: Int, name: String? = nil) throws {
         let (source, size) = try TransferDiskFile.source(url)
-        let layout = try FileLayout(name: url.lastPathComponent, mime: mime, size: size,
+        let layout = try FileLayout(name: name ?? url.lastPathComponent, mime: mime, size: size,
                                     chunkSize: chunkSize, limit: limit)
         self.file = source
         self.layout = layout
         hashes = try (0..<layout.count).map { index in
             try Task.checkCancellation()
-            var plain = try source.read(at: index * layout.chunkSize, count: layout.length(at: index))
+            var plain = try source.read(at: index * layout.chunkSize, count: layout.length(at: index),
+                                        shortRead: .sourceChanged)
             defer { plain.erase() }
             return Suite.digest(plain)
         }
     }
 
     func seal(sender: Data, protected: Bool) throws -> OutgoingFile {
+        guard try file.size() == layout.size else { throw TransferError.sourceChanged }
         let content = try FileContent(id: Suite.random(16), sender: sender, layout: layout,
                                       root: FileContent.merkleRoot(hashes: hashes), passwordMode: protected)
         let cipher = FileCipher(content)
         let spool = try TransferDiskFile.spool()
         for index in 0..<layout.count {
             try Task.checkCancellation()
-            var plain = try file.read(at: index * layout.chunkSize, count: layout.length(at: index))
+            var plain = try file.read(at: index * layout.chunkSize, count: layout.length(at: index),
+                                        shortRead: .sourceChanged)
             defer { plain.erase() }
             guard Suite.digest(plain) == hashes[index] else { throw TransferError.sourceChanged }
             try spool.write(cipher.seal(plain, at: index), at: index * (layout.chunkSize + 16))
@@ -121,8 +124,11 @@ struct ReadyFile: Sendable {
 
     /// Called only after a local save request and a fresh trust check.
     /// Re-authenticate each chunk as it leaves the encrypted spool.
-    func save(in directory: URL) throws {
-        try TransferDiskFile.publish(content.layout, in: directory) { destination in
+    func save(in directory: URL, as name: String? = nil) throws {
+        let original = content.layout
+        let layout = try FileLayout(name: name ?? original.name, mime: original.mime, size: original.size,
+                                    chunkSize: original.chunkSize, limit: original.size)
+        try TransferDiskFile.publish(layout, in: directory) { destination in
             try sealed.read(using: cipher, destination: destination)
         }
     }

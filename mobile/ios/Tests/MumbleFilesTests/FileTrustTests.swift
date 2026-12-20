@@ -8,6 +8,9 @@ final class TestSecrets: FileSecretStorage, @unchecked Sendable {
     private let lock = NSLock()
     private var records: [String: Data] = [:]
     private var locked = false
+    private var rejectNextWrite = false
+
+    func failWrite() { lock.withLock { rejectNextWrite = true } }
 
     func setLocked(_ value: Bool) { lock.withLock { locked = value } }
 
@@ -20,6 +23,7 @@ final class TestSecrets: FileSecretStorage, @unchecked Sendable {
 
     func insert(_ account: String, value: Data) throws {
         try lock.withLock {
+            if rejectNextWrite { rejectNextWrite = false; throw TransferError.storage }
             guard !locked, records[account] == nil else { throw TransferError.storage }
             records[account] = value
         }
@@ -34,7 +38,7 @@ final class TestSecrets: FileSecretStorage, @unchecked Sendable {
 
 @Suite("File identity and contact storage")
 struct FileTrustTests {
-    @Test func persistentIdentityAndPartialLoss() throws {
+    @Test func persistentIdentityAndDamagedRecord() throws {
         let records = TestSecrets()
         let first = FileTrust(storage: records)
         let original = try first.identity()
@@ -45,9 +49,26 @@ struct FileTrustTests {
         records.setLocked(true)
         #expect(throws: TransferError.storage) { try next.identity() }
         records.setLocked(false)
-        try records.remove("identity.private")
+        var record = try #require(try records.read("identity"))
+        defer { record.erase() }
+        try records.remove("identity")
+        try records.insert("identity", value: record.dropLast())
         #expect(throws: TransferError.storage) { try next.identity() }
-        #expect(try records.read("identity.private") == nil)
+        #expect(try records.read("identity")?.count == record.count - 1)
+        try records.remove("identity")
+        record[0] ^= 1
+        try records.insert("identity", value: record)
+        #expect(throws: TransferError.storage) { try next.identity() }
+    }
+
+    @Test func failedFirstWriteIsRetryable() throws {
+        let records = TestSecrets()
+        let trust = FileTrust(storage: records)
+        records.failWrite()
+        #expect(throws: TransferError.storage) { try trust.identity() }
+        #expect(try records.read("identity") == nil)
+        _ = try trust.identity()
+        #expect(try records.read("identity") != nil)
     }
 
     @Test func exactServerAndNameAndChangedKey() throws {
