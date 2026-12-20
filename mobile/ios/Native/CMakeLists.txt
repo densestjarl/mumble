@@ -3,8 +3,8 @@ cmake_minimum_required(VERSION 3.28)
 project(NobleFileCrypto LANGUAGES C)
 
 # CMake can leave CMAKE_SYSTEM_PROCESSOR empty for an iPhoneOS SDK.
-if(CMAKE_SYSTEM_NAME STREQUAL "iOS" AND CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
-    set(CMAKE_SYSTEM_PROCESSOR arm64)
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS" AND CMAKE_OSX_ARCHITECTURES)
+    set(CMAKE_SYSTEM_PROCESSOR "${CMAKE_OSX_ARCHITECTURES}")
 endif()
 
 get_filename_component(deps "${CMAKE_CURRENT_SOURCE_DIR}/../../../3rdparty" ABSOLUTE)
@@ -41,3 +41,10 @@ add_library(nobleargon STATIC
 target_include_directories(nobleargon PRIVATE "${argon}/include")
 configure_file("${argon}/include/argon2.h" include/argon2.h COPYONLY)
 add_custom_target(file-crypto ALL DEPENDS oqs nobleargon)
+if(APPLE)
+    set(wrapper "${CMAKE_CURRENT_SOURCE_DIR}/../Sources/CFileCrypto")
+    add_library(filewrapper STATIC "${wrapper}/CFileCrypto.c")
+    target_include_directories(filewrapper PRIVATE "${wrapper}/include"
+        "${CMAKE_BINARY_DIR}/oqs/include" "${CMAKE_BINARY_DIR}/include")
+    add_dependencies(file-crypto filewrapper)
+endif()

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-#if os(Linux)
+#if os(Linux) || os(macOS)
 import Foundation
 import Testing
 @testable import MumbleFiles
