@@ -14,13 +14,14 @@ public struct VideoSamples {
     public init() {}
 
     public mutating func make(_ sample: H264Sample) -> CMSampleBuffer? {
-        if sps != sample.sps || pps != sample.pps {
-            guard sample.isIDR, let updated = Self.description(sample) else { return nil }
-            sps = sample.sps
-            pps = sample.pps
-            format = updated
+        let candidate: CMVideoFormatDescription?
+        if sps == sample.sps && pps == sample.pps {
+            candidate = format
+        } else {
+            guard sample.isIDR else { return nil }
+            candidate = Self.description(sample)
         }
-        guard let format else { return nil }
+        guard let format = candidate else { return nil }
         let size = CMVideoFormatDescriptionGetDimensions(format)
         let visible = CMVideoFormatDescriptionGetPresentationDimensions(format, usePixelAspectRatio: false,
                                                                          useCleanAperture: true)
@@ -28,6 +29,10 @@ public struct VideoSamples {
               Int64(size.width) * Int64(size.height) <= 4096 * 2176,
               visible.width == CGFloat(sample.width), visible.height == CGFloat(sample.height) else { return nil }
 
+        // Commit a changed format only after validating its actual dimensions.
+        self.format = format
+        sps = sample.sps
+        pps = sample.pps
         var storage: CMBlockBuffer?
         let length = sample.bytes.count
         guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: length,

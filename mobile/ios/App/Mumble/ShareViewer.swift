@@ -15,7 +15,7 @@ struct ShareViewer: View {
     @State private var attempt = 0
 
     private var available: Bool {
-        open && phase == .active && model.videoClient(for: share) != nil
+        open && phase != .background && model.videoClient(for: share) != nil
     }
 
     var body: some View {
@@ -56,7 +56,6 @@ private struct LiveShare: View {
     @State private var surface: VideoSurface?
     @State private var waiting = true
     @State private var failed = false
-    @State private var lastSample: ContinuousClock.Instant?
 
     var body: some View {
         ZStack {
@@ -100,20 +99,19 @@ private struct LiveShare: View {
         let stream = H264Stream()
         var samples = VideoSamples()
         let renderer = view.display.sampleBufferRenderer
-        let started = ContinuousClock.now
         // A dropped subscription request or undecodable stream should
         // never leave an unattended phone downloading indefinitely.
         let watchdog = Task {
+            var monitor = VideoDisplayMonitor()
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
-                // Display readiness can change after the last enqueue,
-                // including on a static desktop with no following frame.
-                let idle = ContinuousClock.now - (view.isDisplaying ? lastSample ?? started : started)
-                if idle > .seconds(12) {
+                switch monitor.update(displaying: view.isDisplaying) {
+                case .displaying: waiting = false
+                case .waiting: waiting = true
+                case .timedOut:
                     await client.stopWatching(subscription.token)
                     return
                 }
-                waiting = !view.isDisplaying || idle > .seconds(3)
             }
         }
         defer {
@@ -137,7 +135,6 @@ private struct LiveShare: View {
                 continue
             }
             renderer.enqueue(buffer)
-            lastSample = .now
             if waiting && view.isDisplaying { waiting = false }
         }
     }
