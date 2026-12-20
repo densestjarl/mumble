@@ -118,17 +118,37 @@ private struct KeyEnvelope: Sendable {
 
 extension FileCipher {
     func manifest(for session: FileSession, identity: TransferIdentity, password: FilePassword?) throws -> Record {
-        guard identity.fingerprint == session.senderFingerprint, identity.fingerprint == content.sender,
-              content.passwordMode == (password != nil) else { throw TransferError.invalid }
-        let outer = content.passwordMode ? PasswordLayer() : nil
-        let envelope = KeyEnvelope(id: content.id, session: session, outer: outer)
-        var fields = content.fields
-        fields[5] = .bytes(session.receiverFingerprint)
+        try ManifestBuilder(self, for: session, identity: identity).sign(password: password)
+    }
+}
+
+/// Immutable inputs for the background worker. Session counters stay
+/// isolated to the transfer actor during password processing.
+struct ManifestBuilder: Sendable {
+    private let identity: TransferIdentity
+    private let file: FileCipher
+    private let envelope: KeyEnvelope
+
+    init(_ file: FileCipher, for session: FileSession, identity: TransferIdentity) throws {
+        let content = file.content
+        guard identity.fingerprint == session.senderFingerprint, identity.fingerprint == content.sender else {
+            throw TransferError.invalid
+        }
+        self.file = file
+        self.identity = identity
+        envelope = KeyEnvelope(id: content.id, session: session, outer: content.passwordMode ? PasswordLayer() : nil)
+    }
+
+    func sign(password: FilePassword?) throws -> Record {
+        guard file.content.passwordMode == (password != nil) else { throw TransferError.invalid }
+        let outer = envelope.outer
+        var fields = file.content.fields
+        fields[5] = .bytes(envelope.recipient)
         if let outer {
             fields[13] = outer.parameters
             fields[14] = .bytes(outer.salt)
         }
-        fields[15] = .bytes(try envelope.wrap(key, password: password))
+        fields[15] = .bytes(try envelope.wrap(file.key, password: password))
         fields[16] = .uint(UInt64(max(0, Date().timeIntervalSince1970)))
         let hash = Suite.digest(Record.map(fields).encoded)
         fields[17] = .bytes(try identity.sign(hash, context: .manifest))
