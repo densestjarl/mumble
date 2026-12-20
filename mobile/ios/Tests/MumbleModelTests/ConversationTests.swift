@@ -19,6 +19,43 @@ struct ConversationTests {
         return Conversation(connection: connection, destination: destination)
     }
 
+    @Test func oneReadOnlyNoticeThreadSurvivesAutomaticReconnects() {
+        let first = Conversation(connection: connection, destination: nil)
+        let second = Conversation(connection: UUID(), destination: nil)
+        let notice = ChatMessage(senderSession: nil, senderName: "Server", text: "Welcome", html: "Welcome",
+                                 kind: .server, isOwn: false)
+        var history = ConversationHistory()
+        history.append(notice, to: first)
+        history.show(first)
+        history.append(notice, to: second)
+        #expect(history.recent == [first])
+        #expect(history.messages(in: first).count == 2)
+        #expect(history.unreadCount == 0)
+        #expect(!first.canSend(in: state, connection: nil))
+    }
+
+    @Test func channelRenameKeepsDraftAndOrderButRecreatedChannelDoesNot() throws {
+        var snapshot = state
+        let first = try thread(.channel(1), in: snapshot)
+        let second = try thread(.channel(2), in: snapshot)
+        var history = ConversationHistory()
+        history.setDraft("old", in: first)
+        history.setDraft("two", in: second)
+        #expect(history.recent == [second, first])
+        snapshot.apply(channel(1, parent: 0, name: "Updated"))
+        let renamed = try thread(.channel(1), in: snapshot)
+        #expect(first == renamed)
+        #expect(first.canSend(in: snapshot, connection: connection))
+        #expect(history.draft(in: renamed) == "old")
+        history.setDraft("new", in: renamed)
+        #expect(history.recent == [renamed, second])
+        snapshot.apply(channelRemove(1))
+        snapshot.apply(channel(1, parent: 0, name: "Updated"))
+        #expect(!renamed.canSend(in: snapshot, connection: connection))
+        history.setDraft("", in: first)
+        #expect(history.recent == [second])
+    }
+
     @Test func departedPeerAndReusedSessionNeverReceiveTheDraft() throws {
         var snapshot = state
         let direct = try thread(.users([7]), in: snapshot)

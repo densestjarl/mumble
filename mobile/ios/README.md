@@ -39,4 +39,4 @@ See the [client and Mumble licenses](LICENSE), [libopus notice](Sources/COpus/op
 
 Open Messages to see your current channel, recent threads and other people on the server. Use a channel's context menu for other channels. Private text and channel messages have separate drafts and unread counts. The voice bar always names the live voice channel, including while writing to one person.
 
-A departed recipient or retired connection leaves a read-only thread. Copy or discard its unsent draft, then explicitly open a new thread to send again. History and drafts stay in memory during reconnects and are cleared for a new server session. A successful text send means the client wrote the message to its transport. Mumble has no text delivery receipt.
+A departed recipient or retired connection leaves a read-only thread. Copy or discard its unsent draft, then explicitly open a new thread to send again. History and drafts stay in memory during reconnects and are cleared when leaving the server. A successful text send means the client wrote the message to its transport. Mumble has no text delivery receipt.
