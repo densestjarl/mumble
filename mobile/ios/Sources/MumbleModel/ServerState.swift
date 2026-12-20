@@ -188,6 +188,7 @@ public struct ServerState: Sendable, Equatable {
         if m.hasMaxBandwidth { configuration.maxBandwidth = m.maxBandwidth }
         if m.hasWelcomeText { configuration.welcomeText = m.welcomeText }
         if m.hasAllowHtml { configuration.allowHTML = m.allowHtml }
+        if m.hasVideoRelayVersion { configuration.videoRelayVersion = m.videoRelayVersion }
         if m.hasMessageLength { configuration.messageLength = m.messageLength }
         if m.hasImageMessageLength { configuration.imageMessageLength = m.imageMessageLength }
         if m.hasMaxUsers { configuration.maxUsers = m.maxUsers }
@@ -354,6 +355,13 @@ public struct ServerState: Sendable, Equatable {
             user.channelID = m.channelID
         }
 
+        if m.hasScreenSharing && m.screenSharing != user.isScreenSharing {
+            user.videoShareID = m.screenSharing ? UUID() : nil
+        }
+        if user.isScreenSharing && (moved != nil || user.name != before.name
+            || user.certificateHash != before.certificateHash || user.userID != before.userID) {
+            user.videoShareID = UUID()
+        }
         users[session] = user
         let isNew = events.contains(.userJoined(session))
         if isNew || user.name != before.name || user.certificateHash != before.certificateHash || user.userID != before.userID {

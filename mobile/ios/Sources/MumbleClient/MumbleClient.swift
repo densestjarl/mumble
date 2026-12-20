@@ -143,6 +143,7 @@ public actor MumbleClient {
     /// the TLS handshake has delivered it.
     public nonisolated var serverCertificate: ServerCertificateChain? { controlTransport.serverCertificate }
 
+    var selectedVideo: SelectedVideo?
     private let control: ControlConnection
     private nonisolated let controlTransport: any ByteStreamTransport
     private let statesContinuation: AsyncStream<ConnectionState>.Continuation
@@ -195,7 +196,8 @@ public actor MumbleClient {
                 password: configuration.password,
                 tokens: configuration.tokens,
                 version: .client(release: configuration.release, os: configuration.os,
-                                 osVersion: configuration.osVersion)
+                                 osVersion: configuration.osVersion),
+                receiveVideo: false
             )
         } catch {
             disconnectCause = DisconnectCause(connectError: error)
@@ -237,6 +239,7 @@ public actor MumbleClient {
         watchdogTask?.cancel()
         for task in tasks { task.cancel() }
         tasks.removeAll()
+        await checkVideoSubscription()
         await session.finish()
         await control.close()
         await voice.close()
@@ -536,6 +539,7 @@ public actor MumbleClient {
         }
 
         let events = await session.handle(message)
+        if selectedVideo != nil && !events.isEmpty { await checkVideoSubscription() }
         switch message {
         case .serverSync, .serverConfig:
             // Bandwidth limit of the server: lower the bitrate if necessary.
@@ -578,6 +582,7 @@ public actor MumbleClient {
         watchdogTask?.cancel()
         disconnectCause = cause
         setState(.disconnected(reason: reason))
+        await checkVideoSubscription()
         await session.finish()
     }
 }

@@ -10,6 +10,7 @@ public struct ServerConfiguration: Sendable, Equatable {
     public var messageLength: UInt32?
     public var imageMessageLength: UInt32?
     public var maxUsers: UInt32?
+    public var videoRelayVersion: UInt32?
     public var recordingAllowed: Bool?
     public var suggestsPushToTalk: Bool?
     public var suggestsPositionalAudio: Bool?

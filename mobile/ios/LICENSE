@@ -36,7 +36,7 @@ code. The notices given for each apply to them in addition.
 
 1. Mumble (https://github.com/mumble-voip/mumble)
    Copyright The Mumble Developers, BSD 3-Clause (text below).
-   - Proto/Mumble.proto, Proto/MumbleUDP.proto (unmodified) and the
+   - ../../src/Mumble.proto, ../../src/MumbleUDP.proto (extended) and the
      code generated from them in Sources/MumbleProto/
    - Sources/MumbleCrypto/CryptState.swift: OCB2 encryption,
      ported from src/crypto/CryptStateOCB2.cpp

@@ -33,7 +33,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-crypto.git", from: "5.0.0"),
     ],
     targets: [
-        // Code generated from Proto/*.proto (Scripts/generate-proto.sh).
+        // Code generated from ../../src/Mumble*.proto (Scripts/generate-proto.sh).
         .target(
             name: "MumbleProto",
             dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
