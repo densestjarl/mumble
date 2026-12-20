@@ -46,3 +46,11 @@ A departed recipient or retired connection leaves a read-only thread. Copy or di
 Open a `mumble://` or `noblechat://` link and check the host, port and full channel path before joining. You can reuse an existing connection or choose to save a new server and its channel. A password from the link is used for this session only. The Share action creates a Mumble link without a username, password, certificate or access tokens.
 
 The app waits for server sync and resolves each path segment beneath its parent. An unavailable, ambiguous or denied channel leaves the microphone disconnected. Retry or disconnect from the join panel. After a network interruption the app resolves the destination again and waits for confirmation before resuming capture.
+
+## Chat attachments
+
+Use the plus button to select a photo, GIF or WebM from Photos or Files. Check the conversation in the preview and tap Send attachment. Still photos are downsampled and re-encoded as JPEG without copying EXIF or GPS. GIF and WebM files keep their original bytes and metadata. Chat attachments have the same visibility as chat text, including to the server.
+
+The app honors the server's HTML, text and image limits and caps inline markup at 2 MiB even on unlimited servers. It shows up to four embedded attachments per message. It never fetches remote images. ImageIO bounds dimensions, pixel count, frame count and decoded memory. GIFs animate in the expanded viewer. WebM playback uses the device's codecs in an isolated, script-free WebKit view after a tap. Share the clip to a compatible player if necessary.
+
+The tests in [ChatMediaTests.swift](Tests/MumbleModelTests/ChatMediaTests.swift) use small synthetic images and a VP9 WebM encoded as HTML with the desktop client's Qt `embedDataUrl` function. On macOS the suite also decodes the images and verifies that re-encoding strips source metadata.

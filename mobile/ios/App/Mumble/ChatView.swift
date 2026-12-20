@@ -4,7 +4,7 @@
 import MumbleKit
 import SwiftUI
 
-private extension Conversation {
+extension Conversation {
     @MainActor func title(in model: AppModel) -> String {
         guard let destination else { return String(localized: "Server notices") }
         let current = model.conversation(for: destination.target)
@@ -103,7 +103,7 @@ struct ConversationsView: View {
                     if !draft.isEmpty {
                         Text("Draft").font(.caption).foregroundStyle(.orange)
                     } else if let last = model.chat.messages(in: conversation).last {
-                        Text(verbatim: last.text).lineLimit(1).foregroundStyle(.secondary).font(.subheadline)
+                        Text(verbatim: last.summary).lineLimit(1).foregroundStyle(.secondary).font(.subheadline)
                     }
                 }
                 Spacer()
@@ -198,6 +198,7 @@ struct ChatView: View {
                     Text(verbatim: error).foregroundStyle(.red).font(.caption)
                 }
                 HStack(alignment: .bottom, spacing: 8) {
+                    ChatAttachmentButton(conversation: conversation)
                     TextField(conversation.isDirect ? "Private message" : "Message", text: draft, axis: .vertical)
                         .lineLimit(1...4)
                         .textFieldStyle(.roundedBorder)
@@ -241,15 +242,20 @@ private struct MessageBubble: View {
                     Text(message.date, style: .time).foregroundStyle(.secondary)
                 }
                 .font(.caption)
-                Text(verbatim: message.text)
-                    .textSelection(.enabled)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 9)
-                    .background(message.isOwn ? Color.accentColor.opacity(0.17) : Color(uiColor: .secondarySystemBackground),
-                                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                if !message.text.isEmpty {
+                    Text(verbatim: message.text)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 9)
+                        .background(message.isOwn ? Color.accentColor.opacity(0.17) : Color(uiColor: .secondarySystemBackground),
+                                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                ForEach(message.media.indices, id: \.self) { index in
+                    InlineAttachment(media: message.media[index])
+                }
             }
             if !message.isOwn { Spacer(minLength: 28) }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: message.media.isEmpty ? .combine : .contain)
     }
 }
