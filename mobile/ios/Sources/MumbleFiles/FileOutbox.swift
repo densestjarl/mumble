@@ -23,6 +23,7 @@ struct FileWrite {
     let peer: FilePeer
     let payload: Payload
     let terminal: Bool
+    let pin: FilePin?
 }
 
 extension FileTransfers {
@@ -35,7 +36,8 @@ extension FileTransfers {
         guard state.available, state.peers.contains(job.info.peer), queue.count < capacity else {
             throw TransferError.busy
         }
-        queue.append(FileWrite(jobID: job.info.id, peer: job.info.peer, payload: payload, terminal: terminal))
+        queue.append(FileWrite(jobID: job.info.id, peer: job.info.peer, payload: payload,
+                               terminal: terminal, pin: terminal ? job.pin : nil))
         if writer == nil {
             writer = Task { [weak self] in await self?.drain() }
         }
@@ -51,6 +53,11 @@ extension FileTransfers {
                 if let job = jobs[write.jobID] {
                     try validate(job)
                     if case .chunk = write.payload { job.awaitingRelay = true }
+                } else if case .record(_, .receipt, _) = write.payload {
+                    // A saved or discarded job no longer holds the pin
+                    // for validate(). A reset must still stop its receipt.
+                    guard let pin = write.pin else { continue }
+                    try trust.require(pin, for: contact(write.peer))
                 }
                 packet = try write.payload.packet()
             } catch {

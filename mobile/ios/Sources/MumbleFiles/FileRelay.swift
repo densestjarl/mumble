@@ -95,12 +95,13 @@ public struct FileTransfer: Identifiable, Equatable, Sendable {
         case ready
         case saving
         case saved
+        case discarded
         case cancelled
         case failed(TransferError)
 
         public var isFinished: Bool {
             switch self {
-            case .delivered, .saved, .cancelled, .failed: true
+            case .delivered, .saved, .discarded, .cancelled, .failed: true
             default: false
             }
         }
