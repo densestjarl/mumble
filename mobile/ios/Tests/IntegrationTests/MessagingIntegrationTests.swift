@@ -36,6 +36,36 @@ struct MessagingIntegrationTests {
         return result
     }
 
+    @Test func embeddedPhotoRoundTripsThroughTheServer() async throws {
+        let server = try LocalMumbleServer()
+        defer { server.stop() }
+        try await server.waitUntilReady()
+        let alice = makeClient(server: server, name: "Alice")
+        let bob = makeClient(server: server, name: "Bob")
+        try await alice.connect()
+        try await alice.waitUntilSynchronized()
+        try await bob.connect()
+        try await bob.waitUntilSynchronized()
+        let bobID = try #require(await bob.session.state.ownSession)
+        let events = await bob.session.events()
+        let deadline = ContinuousClock.now + .seconds(3)
+        while await alice.session.state.users[bobID] == nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let destination = try #require(ChatDestination(.users([bobID]), in: await alice.session.state))
+        let thread = Conversation(connection: alice.connectionID, destination: destination)
+        let base64 = "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAACXBIWXMAAAABAAAAAQBPJcTW"
+            + "AAAAF0lEQVR4nGP4y8BAEiJN9aiGUQ1DSgMAfsz9ATa/hGgAAAAASUVORK5CYII="
+        let media = try ChatMedia(kind: .png, data: #require(Data(base64Encoded: base64)))
+        _ = try await alice.sendMedia(media, in: thread)
+        let received = try #require(await nextTextMessage(events))
+        #expect(received.targetSessions == [bobID])
+        let bubble = ChatMessage(received: received, state: await bob.session.state)
+        #expect(bubble.media == [media])
+        await alice.disconnect()
+        await bob.disconnect()
+    }
+
     @Test func channelAndPrivateMessages() async throws {
         let server = try LocalMumbleServer()
         defer { server.stop() }

@@ -33,19 +33,29 @@ public struct ChatMessage: Sendable, Equatable, Identifiable {
     public let text: String
     /// Original content (HTML).
     public let html: String
+    public let media: [ChatMedia]
+
+    public var summary: String {
+        text.isEmpty ? media.first?.title ?? "" : text
+    }
+
+    var storedBytes: Int {
+        html.utf8.count + text.utf8.count + media.reduce(0) { $0 + $1.data.count }
+    }
     public let kind: Kind
     public let isOwn: Bool
     /// Name of the channel or conversation partner at the time of the message.
     public let targetName: String?
 
     public init(id: UUID = UUID(), date: Date = Date(), senderSession: UInt32?, senderName: String,
-                text: String, html: String, kind: Kind, isOwn: Bool, targetName: String? = nil) {
+                text: String, html: String, kind: Kind, isOwn: Bool, targetName: String? = nil, media: [ChatMedia] = []) {
         self.id = id
         self.date = date
         self.senderSession = senderSession
         self.senderName = senderName
         self.text = text
         self.html = html
+        self.media = media
         self.kind = kind
         self.isOwn = isOwn
         self.targetName = targetName
@@ -66,20 +76,22 @@ public struct ChatMessage: Sendable, Equatable, Identifiable {
             kind = .server
         }
         let senderName = message.senderName ?? message.actor.map { state.users[$0]?.name ?? String(localized: "Session \(String($0))", bundle: .module) } ?? "Server"
+        let content = TextMessageFormatter.chatContent(fromHTML: message.message)
         self.init(date: date, senderSession: message.actor, senderName: senderName,
-                  text: TextMessageFormatter.plainText(fromHTML: message.message), html: message.message,
-                  kind: kind, isOwn: false, targetName: Self.targetName(of: kind, state: state))
+                  text: content.text, html: message.message,
+                  kind: kind, isOwn: false, targetName: Self.targetName(of: kind, state: state), media: content.media)
     }
 
     /// Message sent by oneself.
-    public init(own text: String, html: String, target: TextMessageTarget, state: ServerState, date: Date = Date()) {
+    public init(own text: String, html: String, target: TextMessageTarget, state: ServerState, date: Date = Date(),
+                media: [ChatMedia] = []) {
         let kind: Kind = switch target {
         case .channel(let id): .channel(id)
         case .tree(let id): .tree(id)
         case .users(let sessions): sessions.first.map { .privateMessage(peer: $0) } ?? .server
         }
         self.init(date: date, senderSession: state.ownSession, senderName: state.ownUser?.name ?? String(localized: "Me", bundle: .module),
-                  text: text, html: html, kind: kind, isOwn: true, targetName: Self.targetName(of: kind, state: state))
+                  text: text, html: html, kind: kind, isOwn: true, targetName: Self.targetName(of: kind, state: state), media: media)
     }
 
     private static func targetName(of kind: Kind, state: ServerState) -> String? {
@@ -107,6 +119,17 @@ public enum TextMessageFormatter {
     /// and lists, links as "text (address)", images as "[Image]", other
     /// tags removed, entities resolved.
     public static func plainText(fromHTML html: String) -> String {
+        var ignored = [ChatMedia]()
+        return parse(html, media: &ignored, embedded: false)
+    }
+
+    public static func chatContent(fromHTML html: String) -> (text: String, media: [ChatMedia]) {
+        var media = [ChatMedia]()
+        let text = parse(html, media: &media, embedded: html.utf8.count <= ChatMedia.maximumHTMLBytes)
+        return (text, media)
+    }
+
+    private static func parse(_ html: String, media: inout [ChatMedia], embedded: Bool) -> String {
         guard html.contains("<") || html.contains("&") else {
             return html.trimmingCharacters(in: .whitespacesAndNewlines)
         }
@@ -167,6 +190,12 @@ public enum TextMessageFormatter {
             case "td", "th":
                 if !tag.isClosing, let last = output.last, last != "\n", last != " " { output.append(" ") }
             case "img":
+                if embedded, !tag.isClosing, media.count < ChatMedia.maximumCount,
+                   let source = tag.attribute("src"), let attachment = ChatMedia(source: source) {
+                    media.append(attachment)
+                    if !output.isEmpty && output.last != "\n" { newline() }
+                    continue
+                }
                 output.append(tag.attribute("alt").flatMap { $0.isEmpty ? nil : "[\($0)]" } ?? String(localized: "[Image]", bundle: .module))
             case "a":
                 if tag.isClosing {

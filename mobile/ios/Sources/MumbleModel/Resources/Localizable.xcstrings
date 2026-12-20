@@ -114,6 +114,66 @@
           }
         }
       }
+    },
+    "This server does not allow inline media." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Server erlaubt keine eingebetteten Medien."
+          }
+        }
+      }
+    },
+    "This attachment is too large for chat." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Anhang ist zu groß für den Chat."
+          }
+        }
+      }
+    },
+    "This media format is unsupported or damaged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Medienformat wird nicht unterstützt oder ist beschädigt."
+          }
+        }
+      }
+    },
+    "The image is too large to preview safely." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Bild ist für eine sichere Vorschau zu groß."
+          }
+        }
+      }
+    },
+    "WebM video" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebM-Video"
+          }
+        }
+      }
+    },
+    "Photo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
