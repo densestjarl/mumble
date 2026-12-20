@@ -119,6 +119,15 @@ struct SettingsView: View {
                 Section {
                     LabeledContent("Version", value: AppLog.deviceSummary)
                         .font(.footnote)
+                    NavigationLink("Acknowledgements") {
+                        ScrollView {
+                            Text(verbatim: Self.acknowledgements)
+                                .font(.footnote)
+                                .textSelection(.enabled)
+                                .padding()
+                        }
+                        .navigationTitle("Acknowledgements")
+                    }
                 }
             }
             .navigationTitle("Settings")
@@ -136,6 +145,14 @@ struct SettingsView: View {
             .onChange(of: transmitTimeLimit) { model.settingsChanged() }
         }
     }
+
+    private static let acknowledgements: String = {
+        guard let url = Bundle.main.url(forResource: "Acknowledgements", withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else {
+            return String(localized: "Could not load acknowledgements.")
+        }
+        return text
+    }()
 
     private static func describeLimit(_ seconds: Int) -> String {
         switch seconds {

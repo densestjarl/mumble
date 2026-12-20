@@ -32,43 +32,48 @@ struct ServerListView: View {
                     Text("Last Disconnect")
                 }
             }
-            Section {
-                ForEach(favorites) { favorite in
-                    Button {
-                        connect(favorite)
-                    } label: {
-                        ServerRow(favorite: favorite, ping: pings.results[favorite.address])
-                    }
-                    .foregroundStyle(.primary)
-                    .swipeActions(edge: .trailing) {
-                        Button(role: .destructive) { deleteCandidate = favorite } label: {
-                            Label("Delete", systemImage: "trash")
+            if !favorites.isEmpty {
+                Section {
+                    ForEach(favorites) { favorite in
+                        Button {
+                            connect(favorite)
+                        } label: {
+                            ServerRow(favorite: favorite, ping: pings.results[favorite.address])
                         }
-                        Button { editing = .existing(favorite) } label: {
-                            Label("Edit", systemImage: "pencil")
+                        .foregroundStyle(.primary)
+                        .swipeActions(edge: .trailing) {
+                            Button(role: .destructive) { deleteCandidate = favorite } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
+                            Button { editing = .existing(favorite) } label: {
+                                Label("Edit", systemImage: "pencil")
+                            }
+                            .tint(.orange)
                         }
-                        .tint(.orange)
-                    }
-                    .contextMenu {
-                        Button { connect(favorite) } label: { Label("Connect", systemImage: "play.fill") }
-                        Button { editing = .existing(favorite) } label: { Label("Edit", systemImage: "pencil") }
-                        Button(role: .destructive) { deleteCandidate = favorite } label: {
-                            Label("Delete", systemImage: "trash")
+                        .contextMenu {
+                            Button { connect(favorite) } label: { Label("Connect", systemImage: "play.fill") }
+                            Button { editing = .existing(favorite) } label: { Label("Edit", systemImage: "pencil") }
+                            Button(role: .destructive) { deleteCandidate = favorite } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
                         }
                     }
-                }
-            } footer: {
-                if !favorites.isEmpty {
-                    Text("Tap to connect. Swipe left or touch and hold to edit.")
+                } header: {
+                    Text("Your servers")
                 }
             }
         }
         .overlay {
             if favorites.isEmpty {
                 ContentUnavailableView {
-                    Label("No Servers", systemImage: "server.rack")
+                    Image("NobleMark")
+                        .resizable()
+                        .frame(width: 88, height: 88)
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .accessibilityHidden(true)
+                    Text("Welcome to Noble Chat")
                 } description: {
-                    Text("Add a server with its address and your user name.")
+                    Text("Open a Mumble invite or enter a server address to join your first conversation.")
                 } actions: {
                     Button("Add Server") { editing = .new(ServerFavorite()) }
                         .buttonStyle(.borderedProminent)
@@ -76,7 +81,8 @@ struct ServerListView: View {
             }
         }
         .refreshable { await pings.refresh(favorites.map(\.address)) }
-        .navigationTitle("Server")
+        .navigationTitle(Text(verbatim: "Noble Chat"))
+        .navigationBarTitleDisplayMode(favorites.isEmpty ? .inline : .large)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button { showSettings = true } label: { Image(systemName: "gearshape") }
@@ -164,6 +170,12 @@ private struct ServerRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
+            Text(verbatim: favorite.displayName.prefix(1).uppercased())
+                .font(.system(.headline, design: .rounded, weight: .bold))
+                .foregroundStyle(.tint)
+                .frame(width: 44, height: 44)
+                .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(favorite.displayName)
                     .font(.headline)

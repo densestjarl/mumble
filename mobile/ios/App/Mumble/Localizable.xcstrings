@@ -1127,13 +1127,13 @@
         }
       }
     },
-    "Mumble Log" : {
+    "Noble Chat Log" : {
       "comment" : "Subject when sharing the app log.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mumble Protokoll"
+            "value" : "Noble Chat Protokoll"
           }
         }
       }
@@ -2437,6 +2437,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ja"
+          }
+        }
+      }
+    },
+    "Your servers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Server"
+          }
+        }
+      }
+    },
+    "Welcome to Noble Chat" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Willkommen bei Noble Chat"
+          }
+        }
+      }
+    },
+    "Open a Mumble invite or enter a server address to join your first conversation." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne eine Mumble-Einladung oder gib eine Serveradresse ein, um am ersten Gespräch teilzunehmen."
+          }
+        }
+      }
+    },
+    "Acknowledgements" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danksagungen"
+          }
+        }
+      }
+    },
+    "Could not load acknowledgements." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Danksagungen konnten nicht geladen werden."
           }
         }
       }

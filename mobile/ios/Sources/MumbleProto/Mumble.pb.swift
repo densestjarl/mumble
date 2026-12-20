@@ -1518,7 +1518,7 @@ public nonisolated struct MumbleProto_CryptSetup: Sendable {
   fileprivate var _serverNonce: Data? = nil
 }
 
-/// Used to add or remove custom context menu item on client-side. 
+/// Used to add or remove custom context menu item on client-side.
 public nonisolated struct MumbleProto_ContextActionModify: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -1544,7 +1544,7 @@ public nonisolated struct MumbleProto_ContextActionModify: Sendable {
   /// Clears the value of `text`. Subsequent reads from it will return its default value.
   public mutating func clearText() {self._text = nil}
 
-  /// Context bit flags defining where the action should be displayed. 
+  /// Context bit flags defining where the action should be displayed.
   /// Flags can be OR-ed to combine different types.
   public var context: UInt32 {
     get {_context ?? 0}
@@ -1557,7 +1557,7 @@ public nonisolated struct MumbleProto_ContextActionModify: Sendable {
 
   /// Choose either to add or to remove the context action.
   /// Note: This field only exists after Mumble 1.2.4-beta1 release.
-  ///       The message will be recognized as Add regardless of this field 
+  ///       The message will be recognized as Add regardless of this field
   ///       before said release.
   public var operation: MumbleProto_ContextActionModify.Operation {
     get {_operation ?? .add}

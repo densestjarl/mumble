@@ -165,7 +165,7 @@ extension SystemPushToTalk: PTChannelManagerDelegate {
 
 extension SystemPushToTalk: PTChannelRestorationDelegate {
     nonisolated func channelDescriptor(restoredChannelUUID channelUUID: UUID) -> PTChannelDescriptor {
-        PTChannelDescriptor(name: UserDefaults.standard.string(forKey: Self.nameKey) ?? "Mumble", image: nil)
+        PTChannelDescriptor(name: UserDefaults.standard.string(forKey: Self.nameKey) ?? "Noble Chat", image: nil)
     }
 }
 

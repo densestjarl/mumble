@@ -1,0 +1,43 @@
+name: Noble Chat for iOS
+
+on:
+  pull_request:
+    paths:
+      - 'mobile/ios/**'
+      - '.github/workflows/noble-ios.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'mobile/ios/**'
+      - '.github/workflows/noble-ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: noble-ios-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: mobile/ios
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Run the Swift package tests
+        run: swift test --force-resolved-versions --no-parallel
+      - name: Generate the project
+        run: |
+          brew install xcodegen
+          Scripts/generate-project.sh
+      - name: Build unsigned for iPhone and iPad
+        run: |
+          xcodebuild -project App/NobleChat.xcodeproj -scheme NobleChat \
+            -destination 'generic/platform=iOS' -configuration Debug \
+            -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO build

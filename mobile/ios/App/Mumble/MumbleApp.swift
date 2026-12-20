@@ -6,7 +6,7 @@ import SwiftData
 import SwiftUI
 
 @main
-struct MumbleApp: App {
+struct NobleChatApp: App {
     @State private var model = AppModel.shared
     @Environment(\.scenePhase) private var scenePhase
 

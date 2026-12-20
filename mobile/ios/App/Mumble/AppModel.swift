@@ -251,7 +251,7 @@ final class AppModel {
     /// Provisional authorization (without asking): appears quietly in
     /// Notification Center.
     private func notifyDisconnected(_ reason: String) {
-        let title = serverName ?? "Mumble"
+        let title = serverName ?? "Noble Chat"
         Task {
             let center = UNUserNotificationCenter.current()
             guard (try? await center.requestAuthorization(options: [.alert, .sound, .provisional])) == true else {
@@ -354,9 +354,9 @@ final class AppModel {
             }
         }
         audioStart = start
-        hardwareButtons.update(enabled: AppSettings.headsetButtonPushToTalk, title: serverName ?? "Mumble",
+        hardwareButtons.update(enabled: AppSettings.headsetButtonPushToTalk, title: serverName ?? "Noble Chat",
                                subtitle: nil)
-        systemPushToTalk.sessionStarted(name: serverName ?? "Mumble")
+        systemPushToTalk.sessionStarted(name: serverName ?? "Noble Chat")
     }
 
     /// Ends the session: client, network observation, audio.
@@ -410,7 +410,7 @@ final class AppModel {
             username: favorite.username,
             password: sessionPassword,
             tokens: favorite.accessTokens,
-            release: "Mumble for iOS (MumbleKit-Swift)",
+            release: "Noble Chat for iOS",
             osVersion: ProcessInfo.processInfo.operatingSystemVersionString
         )
         configuration.pingInterval = .seconds(5)
@@ -913,7 +913,7 @@ final class AppModel {
     /// Display for the Lock Screen and system buttons: own channel.
     var currentChannelTitle: String {
         if let own = server.ownUser, let channel = server.channels[own.channelID] { return channel.name }
-        return serverName ?? "Mumble"
+        return serverName ?? "Noble Chat"
     }
 
     private func handle(_ event: ServerEvent) {

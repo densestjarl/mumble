@@ -1,21 +1,21 @@
 # Xcode project of the app, generated with XcodeGen:
-#   cd App && xcodegen generate && open Mumble.xcodeproj
+#   Scripts/generate-project.sh && open App/NobleChat.xcodeproj
 #
 # Adjust bundle ID and team here (or after generating, in Xcode under
 # Signing & Capabilities). DEVELOPMENT_TEAM stays empty; choose your own
 # team in Xcode, otherwise the app cannot be installed on the iPhone.
-name: Mumble
+name: NobleChat
 
 # System push-to-talk button (Push to Talk framework) only on request,
 # because it requires the entitlement com.apple.developer.push-to-talk:
-#   MUMBLE_PUSH_TO_TALK=YES xcodegen generate
+#   MUMBLE_PUSH_TO_TALK=YES Scripts/generate-project.sh
 # Details in pushtotalk.yml.
 include:
   - path: pushtotalk.yml
     enable: ${MUMBLE_PUSH_TO_TALK}
 
 options:
-  bundleIdPrefix: de.dl4ste
+  bundleIdPrefix: com.densestjarl
   # Source language English, German translation in the String Catalogs
   # (Localizable, AppShortcuts, InfoPlist). XcodeGen derives the project's
   # known regions from the development language and the localized
@@ -31,9 +31,9 @@ settings:
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: ""
     # Version for users; increase the build number by one for every
-    # upload to App Store Connect (see TESTFLIGHT.md).
-    MARKETING_VERSION: "0.5.0"
-    CURRENT_PROJECT_VERSION: "1"
+    # upload to App Store Connect (see ../README.md).
+    MARKETING_VERSION: "0.6.0"
+    CURRENT_PROJECT_VERSION: "2"
   configs:
     # Archive for TestFlight: optimized. Xcode compiles the packages (libopus
     # too) in the same configuration, with -Os for C.
@@ -49,7 +49,7 @@ packages:
     path: ..
 
 targets:
-  Mumble:
+  NobleChat:
     type: application
     platform: iOS
     deploymentTarget: "17.0"
@@ -61,7 +61,7 @@ targets:
     info:
       path: Mumble/Info.plist
       properties:
-        CFBundleDisplayName: Mumble
+        CFBundleDisplayName: Noble Chat
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations:
           - en
@@ -89,20 +89,15 @@ targets:
         NSLocalNetworkUsageDescription: The app connects to Mumble servers, including on the local network.
         # mumble:// links open the app.
         CFBundleURLTypes:
-          - CFBundleURLName: de.dl4ste.mumble.link
+          - CFBundleURLName: com.densestjarl.noblechat.link
             CFBundleURLSchemes:
               - mumble
-        # Export compliance: only standard algorithms (TLS via the system,
-        # AES-OCB2 for voice as required by the Mumble protocol, RSA,
-        # SHA-256, PBKDF2 and AES for client certificates), only to protect
-        # the app's own connection; source code public (BSD). Reasoning and
-        # note on France in TESTFLIGHT.md.
-        ITSAppUsesNonExemptEncryption: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: de.dl4ste.mumble
-        PRODUCT_NAME: Mumble
+        PRODUCT_BUNDLE_IDENTIFIER: com.densestjarl.noblechat
+        PRODUCT_NAME: NobleChat
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_STRICT_CONCURRENCY: complete
         ENABLE_PREVIEWS: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

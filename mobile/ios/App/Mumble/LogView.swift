@@ -26,7 +26,7 @@ struct LogView: View {
         .navigationTitle("Log")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(item: model.log.text, subject: Text("Mumble Log")) {
+                ShareLink(item: model.log.text, subject: Text("Noble Chat Log")) {
                     Image(systemName: "square.and.arrow.up")
                 }
             }

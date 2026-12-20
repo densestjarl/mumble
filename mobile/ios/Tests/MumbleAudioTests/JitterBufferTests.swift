@@ -350,4 +350,3 @@ struct JitterBufferTests {
         #expect(other.pull() == .silence)
     }
 }
-

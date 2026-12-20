@@ -115,7 +115,7 @@ struct CertificatesView: View {
             Text("Protects the private key in the file. Without a password, anyone with the file can use your identity.")
         }
         .fileExporter(isPresented: $showExporter, document: exportDocument, contentType: .pkcs12,
-                      defaultFilename: exportDocument?.filename ?? "Mumble.p12") { result in
+                      defaultFilename: exportDocument?.filename ?? "Noble Chat.p12") { result in
             if case .failure(let error) = result { errorMessage = error.localizedDescription }
             exportDocument = nil
         }
@@ -350,7 +350,7 @@ struct PKCS12Document: FileDocument {
 
     init(configuration: ReadConfiguration) throws {
         data = configuration.file.regularFileContents ?? Data()
-        filename = configuration.file.filename ?? "Mumble.p12"
+        filename = configuration.file.filename ?? "Noble Chat.p12"
     }
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
