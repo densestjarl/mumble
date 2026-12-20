@@ -71,12 +71,20 @@ struct ManifestTests {
                 try VerifiedManifest(record, from: receiver, limit: sample.count)
             }
         }
-        for name in ["", ".", "..", "../file", "dir\\file", "/absolute", "hidden\u{202e}gpj", "null\0", ".config",
-                     "blank ", "x:y", "newline\nname", String(repeating: "é", count: 128)] {
+        for name in ["", ".", "..", "../file", "dir\\file", "/absolute", "hidden\u{202e}gpj", "null\0",
+                     "line\u{2028}break", "paragraph\u{2029}", "newline\nname", String(repeating: "é", count: 128)] {
             let record = try signed([6: .text(name)])
             #expect(throws: TransferError.unsafeName) {
                 try VerifiedManifest(record, from: receiver, limit: sample.count)
             }
+        }
+        for (name, suggestion) in [(".gitignore", "gitignore"), ("Time 12:30.png", "Time 12-30.png"),
+                                   (" spaced. ", "spaced"), ("...", "Download"), ("Family 👨‍👩‍👧.jpg", "Family 👨‍👩‍👧.jpg")] {
+            let record = try signed([6: .text(name)])
+            let content = try VerifiedManifest(record, from: receiver, limit: sample.count).content
+            #expect(content.layout.name == name)
+            #expect(content.layout.suggestedName == suggestion)
+            #expect(content.fields[6] == .text(name))
         }
         for values: [UInt64] in [[2, 65536, 1], [3, 65535, 1], [3, 262145, 1], [3, 65536, 5], [.max, 65536, 1]] {
             let record = try signed([

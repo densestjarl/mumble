@@ -129,7 +129,7 @@ extension FileCipher {
             fields[14] = .bytes(outer.salt)
         }
         fields[15] = .bytes(try envelope.wrap(key, password: password))
-        fields[16] = .uint(UInt64(Date().timeIntervalSince1970))
+        fields[16] = .uint(UInt64(max(0, Date().timeIntervalSince1970)))
         let hash = Suite.digest(Record.map(fields).encoded)
         fields[17] = .bytes(try identity.sign(hash, context: .manifest))
         return .map(fields)

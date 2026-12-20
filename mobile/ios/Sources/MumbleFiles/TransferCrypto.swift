@@ -43,8 +43,12 @@ enum Suite {
     }
 
     static func seal(_ plaintext: Data, key: SymmetricKey, nonce: Data, aad: Data) throws -> Data {
-        let box = try AES.GCM.seal(plaintext, using: key, nonce: AES.GCM.Nonce(data: nonce), authenticating: aad)
-        return box.ciphertext + box.tag
+        do {
+            let box = try AES.GCM.seal(plaintext, using: key, nonce: AES.GCM.Nonce(data: nonce), authenticating: aad)
+            return box.ciphertext + box.tag
+        } catch {
+            throw TransferError.invalid
+        }
     }
 
     static func open(_ bytes: Data, key: SymmetricKey, nonce: Data, aad: Data) throws -> Data {

@@ -16,14 +16,21 @@ struct FileLayout: Equatable, Sendable {
     let chunkSize: Int
     var count: Int { 1 + (size - 1) / chunkSize }
 
+    /// Preserve signed names exactly on the wire. Suggest a visible, single
+    /// component for exports, including desktop dotfiles and timestamps.
+    var suggestedName: String {
+        let trim = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "."))
+        let clean = name.trimmingCharacters(in: trim).replacingOccurrences(of: ":", with: "-")
+        return clean.isEmpty ? "Download" : clean
+    }
+
+    /// 'limit' is the effective local plaintext limit, after converting
+    /// the server's unlimited sentinel and accounting for chunk tags.
     init(name: String, mime: String, size: Int, chunkSize: Int, limit: Int) throws {
-        // Filenames are display text and a single path component. Block controls
-        // and bidi overrides that could disguise the extension in Files.
-        guard !name.isEmpty, name.utf8.count <= 255, !name.hasPrefix("."), !name.hasSuffix("."),
-              name.trimmingCharacters(in: .whitespacesAndNewlines) == name,
+        guard !name.isEmpty, name.utf8.count <= 255, name != ".", name != "..",
               !name.unicodeScalars.contains(where: {
-                  CharacterSet.controlCharacters.contains($0) || "/\\:".unicodeScalars.contains($0)
-                    || $0.properties.isBidiControl
+                  $0.properties.generalCategory == .control || $0.properties.isBidiControl
+                    || CharacterSet.newlines.contains($0) || $0 == "/" || $0 == "\\"
               }) else { throw TransferError.unsafeName }
         guard mime.utf8.count <= 255, mime.utf8.allSatisfy({ (32..<127).contains($0) }),
               Self.chunkSizes.contains(chunkSize), size > 0 else { throw TransferError.invalid }
