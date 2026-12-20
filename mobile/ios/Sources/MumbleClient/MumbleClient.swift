@@ -239,7 +239,7 @@ public actor MumbleClient {
         watchdogTask?.cancel()
         for task in tasks { task.cancel() }
         tasks.removeAll()
-        await checkVideoSubscription()
+        await discardVideoSubscription()
         await session.finish()
         await control.close()
         await voice.close()
@@ -587,7 +587,7 @@ public actor MumbleClient {
         watchdogTask?.cancel()
         disconnectCause = cause
         setState(.disconnected(reason: reason))
-        await checkVideoSubscription()
+        await discardVideoSubscription()
         await session.finish()
     }
 }
