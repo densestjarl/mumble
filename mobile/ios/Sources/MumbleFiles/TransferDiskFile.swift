@@ -88,9 +88,23 @@ final class TransferDiskFile: Sendable {
 
     /// Use the system replacement directory on Apple platforms. An abrupt
     /// termination must not expose partial plaintext to Files or a provider.
-    /// Publish with an atomic operation that cannot
-    /// replace an existing file, including a symlink or a racing creation.
+    /// Foundation errors can include private file paths. Keep the same
+    /// storage error contract for FileManager and POSIX failures.
     static func publish(_ layout: FileLayout, in folder: URL, write: (TransferDiskFile) throws -> Void) throws {
+        do {
+            try publishExclusively(layout, in: folder, write: write)
+        } catch let error as TransferError {
+            throw error
+        } catch let error as CancellationError {
+            throw error
+        } catch {
+            throw TransferError.storage
+        }
+    }
+
+    /// Never replace an existing file, including a symlink or racing creation.
+    private static func publishExclusively(_ layout: FileLayout, in folder: URL,
+                                           write: (TransferDiskFile) throws -> Void) throws {
         guard layout.name == layout.suggestedName else { throw TransferError.unsafeName }
         let dir = open(try checkedPath(folder), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard dir >= 0 else { throw TransferError.storage }
