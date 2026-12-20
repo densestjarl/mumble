@@ -260,6 +260,21 @@ MainWindow::MainWindow(QWidget *p)
 			&MainWindow::onFileTransferUpdated);
 	connect(Global::get().fileTransferManager, &FileTransferManager::firstContact, this,
 			&MainWindow::onFileFirstContact);
+	connect(Global::get().fileTransferManager, &FileTransferManager::safetyNumberRequested, this,
+			[this](const QString &name, const QByteArray &fingerprint) {
+				if (fingerprint.isEmpty()) {
+					Global::get().l->log(
+						Log::Information,
+						tr("Start a file transfer with %1 to compare safety numbers.").arg(name.toHtmlEscaped()));
+					return;
+				}
+				const QByteArray own = Global::get().fileTransferManager->identity()->fingerprint();
+				auto *dialog         = new SafetyNumberDialog(name, PQFT::safetyNumber(own, fingerprint),
+															  PQFT::safetyQrPayload(own, fingerprint), this,
+															  SafetyNumberDialog::Purpose::Comparison);
+				dialog->setAttribute(Qt::WA_DeleteOnClose);
+				dialog->open();
+			});
 	connect(Global::get().fileTransferManager, &FileTransferManager::peerBlocked, this, &MainWindow::onFilePeerBlocked);
 	connect(Global::get().fileTransferManager, &FileTransferManager::passwordRequired, this,
 			&MainWindow::onFilePasswordRequired);
@@ -1964,6 +1979,9 @@ void MainWindow::qmUser_aboutToShow() {
 														  "was not marked as verified.")
 														   .arg(shown->name.toHtmlEscaped()));
 			});
+		} else if (shown && manager->hasUsableIdentity()) {
+			QAction *compare = qmUser->addAction(tr("Show file safety number…"));
+			connect(compare, &QAction::triggered, this, [manager, shown]() { manager->requestSafetyNumber(*shown); });
 		}
 		if (shown && !shown->fingerprint.isEmpty()) {
 			QAction *reset = qmUser->addAction(tr("Reset file identity…"));
@@ -5195,6 +5213,11 @@ void MainWindow::onFileFirstContact(unsigned int peerSession, const QByteArray &
 																		 : SafetyNumberDialog::Purpose::Receiving);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 		m_fileVerificationActive = true;
+		connect(dialog, &SafetyNumberDialog::comparisonRequested, manager,
+				[manager, dialog, peerSession, peerFingerprint, token]() {
+					if (!manager->beginFirstContactComparison(peerSession, peerFingerprint, token))
+						dialog->reject();
+				});
 		connect(
 			manager, &FileTransferManager::firstContactCancelled, dialog,
 			[dialog, token](quint64 cancelled) {
