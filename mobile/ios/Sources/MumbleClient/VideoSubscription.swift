@@ -19,12 +19,15 @@ struct SelectedVideo {
     let share: VideoShare
     let negotiated: Bool
     let ownSession: UInt32
+    let activation: Task<Void, Error>
+    var stopping: Task<Void, Never>?
 }
 
 extension MumbleClient {
     /// Start one explicit viewing session. A delayed dismissal can only
     /// cancel its own subscription, even if the same share is reopened.
     public func watch(_ share: VideoShare) async throws -> VideoSubscription {
+        if let stopping = selectedVideo?.stopping { await stopping.value }
         let snapshot = await session.state
         try Task.checkCancellation()
         guard connectionState == .connected, let own = snapshot.ownSession,
@@ -37,11 +40,12 @@ extension MumbleClient {
         continuation.onTermination = { [weak self] _ in
             Task { await self?.stopWatching(token) }
         }
-        selectedVideo = SelectedVideo(token: token, share: share, negotiated: version >= 2, ownSession: own)
-        await voice.selectVideo(session: share.session, token: token, frames: continuation)
-        do {
+        // The control transport can suspend mid-write. Keep the reservation
+        // until both activation and any subsequent stop have completed.
+        let activation = Task {
             try Task.checkCancellation()
-            guard selectedVideo?.token == token else { throw VideoSubscriptionError.unavailable }
+            await voice.selectVideo(session: share.session, token: token, frames: continuation)
+            try Task.checkCancellation()
             if version >= 2 {
                 var message = MumbleProto_UserState()
                 message.session = own
@@ -49,8 +53,19 @@ extension MumbleClient {
                 message.videoSourceSession = share.session
                 try await send(.userState(message))
             }
+        }
+        selectedVideo = SelectedVideo(token: token, share: share, negotiated: version >= 2,
+                                      ownSession: own, activation: activation)
+        do {
+            try await withTaskCancellationHandler {
+                try await activation.value
+            } onCancel: {
+                activation.cancel()
+            }
             try Task.checkCancellation()
-            guard selectedVideo?.token == token else { throw VideoSubscriptionError.unavailable }
+            guard selectedVideo?.token == token, selectedVideo?.stopping == nil else {
+                throw VideoSubscriptionError.unavailable
+            }
             return VideoSubscription(token: token, frames: stream)
         } catch {
             await stopWatching(token)
@@ -60,16 +75,26 @@ extension MumbleClient {
 
     public func stopWatching(_ token: UUID) async {
         guard let selected = selectedVideo, selected.token == token else { return }
-        selectedVideo = nil
-        // Queue the stop before suspending for local cleanup. Version 1
-        // servers don't support this field and could forward it to peers.
-        if selected.negotiated && connectionState == .connected {
-            var message = MumbleProto_UserState()
-            message.session = selected.ownSession
-            message.receiveVideo = false
-            try? await send(.userState(message))
+        if let stopping = selected.stopping {
+            await stopping.value
+            return
         }
-        await voice.stopVideo(token: token)
+        let stopping = Task {
+            selected.activation.cancel()
+            _ = await selected.activation.result
+            await voice.stopVideo(token: token)
+            // Version 1 servers could forward the private fields to peers.
+            // Send the stop even if the enable write was cancelled in flight.
+            if selected.negotiated && connectionState == .connected {
+                var message = MumbleProto_UserState()
+                message.session = selected.ownSession
+                message.receiveVideo = false
+                try? await send(.userState(message))
+            }
+            selectedVideo = nil
+        }
+        selectedVideo?.stopping = stopping
+        await stopping.value
     }
 
     func checkVideoSubscription() async {
