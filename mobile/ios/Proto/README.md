@@ -1,12 +1,5 @@
 # Protocol definitions
 
-`Mumble.proto` and `MumbleUDP.proto` are taken unchanged from
-<https://github.com/mumble-voip/mumble> (`src/`, branch `master`,
-commit `0d30a6da86c4b2ffd42db13bba62abbed0618ff6`).
+The Swift, desktop and server targets use the same [control](../../../src/Mumble.proto) and [UDP](../../../src/MumbleUDP.proto) definitions. The Mumble Developers' BSD 3-Clause license is in [LICENSE.mumble](LICENSE.mumble).
 
-Copyright (C) The Mumble Developers, BSD 3-Clause; license text in
-`LICENSE.mumble`.
-
-The Swift code generated from them is checked in under
-`Sources/MumbleProto/`. Regenerate it with `Scripts/generate-proto.sh`
-(requires `protoc`).
+Generated Swift sources are checked into [Sources/MumbleProto](../Sources/MumbleProto). From `mobile/ios`, run `Scripts/generate-proto.sh` after changing either schema. This needs `protoc` and the Swift package's pinned SwiftProtobuf generator. Set `PROTOC_GEN_SWIFT` to an existing generator for the same revision to reuse a local build.

@@ -171,6 +171,17 @@ public nonisolated struct MumbleProto_Authenticate: Sendable {
   /// Clears the value of `clientType`. Subsequent reads from it will return its default value.
   public mutating func clearClientType() {self._clientType = nil}
 
+  /// Video relay v2: false declines video from the first packet. This
+  /// preference never changes voice or screen_sharing announcements.
+  public var receiveVideo: Bool {
+    get {_receiveVideo ?? true}
+    set {_receiveVideo = newValue}
+  }
+  /// Returns true if `receiveVideo` has been explicitly set.
+  public var hasReceiveVideo: Bool {self._receiveVideo != nil}
+  /// Clears the value of `receiveVideo`. Subsequent reads from it will return its default value.
+  public mutating func clearReceiveVideo() {self._receiveVideo = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -179,6 +190,7 @@ public nonisolated struct MumbleProto_Authenticate: Sendable {
   fileprivate var _password: String? = nil
   fileprivate var _opus: Bool? = nil
   fileprivate var _clientType: Int32? = nil
+  fileprivate var _receiveVideo: Bool? = nil
 }
 
 /// Sent by the client to notify the server that the client is still alive.
@@ -919,6 +931,61 @@ public nonisolated struct MumbleProto_UserState: @unchecked Sendable {
     get {_storage._listeningVolumeAdjustment}
     set {_uniqueStorage()._listeningVolumeAdjustment = newValue}
   }
+
+  /// True if the user is currently sharing their screen.
+  public var screenSharing: Bool {
+    get {_storage._screenSharing ?? false}
+    set {_uniqueStorage()._screenSharing = newValue}
+  }
+  /// Returns true if `screenSharing` has been explicitly set.
+  public var hasScreenSharing: Bool {_storage._screenSharing != nil}
+  /// Clears the value of `screenSharing`. Subsequent reads from it will return its default value.
+  public mutating func clearScreenSharing() {_uniqueStorage()._screenSharing = nil}
+
+  /// True if the user's client implements chat file transfers
+  /// (FileTransferControl / FileData messages). The server uses this to
+  /// skip clients that cannot receive them.
+  public var fileTransferCapable: Bool {
+    get {_storage._fileTransferCapable ?? false}
+    set {_uniqueStorage()._fileTransferCapable = newValue}
+  }
+  /// Returns true if `fileTransferCapable` has been explicitly set.
+  public var hasFileTransferCapable: Bool {_storage._fileTransferCapable != nil}
+  /// Clears the value of `fileTransferCapable`. Subsequent reads from it will return its default value.
+  public mutating func clearFileTransferCapable() {_uniqueStorage()._fileTransferCapable = nil}
+
+  /// Can confirm authenticated receipt after file verification (relay version 1).
+  public var fileTransferDeliveryReceipts: Bool {
+    get {_storage._fileTransferDeliveryReceipts ?? false}
+    set {_uniqueStorage()._fileTransferDeliveryReceipts = newValue}
+  }
+  /// Returns true if `fileTransferDeliveryReceipts` has been explicitly set.
+  public var hasFileTransferDeliveryReceipts: Bool {_storage._fileTransferDeliveryReceipts != nil}
+  /// Clears the value of `fileTransferDeliveryReceipts`. Subsequent reads from it will return its default value.
+  public mutating func clearFileTransferDeliveryReceipts() {_uniqueStorage()._fileTransferDeliveryReceipts = nil}
+
+  /// Video relay v2. Private, self-only preferences, never forwarded.
+  /// Omit both to keep the current preference. Send receive_video=false
+  /// to stop, true to receive all current and future channel shares.
+  public var receiveVideo: Bool {
+    get {_storage._receiveVideo ?? false}
+    set {_uniqueStorage()._receiveVideo = newValue}
+  }
+  /// Returns true if `receiveVideo` has been explicitly set.
+  public var hasReceiveVideo: Bool {_storage._receiveVideo != nil}
+  /// Clears the value of `receiveVideo`. Subsequent reads from it will return its default value.
+  public mutating func clearReceiveVideo() {_uniqueStorage()._receiveVideo = nil}
+
+  /// With receive_video=true, select only this user's current share.
+  /// An invalid, stopped or out-of-channel selection receives nothing.
+  public var videoSourceSession: UInt32 {
+    get {_storage._videoSourceSession ?? 0}
+    set {_uniqueStorage()._videoSourceSession = newValue}
+  }
+  /// Returns true if `videoSourceSession` has been explicitly set.
+  public var hasVideoSourceSession: Bool {_storage._videoSourceSession != nil}
+  /// Clears the value of `videoSourceSession`. Subsequent reads from it will return its default value.
+  public mutating func clearVideoSourceSession() {_uniqueStorage()._videoSourceSession = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -2307,6 +2374,57 @@ public nonisolated struct MumbleProto_ServerConfig: Sendable {
   /// Clears the value of `maxUsers`. Subsequent reads from it will return its default value.
   public mutating func clearMaxUsers() {self._maxUsers = nil}
 
+  /// The maximum file size (in bytes) accepted for chat file transfers.
+  public var maxFileTransferSize: UInt64 {
+    get {_maxFileTransferSize ?? 0}
+    set {_maxFileTransferSize = newValue}
+  }
+  /// Returns true if `maxFileTransferSize` has been explicitly set.
+  public var hasMaxFileTransferSize: Bool {self._maxFileTransferSize != nil}
+  /// Clears the value of `maxFileTransferSize`. Subsequent reads from it will return its default value.
+  public mutating func clearMaxFileTransferSize() {self._maxFileTransferSize = nil}
+
+  /// Version 1: recipient-only chunks, explicit relay refusals and delivery receipts.
+  public var fileTransferRelayVersion: UInt32 {
+    get {_fileTransferRelayVersion ?? 0}
+    set {_fileTransferRelayVersion = newValue}
+  }
+  /// Returns true if `fileTransferRelayVersion` has been explicitly set.
+  public var hasFileTransferRelayVersion: Bool {self._fileTransferRelayVersion != nil}
+  /// Clears the value of `fileTransferRelayVersion`. Subsequent reads from it will return its default value.
+  public mutating func clearFileTransferRelayVersion() {self._fileTransferRelayVersion = nil}
+
+  /// Ciphertext upload/aggregate egress budgets, in bytes per second; zero = unlimited.
+  public var fileTransferRate: UInt64 {
+    get {_fileTransferRate ?? 0}
+    set {_fileTransferRate = newValue}
+  }
+  /// Returns true if `fileTransferRate` has been explicitly set.
+  public var hasFileTransferRate: Bool {self._fileTransferRate != nil}
+  /// Clears the value of `fileTransferRate`. Subsequent reads from it will return its default value.
+  public mutating func clearFileTransferRate() {self._fileTransferRate = nil}
+
+  public var fileTransferAggregateRate: UInt64 {
+    get {_fileTransferAggregateRate ?? 0}
+    set {_fileTransferAggregateRate = newValue}
+  }
+  /// Returns true if `fileTransferAggregateRate` has been explicitly set.
+  public var hasFileTransferAggregateRate: Bool {self._fileTransferAggregateRate != nil}
+  /// Clears the value of `fileTransferAggregateRate`. Subsequent reads from it will return its default value.
+  public mutating func clearFileTransferAggregateRate() {self._fileTransferAggregateRate = nil}
+
+  /// Version 1: protobuf UDP video relay. Absent on official servers.
+  /// Version 2 also honors Authenticate.receive_video and the private
+  /// UserState.receive_video and video_source_session preferences.
+  public var videoRelayVersion: UInt32 {
+    get {_videoRelayVersion ?? 0}
+    set {_videoRelayVersion = newValue}
+  }
+  /// Returns true if `videoRelayVersion` has been explicitly set.
+  public var hasVideoRelayVersion: Bool {self._videoRelayVersion != nil}
+  /// Clears the value of `videoRelayVersion`. Subsequent reads from it will return its default value.
+  public mutating func clearVideoRelayVersion() {self._videoRelayVersion = nil}
+
   /// Whether using Mumble's recording feature is allowed on the server
   public var recordingAllowed: Bool {
     get {_recordingAllowed ?? false}
@@ -2327,6 +2445,11 @@ public nonisolated struct MumbleProto_ServerConfig: Sendable {
   fileprivate var _messageLength: UInt32? = nil
   fileprivate var _imageMessageLength: UInt32? = nil
   fileprivate var _maxUsers: UInt32? = nil
+  fileprivate var _maxFileTransferSize: UInt64? = nil
+  fileprivate var _fileTransferRelayVersion: UInt32? = nil
+  fileprivate var _fileTransferRate: UInt64? = nil
+  fileprivate var _fileTransferAggregateRate: UInt64? = nil
+  fileprivate var _videoRelayVersion: UInt32? = nil
   fileprivate var _recordingAllowed: Bool? = nil
 }
 
@@ -2438,6 +2561,150 @@ public nonisolated struct MumbleProto_PluginDataTransmission: Sendable {
   fileprivate var _dataID: String? = nil
 }
 
+/// Chat file transfer: opaque, pairwise control records (handshake frames
+/// and post-handshake AEAD control messages). The server routes each record
+/// to the targeted sessions only and never inspects or stores it. See
+/// PROTOCOL.md in the repository root.
+public nonisolated struct MumbleProto_FileTransferControl: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The session ID of the client this record was sent from. Set by the
+  /// server; client-supplied values are ignored.
+  public var actor: UInt32 {
+    get {_actor ?? 0}
+    set {_actor = newValue}
+  }
+  /// Returns true if `actor` has been explicitly set.
+  public var hasActor: Bool {self._actor != nil}
+  /// Clears the value of `actor`. Subsequent reads from it will return its default value.
+  public mutating func clearActor() {self._actor = nil}
+
+  /// The session IDs of the users this record is routed to.
+  public var targetSession: [UInt32] = []
+
+  /// Opaque control payload (handshake frame or AEAD control record).
+  public var payload: Data {
+    get {_payload ?? Data()}
+    set {_payload = newValue}
+  }
+  /// Returns true if `payload` has been explicitly set.
+  public var hasPayload: Bool {self._payload != nil}
+  /// Clears the value of `payload`. Subsequent reads from it will return its default value.
+  public mutating func clearPayload() {self._payload = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _actor: UInt32? = nil
+  fileprivate var _payload: Data? = nil
+}
+
+/// Chat file transfer: one encrypted chunk, relayed only to explicit recipients.
+public nonisolated struct MumbleProto_FileData: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The session ID of the client this chunk was sent from. Set by the
+  /// server.
+  public var actor: UInt32 {
+    get {_actor ?? 0}
+    set {_actor = newValue}
+  }
+  /// Returns true if `actor` has been explicitly set.
+  public var hasActor: Bool {self._actor != nil}
+  /// Clears the value of `actor`. Subsequent reads from it will return its default value.
+  public mutating func clearActor() {self._actor = nil}
+
+  /// 16 random bytes chosen by the sender identifying the transfer.
+  public var transferID: Data {
+    get {_transferID ?? Data()}
+    set {_transferID = newValue}
+  }
+  /// Returns true if `transferID` has been explicitly set.
+  public var hasTransferID: Bool {self._transferID != nil}
+  /// Clears the value of `transferID`. Subsequent reads from it will return its default value.
+  public mutating func clearTransferID() {self._transferID = nil}
+
+  /// Zero-based index of this chunk.
+  public var chunkIndex: UInt64 {
+    get {_chunkIndex ?? 0}
+    set {_chunkIndex = newValue}
+  }
+  /// Returns true if `chunkIndex` has been explicitly set.
+  public var hasChunkIndex: Bool {self._chunkIndex != nil}
+  /// Clears the value of `chunkIndex`. Subsequent reads from it will return its default value.
+  public mutating func clearChunkIndex() {self._chunkIndex = nil}
+
+  /// Total number of chunks (hint only; the signed manifest is authoritative).
+  public var chunkCount: UInt64 {
+    get {_chunkCount ?? 0}
+    set {_chunkCount = newValue}
+  }
+  /// Returns true if `chunkCount` has been explicitly set.
+  public var hasChunkCount: Bool {self._chunkCount != nil}
+  /// Clears the value of `chunkCount`. Subsequent reads from it will return its default value.
+  public mutating func clearChunkCount() {self._chunkCount = nil}
+
+  /// AEAD ciphertext including the 16-byte authentication tag.
+  public var data: Data {
+    get {_data ?? Data()}
+    set {_data = newValue}
+  }
+  /// Returns true if `data` has been explicitly set.
+  public var hasData: Bool {self._data != nil}
+  /// Clears the value of `data`. Subsequent reads from it will return its default value.
+  public mutating func clearData() {self._data = nil}
+
+  /// Required for relay version 1; empty targets never broadcast.
+  public var targetSession: [UInt32] = []
+
+  /// Server-only refusal to the authenticated sender. Clients cannot set this.
+  public var relayError: String {
+    get {_relayError ?? String()}
+    set {_relayError = newValue}
+  }
+  /// Returns true if `relayError` has been explicitly set.
+  public var hasRelayError: Bool {self._relayError != nil}
+  /// Clears the value of `relayError`. Subsequent reads from it will return its default value.
+  public mutating func clearRelayError() {self._relayError = nil}
+
+  /// Server-only admission response. Retry means no recipient received this chunk.
+  public var relayRetryAfterMs: UInt32 {
+    get {_relayRetryAfterMs ?? 0}
+    set {_relayRetryAfterMs = newValue}
+  }
+  /// Returns true if `relayRetryAfterMs` has been explicitly set.
+  public var hasRelayRetryAfterMs: Bool {self._relayRetryAfterMs != nil}
+  /// Clears the value of `relayRetryAfterMs`. Subsequent reads from it will return its default value.
+  public mutating func clearRelayRetryAfterMs() {self._relayRetryAfterMs = nil}
+
+  public var relayAccepted: Bool {
+    get {_relayAccepted ?? false}
+    set {_relayAccepted = newValue}
+  }
+  /// Returns true if `relayAccepted` has been explicitly set.
+  public var hasRelayAccepted: Bool {self._relayAccepted != nil}
+  /// Clears the value of `relayAccepted`. Subsequent reads from it will return its default value.
+  public mutating func clearRelayAccepted() {self._relayAccepted = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _actor: UInt32? = nil
+  fileprivate var _transferID: Data? = nil
+  fileprivate var _chunkIndex: UInt64? = nil
+  fileprivate var _chunkCount: UInt64? = nil
+  fileprivate var _data: Data? = nil
+  fileprivate var _relayError: String? = nil
+  fileprivate var _relayRetryAfterMs: UInt32? = nil
+  fileprivate var _relayAccepted: Bool? = nil
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate nonisolated let _protobuf_package = "MumbleProto"
@@ -2537,7 +2804,7 @@ nonisolated extension MumbleProto_UDPTunnel: SwiftProtobuf.Message, SwiftProtobu
 
 nonisolated extension MumbleProto_Authenticate: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Authenticate"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}username\0\u{1}password\0\u{1}tokens\0\u{3}celt_versions\0\u{1}opus\0\u{3}client_type\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}username\0\u{1}password\0\u{1}tokens\0\u{3}celt_versions\0\u{1}opus\0\u{3}client_type\0\u{3}receive_video\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2551,6 +2818,7 @@ nonisolated extension MumbleProto_Authenticate: SwiftProtobuf.Message, SwiftProt
       case 4: try { try decoder.decodeRepeatedInt32Field(value: &self.celtVersions) }()
       case 5: try { try decoder.decodeSingularBoolField(value: &self._opus) }()
       case 6: try { try decoder.decodeSingularInt32Field(value: &self._clientType) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self._receiveVideo) }()
       default: break
       }
     }
@@ -2579,6 +2847,9 @@ nonisolated extension MumbleProto_Authenticate: SwiftProtobuf.Message, SwiftProt
     try { if let v = self._clientType {
       try visitor.visitSingularInt32Field(value: v, fieldNumber: 6)
     } }()
+    try { if let v = self._receiveVideo {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 7)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2589,6 +2860,7 @@ nonisolated extension MumbleProto_Authenticate: SwiftProtobuf.Message, SwiftProt
     if lhs.celtVersions != rhs.celtVersions {return false}
     if lhs._opus != rhs._opus {return false}
     if lhs._clientType != rhs._clientType {return false}
+    if lhs._receiveVideo != rhs._receiveVideo {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2969,7 +3241,7 @@ nonisolated extension MumbleProto_UserRemove: SwiftProtobuf.Message, SwiftProtob
 
 nonisolated extension MumbleProto_UserState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UserState"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}session\0\u{1}actor\0\u{1}name\0\u{3}user_id\0\u{3}channel_id\0\u{1}mute\0\u{1}deaf\0\u{1}suppress\0\u{3}self_mute\0\u{3}self_deaf\0\u{1}texture\0\u{3}plugin_context\0\u{3}plugin_identity\0\u{1}comment\0\u{1}hash\0\u{3}comment_hash\0\u{3}texture_hash\0\u{3}priority_speaker\0\u{1}recording\0\u{3}temporary_access_tokens\0\u{3}listening_channel_add\0\u{3}listening_channel_remove\0\u{3}listening_volume_adjustment\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}session\0\u{1}actor\0\u{1}name\0\u{3}user_id\0\u{3}channel_id\0\u{1}mute\0\u{1}deaf\0\u{1}suppress\0\u{3}self_mute\0\u{3}self_deaf\0\u{1}texture\0\u{3}plugin_context\0\u{3}plugin_identity\0\u{1}comment\0\u{1}hash\0\u{3}comment_hash\0\u{3}texture_hash\0\u{3}priority_speaker\0\u{1}recording\0\u{3}temporary_access_tokens\0\u{3}listening_channel_add\0\u{3}listening_channel_remove\0\u{3}listening_volume_adjustment\0\u{3}screen_sharing\0\u{3}file_transfer_capable\0\u{3}file_transfer_delivery_receipts\0\u{3}receive_video\0\u{3}video_source_session\0")
 
   fileprivate class _StorageClass {
     var _session: UInt32? = nil
@@ -2995,6 +3267,11 @@ nonisolated extension MumbleProto_UserState: SwiftProtobuf.Message, SwiftProtobu
     var _listeningChannelAdd: [UInt32] = []
     var _listeningChannelRemove: [UInt32] = []
     var _listeningVolumeAdjustment: [MumbleProto_UserState.VolumeAdjustment] = []
+    var _screenSharing: Bool? = nil
+    var _fileTransferCapable: Bool? = nil
+    var _fileTransferDeliveryReceipts: Bool? = nil
+    var _receiveVideo: Bool? = nil
+    var _videoSourceSession: UInt32? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -3028,6 +3305,11 @@ nonisolated extension MumbleProto_UserState: SwiftProtobuf.Message, SwiftProtobu
       _listeningChannelAdd = source._listeningChannelAdd
       _listeningChannelRemove = source._listeningChannelRemove
       _listeningVolumeAdjustment = source._listeningVolumeAdjustment
+      _screenSharing = source._screenSharing
+      _fileTransferCapable = source._fileTransferCapable
+      _fileTransferDeliveryReceipts = source._fileTransferDeliveryReceipts
+      _receiveVideo = source._receiveVideo
+      _videoSourceSession = source._videoSourceSession
     }
   }
 
@@ -3069,6 +3351,11 @@ nonisolated extension MumbleProto_UserState: SwiftProtobuf.Message, SwiftProtobu
         case 21: try { try decoder.decodeRepeatedUInt32Field(value: &_storage._listeningChannelAdd) }()
         case 22: try { try decoder.decodeRepeatedUInt32Field(value: &_storage._listeningChannelRemove) }()
         case 23: try { try decoder.decodeRepeatedMessageField(value: &_storage._listeningVolumeAdjustment) }()
+        case 24: try { try decoder.decodeSingularBoolField(value: &_storage._screenSharing) }()
+        case 25: try { try decoder.decodeSingularBoolField(value: &_storage._fileTransferCapable) }()
+        case 26: try { try decoder.decodeSingularBoolField(value: &_storage._fileTransferDeliveryReceipts) }()
+        case 27: try { try decoder.decodeSingularBoolField(value: &_storage._receiveVideo) }()
+        case 28: try { try decoder.decodeSingularUInt32Field(value: &_storage._videoSourceSession) }()
         default: break
         }
       }
@@ -3150,6 +3437,21 @@ nonisolated extension MumbleProto_UserState: SwiftProtobuf.Message, SwiftProtobu
       if !_storage._listeningVolumeAdjustment.isEmpty {
         try visitor.visitRepeatedMessageField(value: _storage._listeningVolumeAdjustment, fieldNumber: 23)
       }
+      try { if let v = _storage._screenSharing {
+        try visitor.visitSingularBoolField(value: v, fieldNumber: 24)
+      } }()
+      try { if let v = _storage._fileTransferCapable {
+        try visitor.visitSingularBoolField(value: v, fieldNumber: 25)
+      } }()
+      try { if let v = _storage._fileTransferDeliveryReceipts {
+        try visitor.visitSingularBoolField(value: v, fieldNumber: 26)
+      } }()
+      try { if let v = _storage._receiveVideo {
+        try visitor.visitSingularBoolField(value: v, fieldNumber: 27)
+      } }()
+      try { if let v = _storage._videoSourceSession {
+        try visitor.visitSingularUInt32Field(value: v, fieldNumber: 28)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -3182,6 +3484,11 @@ nonisolated extension MumbleProto_UserState: SwiftProtobuf.Message, SwiftProtobu
         if _storage._listeningChannelAdd != rhs_storage._listeningChannelAdd {return false}
         if _storage._listeningChannelRemove != rhs_storage._listeningChannelRemove {return false}
         if _storage._listeningVolumeAdjustment != rhs_storage._listeningVolumeAdjustment {return false}
+        if _storage._screenSharing != rhs_storage._screenSharing {return false}
+        if _storage._fileTransferCapable != rhs_storage._fileTransferCapable {return false}
+        if _storage._fileTransferDeliveryReceipts != rhs_storage._fileTransferDeliveryReceipts {return false}
+        if _storage._receiveVideo != rhs_storage._receiveVideo {return false}
+        if _storage._videoSourceSession != rhs_storage._videoSourceSession {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -4469,7 +4776,7 @@ nonisolated extension MumbleProto_RequestBlob: SwiftProtobuf.Message, SwiftProto
 
 nonisolated extension MumbleProto_ServerConfig: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ServerConfig"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}max_bandwidth\0\u{3}welcome_text\0\u{3}allow_html\0\u{3}message_length\0\u{3}image_message_length\0\u{3}max_users\0\u{3}recording_allowed\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}max_bandwidth\0\u{3}welcome_text\0\u{3}allow_html\0\u{3}message_length\0\u{3}image_message_length\0\u{3}max_users\0\u{3}recording_allowed\0\u{3}max_file_transfer_size\0\u{3}file_transfer_relay_version\0\u{3}file_transfer_rate\0\u{3}file_transfer_aggregate_rate\0\u{3}video_relay_version\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4484,6 +4791,11 @@ nonisolated extension MumbleProto_ServerConfig: SwiftProtobuf.Message, SwiftProt
       case 5: try { try decoder.decodeSingularUInt32Field(value: &self._imageMessageLength) }()
       case 6: try { try decoder.decodeSingularUInt32Field(value: &self._maxUsers) }()
       case 7: try { try decoder.decodeSingularBoolField(value: &self._recordingAllowed) }()
+      case 8: try { try decoder.decodeSingularUInt64Field(value: &self._maxFileTransferSize) }()
+      case 9: try { try decoder.decodeSingularUInt32Field(value: &self._fileTransferRelayVersion) }()
+      case 10: try { try decoder.decodeSingularUInt64Field(value: &self._fileTransferRate) }()
+      case 11: try { try decoder.decodeSingularUInt64Field(value: &self._fileTransferAggregateRate) }()
+      case 12: try { try decoder.decodeSingularUInt32Field(value: &self._videoRelayVersion) }()
       default: break
       }
     }
@@ -4515,6 +4827,21 @@ nonisolated extension MumbleProto_ServerConfig: SwiftProtobuf.Message, SwiftProt
     try { if let v = self._recordingAllowed {
       try visitor.visitSingularBoolField(value: v, fieldNumber: 7)
     } }()
+    try { if let v = self._maxFileTransferSize {
+      try visitor.visitSingularUInt64Field(value: v, fieldNumber: 8)
+    } }()
+    try { if let v = self._fileTransferRelayVersion {
+      try visitor.visitSingularUInt32Field(value: v, fieldNumber: 9)
+    } }()
+    try { if let v = self._fileTransferRate {
+      try visitor.visitSingularUInt64Field(value: v, fieldNumber: 10)
+    } }()
+    try { if let v = self._fileTransferAggregateRate {
+      try visitor.visitSingularUInt64Field(value: v, fieldNumber: 11)
+    } }()
+    try { if let v = self._videoRelayVersion {
+      try visitor.visitSingularUInt32Field(value: v, fieldNumber: 12)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -4525,6 +4852,11 @@ nonisolated extension MumbleProto_ServerConfig: SwiftProtobuf.Message, SwiftProt
     if lhs._messageLength != rhs._messageLength {return false}
     if lhs._imageMessageLength != rhs._imageMessageLength {return false}
     if lhs._maxUsers != rhs._maxUsers {return false}
+    if lhs._maxFileTransferSize != rhs._maxFileTransferSize {return false}
+    if lhs._fileTransferRelayVersion != rhs._fileTransferRelayVersion {return false}
+    if lhs._fileTransferRate != rhs._fileTransferRate {return false}
+    if lhs._fileTransferAggregateRate != rhs._fileTransferAggregateRate {return false}
+    if lhs._videoRelayVersion != rhs._videoRelayVersion {return false}
     if lhs._recordingAllowed != rhs._recordingAllowed {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
@@ -4624,6 +4956,124 @@ nonisolated extension MumbleProto_PluginDataTransmission: SwiftProtobuf.Message,
     if lhs.receiverSessions != rhs.receiverSessions {return false}
     if lhs._data != rhs._data {return false}
     if lhs._dataID != rhs._dataID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension MumbleProto_FileTransferControl: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".FileTransferControl"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}actor\0\u{3}target_session\0\u{1}payload\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self._actor) }()
+      case 2: try { try decoder.decodeRepeatedUInt32Field(value: &self.targetSession) }()
+      case 3: try { try decoder.decodeSingularBytesField(value: &self._payload) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._actor {
+      try visitor.visitSingularUInt32Field(value: v, fieldNumber: 1)
+    } }()
+    if !self.targetSession.isEmpty {
+      try visitor.visitRepeatedUInt32Field(value: self.targetSession, fieldNumber: 2)
+    }
+    try { if let v = self._payload {
+      try visitor.visitSingularBytesField(value: v, fieldNumber: 3)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: MumbleProto_FileTransferControl, rhs: MumbleProto_FileTransferControl) -> Bool {
+    if lhs._actor != rhs._actor {return false}
+    if lhs.targetSession != rhs.targetSession {return false}
+    if lhs._payload != rhs._payload {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension MumbleProto_FileData: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".FileData"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}actor\0\u{3}transfer_id\0\u{3}chunk_index\0\u{3}chunk_count\0\u{1}data\0\u{3}target_session\0\u{3}relay_error\0\u{3}relay_retry_after_ms\0\u{3}relay_accepted\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self._actor) }()
+      case 2: try { try decoder.decodeSingularBytesField(value: &self._transferID) }()
+      case 3: try { try decoder.decodeSingularUInt64Field(value: &self._chunkIndex) }()
+      case 4: try { try decoder.decodeSingularUInt64Field(value: &self._chunkCount) }()
+      case 5: try { try decoder.decodeSingularBytesField(value: &self._data) }()
+      case 6: try { try decoder.decodeRepeatedUInt32Field(value: &self.targetSession) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self._relayError) }()
+      case 8: try { try decoder.decodeSingularUInt32Field(value: &self._relayRetryAfterMs) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self._relayAccepted) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._actor {
+      try visitor.visitSingularUInt32Field(value: v, fieldNumber: 1)
+    } }()
+    try { if let v = self._transferID {
+      try visitor.visitSingularBytesField(value: v, fieldNumber: 2)
+    } }()
+    try { if let v = self._chunkIndex {
+      try visitor.visitSingularUInt64Field(value: v, fieldNumber: 3)
+    } }()
+    try { if let v = self._chunkCount {
+      try visitor.visitSingularUInt64Field(value: v, fieldNumber: 4)
+    } }()
+    try { if let v = self._data {
+      try visitor.visitSingularBytesField(value: v, fieldNumber: 5)
+    } }()
+    if !self.targetSession.isEmpty {
+      try visitor.visitRepeatedUInt32Field(value: self.targetSession, fieldNumber: 6)
+    }
+    try { if let v = self._relayError {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 7)
+    } }()
+    try { if let v = self._relayRetryAfterMs {
+      try visitor.visitSingularUInt32Field(value: v, fieldNumber: 8)
+    } }()
+    try { if let v = self._relayAccepted {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 9)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: MumbleProto_FileData, rhs: MumbleProto_FileData) -> Bool {
+    if lhs._actor != rhs._actor {return false}
+    if lhs._transferID != rhs._transferID {return false}
+    if lhs._chunkIndex != rhs._chunkIndex {return false}
+    if lhs._chunkCount != rhs._chunkCount {return false}
+    if lhs._data != rhs._data {return false}
+    if lhs.targetSession != rhs.targetSession {return false}
+    if lhs._relayError != rhs._relayError {return false}
+    if lhs._relayRetryAfterMs != rhs._relayRetryAfterMs {return false}
+    if lhs._relayAccepted != rhs._relayAccepted {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

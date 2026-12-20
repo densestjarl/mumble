@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
-# Generates Sources/MumbleProto/*.pb.swift from Proto/*.proto.
-# Requirement: protoc in PATH. protoc-gen-swift is built from this
-# package's swift-protobuf dependency.
+# Regenerate the public Swift bindings from the desktop and server schemas.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-swift build -c release --product protoc-gen-swift >/dev/null
-PLUGIN="$(swift build -c release --show-bin-path)/protoc-gen-swift"
+plugin="${PROTOC_GEN_SWIFT:-}"
+if [[ -z "$plugin" ]]; then
+    swift build -c release --force-resolved-versions --product protoc-gen-swift
+    plugin="$(swift build -c release --show-bin-path)/protoc-gen-swift"
+fi
 
 protoc \
-  --plugin=protoc-gen-swift="$PLUGIN" \
-  --swift_opt=Visibility=Public \
-  --swift_out=Sources/MumbleProto \
-  --proto_path=Proto \
-  Proto/Mumble.proto Proto/MumbleUDP.proto
+    --plugin=protoc-gen-swift="$plugin" \
+    --swift_opt=Visibility=Public \
+    --swift_out=Sources/MumbleProto \
+    --proto_path=../../src \
+    Mumble.proto MumbleUDP.proto
 
-echo "Generated: $(ls Sources/MumbleProto/*.pb.swift | tr '\n' ' ')"
+# Protoc copies trailing spaces from the schema's comments into Swift.
+for source in Sources/MumbleProto/{Mumble,MumbleUDP}.pb.swift; do
+    sed 's/[[:blank:]]*$//' "$source" > "$source.clean"
+    mv "$source.clean" "$source"
+done

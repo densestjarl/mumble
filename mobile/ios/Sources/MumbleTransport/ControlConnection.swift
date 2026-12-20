@@ -54,7 +54,8 @@ public actor ControlConnection {
         username: String,
         password: String? = nil,
         tokens: [String] = [],
-        version: MumbleProto_Version
+        version: MumbleProto_Version,
+        receiveVideo: Bool? = nil
     ) async throws {
         try await send(.version(version))
         var auth = MumbleProto_Authenticate()
@@ -62,6 +63,7 @@ public actor ControlConnection {
         if let password { auth.password = password }
         auth.tokens = tokens
         auth.opus = true
+        if let receiveVideo { auth.receiveVideo = receiveVideo }
         try await send(.authenticate(auth))
     }
 

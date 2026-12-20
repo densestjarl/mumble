@@ -23,6 +23,7 @@ public struct ServerState: Sendable, Equatable {
 
     // A new membership gets a new generation even when an ID and name are reused.
     private var nextGeneration: UInt64 = 0
+    private(set) var videoChannelGeneration: UInt64 = 0
     private(set) var userGenerations: [UInt32: UInt64] = [:]
     private(set) var channelGenerations: [UInt32: UInt64] = [:]
 
@@ -188,6 +189,7 @@ public struct ServerState: Sendable, Equatable {
         if m.hasMaxBandwidth { configuration.maxBandwidth = m.maxBandwidth }
         if m.hasWelcomeText { configuration.welcomeText = m.welcomeText }
         if m.hasAllowHtml { configuration.allowHTML = m.allowHtml }
+        if m.hasVideoRelayVersion { configuration.videoRelayVersion = m.videoRelayVersion }
         if m.hasMessageLength { configuration.messageLength = m.messageLength }
         if m.hasImageMessageLength { configuration.imageMessageLength = m.imageMessageLength }
         if m.hasMaxUsers { configuration.maxUsers = m.maxUsers }
@@ -354,6 +356,13 @@ public struct ServerState: Sendable, Equatable {
             user.channelID = m.channelID
         }
 
+        if m.hasScreenSharing && m.screenSharing != user.isScreenSharing {
+            user.videoShareID = m.screenSharing ? UUID() : nil
+        }
+        if user.isScreenSharing && (moved != nil || user.name != before.name
+            || user.certificateHash != before.certificateHash || user.userID != before.userID) {
+            user.videoShareID = UUID()
+        }
         users[session] = user
         let isNew = events.contains(.userJoined(session))
         if isNew || user.name != before.name || user.certificateHash != before.certificateHash || user.userID != before.userID {
@@ -361,6 +370,8 @@ public struct ServerState: Sendable, Equatable {
             userGenerations[session] = nextGeneration
         }
         if let moved, !isNew {
+            // A delayed Watch tap must not survive a move out and back.
+            if session == ownSession { videoChannelGeneration += 1 }
             events.append(.userMoved(session, from: moved.from, to: moved.to, actor: actor))
         }
         var withoutMove = user

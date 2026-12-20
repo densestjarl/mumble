@@ -60,6 +60,7 @@ public actor VoiceChannel {
     private var udpPacketsReceived = 0
     private var tunnelPacketsReceived = 0
     private var closed = false
+    private var video: (token: UUID, assembler: VideoAssembler, frames: AsyncStream<VideoFrame>.Continuation)?
 
     /// After this long without a UDP ping response, voice is tunneled.
     public let udpTimeout: Duration
@@ -146,8 +147,35 @@ public actor VoiceChannel {
         return ping
     }
 
+    // MARK: Selected video share
+
+    func selectVideo(session: UInt32, token: UUID, frames: AsyncStream<VideoFrame>.Continuation) {
+        guard !closed else { frames.finish(); return }
+        video?.frames.finish()
+        video = (token, VideoAssembler(session: session), frames)
+    }
+
+    func stopVideo(token: UUID) {
+        guard video?.token == token else { return }
+        video?.frames.finish()
+        video = nil
+    }
+
+    private func handleVideo(_ bytes: [UInt8], path: VoicePath, now: ContinuousClock.Instant) -> Bool {
+        // Legacy packet headers can also begin with 2. Only use the fork's
+        // video type byte after negotiating the protobuf UDP format.
+        guard codec.format == .protobuf, bytes.first == 2 else { return false }
+        guard let video, bytes.count <= 1500,
+              let part = try? MumbleUDP_Video(serializedBytes: Data(bytes.dropFirst())) else { return true }
+        if let frame = video.assembler.ingest(part, path: path, now: now) {
+            video.frames.yield(frame)
+        }
+        return true
+    }
+
     /// Tunneled voice packet from the TCP connection (unencrypted).
     public func handleTunnel(_ bytes: [UInt8]) {
+        guard !closed, !handleVideo(bytes, path: .tunnel, now: .now) else { return }
         guard case .audio(let packet)? = codec.decode(bytes) else { return }
         tunnelPacketsReceived += 1
         audioContinuation.yield(packet)
@@ -193,6 +221,7 @@ public actor VoiceChannel {
             }
             return
         }
+        guard !handleVideo(plain, path: .udp, now: now) else { return }
         switch codec.decode(plain) {
         case .ping(let ping)?:
             lastUDPPingReply = now
@@ -227,6 +256,8 @@ public actor VoiceChannel {
     public func close() async {
         guard !closed else { return }
         closed = true
+        video?.frames.finish()
+        video = nil
         readerTask?.cancel()
         await datagram?.close()
         audioContinuation.finish()
