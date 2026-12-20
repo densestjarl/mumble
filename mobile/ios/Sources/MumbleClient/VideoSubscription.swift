@@ -90,15 +90,19 @@ extension MumbleClient {
     }
 
     public func stopWatching(_ token: UUID) async {
-        guard let selected = selectedVideo, selected.token == token else { return }
-        if let stopping = selected.stopping {
-            await stopping.value
-            return
-        }
+        await beginVideoStop(token)?.value
+    }
+
+    /// Reserve the stop immediately. The inbound control loop must be free
+    /// to read a subsequent kick, ping or channel change while writes stall.
+    @discardableResult
+    private func beginVideoStop(_ token: UUID) -> Task<Void, Never>? {
+        guard let selected = selectedVideo, selected.token == token else { return nil }
+        if let stopping = selected.stopping { return stopping }
+        selected.activation.cancel()
         let stopping = Task {
-            selected.activation.cancel()
-            _ = await selected.activation.result
             await voice.stopVideo(token: token)
+            _ = await selected.activation.result
             // Version 1 servers could forward the private fields to peers.
             // Send the stop even if the enable write was cancelled in flight.
             guard selectedVideo?.token == token else { return }
@@ -111,7 +115,7 @@ extension MumbleClient {
             if selectedVideo?.token == token { selectedVideo = nil }
         }
         selectedVideo?.stopping = stopping
-        await stopping.value
+        return stopping
     }
 
     /// A closing connection cannot carry another preference. Do not wait
@@ -127,7 +131,7 @@ extension MumbleClient {
         guard let selected = selectedVideo else { return }
         let snapshot = await session.state
         if !selected.share.isCurrent(in: snapshot) || connectionState != .connected {
-            await stopWatching(selected.token)
+            beginVideoStop(selected.token)
         }
     }
 }

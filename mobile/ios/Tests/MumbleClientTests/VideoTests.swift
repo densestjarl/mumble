@@ -300,6 +300,36 @@ struct VideoTests {
         await client.disconnect()
     }
 
+    @Test(arguments: [false, true]) func removalWinsEvenWithStalledPreferences(stopIsStalled: Bool) async throws {
+        let transport = PausedVideoTransport()
+        let client = MumbleClient(controlTransport: transport, datagramTransport: nil,
+                                  configuration: .init(username: "Viewer", pingTimeout: nil))
+        let share = try await login(client, transport: transport.base, version: 2)
+        await transport.hold(!stopIsStalled)
+        let activation = Task { try await client.watch(share) }
+        if stopIsStalled {
+            _ = try await activation.value
+            var end = MumbleProto_UserState()
+            end.session = share.session
+            end.screenSharing = false
+            await transport.base.deliver(try ControlMessage.userState(end).encoded())
+        }
+        try await transport.waitUntilHeld()
+        var remove = MumbleProto_UserRemove()
+        remove.session = 1
+        remove.reason = "Test removal"
+        remove.ban = true
+        await transport.base.deliver(try ControlMessage.userRemove(remove).encoded())
+        let deadline = ContinuousClock.now + .seconds(2)
+        while await client.disconnectCause == nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await client.disconnectCause == .removed(reason: "Test removal", banned: true))
+        await transport.release()
+        _ = await activation.result
+        await client.disconnect()
+    }
+
     @Test func shareEndingDuringActivationSendsFinalStop() async throws {
         let transport = PausedVideoTransport()
         let client = MumbleClient(controlTransport: transport, datagramTransport: nil,
@@ -317,6 +347,13 @@ struct VideoTests {
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(await client.selectedVideo?.stopping != nil)
+        var update = MumbleProto_ServerConfig()
+        update.maxBandwidth = 123456
+        await transport.base.deliver(try ControlMessage.serverConfig(update).encoded())
+        while await client.session.state.configuration.maxBandwidth != 123456 && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await client.session.state.configuration.maxBandwidth == 123456)
         await transport.release()
         await #expect(throws: VideoSubscriptionError.unavailable) { _ = try await activation.value }
         #expect(await transport.preferences == [true, false])
