@@ -102,10 +102,9 @@ private struct LiveShare: View {
         // A dropped subscription request or undecodable stream should
         // never leave an unattended phone downloading indefinitely.
         let watchdog = Task {
-            var monitor = VideoDisplayMonitor()
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
-                switch monitor.update(displaying: view.isDisplaying) {
+                switch view.monitor.update(displaying: view.isDisplaying) {
                 case .displaying: waiting = false
                 case .waiting: waiting = true
                 case .timedOut:
@@ -128,13 +127,17 @@ private struct LiveShare: View {
                 samples = VideoSamples()
                 waiting = true
             }
-            guard let sample = await stream.convert(frame), !Task.isCancelled else { continue }
+            guard let sample = await stream.convert(frame), !Task.isCancelled else {
+                view.monitor.rejected()
+                continue
+            }
             guard renderer.isReadyForMoreMediaData, let buffer = samples.make(sample) else {
+                view.monitor.rejected()
                 // Do not decode a predicted frame against a lost reference.
                 await stream.reset()
                 continue
             }
-            renderer.enqueue(buffer)
+            view.enqueue(buffer)
             if waiting && view.isDisplaying { waiting = false }
         }
     }
@@ -144,12 +147,24 @@ private final class VideoSurface: UIView {
     override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
     var display: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
 
+    var monitor = VideoDisplayMonitor()
+    private var hasSample = false
+
     var isDisplaying: Bool {
+        let renderer = display.sampleBufferRenderer
+        guard hasSample, renderer.status != .failed, !renderer.requiresFlushToResumeDecoding else { return false }
         if #available(iOS 17.4, *) { return display.isReadyForDisplay }
-        return display.sampleBufferRenderer.status == .rendering
+        return renderer.status == .rendering
+    }
+
+    func enqueue(_ buffer: CMSampleBuffer) {
+        display.sampleBufferRenderer.enqueue(buffer)
+        hasSample = true
+        monitor.enqueued()
     }
 
     func clear() {
+        hasSample = false
         display.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
     }
 }
