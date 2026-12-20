@@ -148,6 +148,9 @@ The objects are:
 - `ServerUser->bDeaf`
 - `ServerUser->bSelfDeaf`
 - `ServerUser->bScreenSharing`
+- `ServerUser->bReceiveVideo`
+- `ServerUser->m_selectedVideoStream`
+- `ServerUser->m_videoStream`
 - `ServerUser->ssContext`
 - `ServerUser->cChannel`
 - `ServerUser->qmTargets`

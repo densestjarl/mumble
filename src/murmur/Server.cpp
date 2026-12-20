@@ -1254,7 +1254,8 @@ void Server::processVideoMsg(ServerUser *u, const Mumble::Protocol::VideoData &v
 	const auto canReceiveVideo = [u](const User *p) {
 		const auto *receiver = static_cast< const ServerUser * >(p);
 		// Legacy UDP decoders interpret the protobuf type byte as an audio header.
-		return receiver != u && receiver->sState == ServerUser::Authenticated
+		return receiver != u && receiver->sState == ServerUser::Authenticated && receiver->bReceiveVideo
+			   && (receiver->m_selectedVideoStream.isNull() || receiver->m_selectedVideoStream == u->m_videoStream)
 			   && receiver->m_version >= Mumble::Protocol::PROTOBUF_INTRODUCTION_VERSION;
 	};
 
@@ -2286,11 +2287,23 @@ void Server::userEnterChannel(User *p, Channel *c, MumbleProto::UserState &mpus)
 
 	Channel *old = p->cChannel;
 
+	auto *user = static_cast< ServerUser * >(p);
+
+	const QUuid nextStream = user->bScreenSharing ? QUuid::createUuid() : QUuid();
+
 	{
 		QWriteLocker wl(&qrwlVoiceThread);
 		c->addUser(p);
 
-		bool mayspeak = ChanACL::hasPermission(static_cast< ServerUser * >(p), c, ChanACL::Speak, nullptr);
+		// A single-share request is scoped to both participants' channel
+		// membership. A channel deletion can already have cleared old.
+		if (!user->m_selectedVideoStream.isNull()) {
+			user->bReceiveVideo         = false;
+			user->m_selectedVideoStream = {};
+		}
+		user->m_videoStream = nextStream;
+
+		bool mayspeak = ChanACL::hasPermission(user, c, ChanACL::Speak, nullptr);
 		bool sup      = p->bSuppress;
 
 		if (mayspeak == sup) {
