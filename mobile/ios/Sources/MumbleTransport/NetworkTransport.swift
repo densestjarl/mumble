@@ -179,7 +179,10 @@ public final class NetworkTransport: ByteStreamTransport, @unchecked Sendable {
             }
             if isComplete {
                 self.incomingContinuation.finish()
-                return
+            } else if data?.isEmpty != false {
+                // A content boundary without application bytes has not
+                // satisfied the reader's outstanding request.
+                self.receiveNext()
             }
         }
     }
