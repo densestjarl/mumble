@@ -82,3 +82,11 @@ MUMBLE_FILE_PEER="$(realpath ../../build/tests/NobleFilePeer)" \
 ```
 
 The test peer uses anonymous pipes in place of the relay. It compares both representations of the safety number and runs the Qt file engine in both directions, with and without a password. A passing run requires identical file bytes and an authenticated delivery receipt. These tests skip the desktop peer when the environment variable is absent.
+
+### Storage and trust
+
+Noble Chat keeps a separate file identity and contact pins in the device-only Keychain while the phone is unlocked. A contact is identified by the server certificate and the exact username. Pin creation requires explicit verification of the authenticated identity. A changed key blocks the transfer. A reset removes only the pin shown to the user. If a pin is removed and re-created, approvals for the older pin expire.
+
+Sending reads one regular file twice. The second pass checks its contents against the first and stages encrypted chunks for retries. A receiver checks the signed sizes before accepting chunks, including while it is waiting for a password. Both directions use private, unlinked temporary files. Closing the app discards transfers that have not been saved.
+
+A delivery receipt means the app verified the complete file, including the signed Merkle root. It says nothing about whether the recipient saved or opened it. Saving rechecks all chunks, syncs the complete output and publishes it with an exclusive rename in the chosen folder. If the name already exists or the provider cannot publish safely, choose another folder. The encrypted copy remains available to retry while the transfer is open.
