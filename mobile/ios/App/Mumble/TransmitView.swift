@@ -53,7 +53,7 @@ private struct PushToTalkButton: View {
         let enabled = model.microphoneAvailable && !model.isSelfMuted
         ZStack {
             Circle()
-                .fill(model.isTransmitting ? Color.red : (isPTT && enabled ? Color.accentColor : Color.gray.opacity(0.4)))
+                .fill(model.isTransmitting ? Color.red : (isPTT && enabled ? Color("ActionFill") : Color.gray.opacity(0.4)))
             VStack(spacing: 4) {
                 Image(systemName: model.isTransmitting ? "waveform" : "mic.fill")
                     .font(.system(size: 34, weight: .semibold))
