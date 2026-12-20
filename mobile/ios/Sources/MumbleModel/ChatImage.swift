@@ -89,12 +89,17 @@ public struct ChatImage: Sendable {
     public static let maximumImportBytes = 32 * 1024 * 1024
 
     public static func readFile(_ url: URL) throws -> Data {
+        try Task.checkCancellation()
+        // A picker can return a URL with file attributes cached before
+        // the provider finished replacing or downloading its contents.
+        var url = url
+        url.removeAllCachedResourceValues()
         let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
         guard values.isRegularFile == true, let size = values.fileSize, size > 0 else { throw ChatMediaError.invalid }
         guard size <= maximumImportBytes else { throw ChatMediaError.tooLarge }
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }
-        guard let data = try file.read(upToCount: maximumImportBytes + 1), data.count == size else {
+        guard let data = try file.read(upToCount: size + 1), data.count == size else {
             throw ChatMediaError.invalid
         }
         return data
@@ -103,6 +108,7 @@ public struct ChatImage: Sendable {
     /// Photos are oriented, downsampled and re-encoded from pixels. Never
     /// copy source EXIF or GPS. Preserve animations and WebM byte-for-byte.
     public static func prepare(_ data: Data, for configuration: ServerConfiguration) throws -> ChatMedia {
+        try Task.checkCancellation()
         _ = try ChatMedia.validate(htmlBytes: 0, for: configuration)
         guard data.count <= maximumImportBytes else { throw ChatMediaError.tooLarge }
         if data.starts(with: [0x1a, 0x45, 0xdf, 0xa3]) || data.starts(with: "GIF".utf8) {
@@ -116,6 +122,7 @@ public struct ChatImage: Sendable {
             try Task.checkCancellation()
             let (image, _) = try thumbnail(source, index: 0, maxSide: size, pixelLimit: 50_000_000)
             for quality in [0.82, 0.55] {
+                try Task.checkCancellation()
                 let encoded = NSMutableData()
                 guard let destination = CGImageDestinationCreateWithData(
                     encoded, UTType.jpeg.identifier as CFString, 1, nil

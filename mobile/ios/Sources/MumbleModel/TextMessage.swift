@@ -155,6 +155,7 @@ public enum TextMessageFormatter {
         }
 
         while index < html.endIndex {
+            if embedded && Task.isCancelled { return "" }
             guard html[index] == "<" else {
                 let next = html[index...].firstIndex(of: "<") ?? html.endIndex
                 if skipDepth == 0 { appendText(html[index..<next]) }

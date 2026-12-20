@@ -65,7 +65,7 @@ public struct ChatMedia: Sendable, Equatable {
     }
 
     init?(source: String) {
-        guard source.utf8.count <= Self.maximumHTMLBytes,
+        guard !Task.isCancelled, source.utf8.count <= Self.maximumHTMLBytes,
               let comma = source.prefix(48).firstIndex(of: ",") else { return nil }
         let header = source[..<comma].lowercased()
         guard let kind = Kind.allCases.first(where: { header == "data:\($0.rawValue);base64" }),
@@ -73,7 +73,7 @@ public struct ChatMedia: Sendable, Equatable {
         // Qt wraps at 72 columns and percent-escapes +, / and =. Do not
         // ignore arbitrary invalid characters or decode a second time.
         let bytes = body.utf8.filter { $0 != 0x20 && $0 != 0x0a && $0 != 0x0d && $0 != 0x09 }
-        guard let data = Data(base64Encoded: Data(bytes)), let media = try? Self(kind: kind, data: data) else {
+        guard !Task.isCancelled, let data = Data(base64Encoded: Data(bytes)), let media = try? Self(kind: kind, data: data) else {
             return nil
         }
         self = media
@@ -87,7 +87,9 @@ public struct ChatMedia: Sendable, Equatable {
         let imageLimit = Int(configuration.imageMessageLength ?? 1_048_576)
         let limit = imageLimit == 0 ? Self.maximumHTMLBytes : min(Self.maximumHTMLBytes, imageLimit)
         let textLimit = Int(configuration.messageLength ?? 0)
-        guard htmlBytes <= limit, textLimit == 0 || textLimit >= "<document><img/></document>".utf8.count else {
+        // QXmlStreamWriter includes both its XML declaration and final newline.
+        let stripped = "<?xml version=\"1.0\"?><document><img/></document>\n"
+        guard htmlBytes <= limit, textLimit == 0 || textLimit >= stripped.utf8.count else {
             throw ChatMediaError.tooLarge
         }
 
@@ -95,12 +97,14 @@ public struct ChatMedia: Sendable, Equatable {
     }
 
     public func html(for configuration: ServerConfiguration) throws -> String {
+        try Task.checkCancellation()
         let limit = try Self.validate(htmlBytes: 0, for: configuration)
         var bytes = Array("<img src=\"data:\(kind.rawValue);base64,".utf8)
         let suffix = "\" />".utf8
         guard bytes.count + ((data.count + 2) / 3) * 4 + suffix.count <= limit else { throw ChatMediaError.tooLarge }
         bytes.reserveCapacity(min(limit, data.count * 3 / 2 + 64))
         for (i, byte) in data.base64EncodedData().enumerated() {
+            if i.isMultiple(of: 16_384) { try Task.checkCancellation() }
             if i > 0 && i.isMultiple(of: 72) { bytes.append(0x0a) }
             switch byte {
             case 43: bytes.append(contentsOf: "%2B".utf8)

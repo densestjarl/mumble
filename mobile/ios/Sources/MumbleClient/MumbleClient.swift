@@ -285,12 +285,17 @@ public actor MumbleClient {
                                    to: target, state: state)
     }
 
+    // Stay in the caller's task while running the encoder off the client actor.
+    private nonisolated func encode(_ media: ChatMedia, for configuration: ServerConfiguration) async throws -> String {
+        try media.html(for: configuration)
+    }
+
     /// A picker or encoder may finish after a participant has left. The
     /// original conversation, including its connection and membership, is
     /// rechecked after encoding and immediately before sending.
     public func sendMedia(_ media: ChatMedia, in conversation: Conversation) async throws -> ChatMessage {
         let configuration = await session.state.configuration
-        let html = try await Task.detached { try media.html(for: configuration) }.value
+        let html = try await encode(media, for: configuration)
         let state = await session.state
         try Task.checkCancellation()
         guard connectionState == .connected, conversation.canSend(in: state, connection: connectionID),
