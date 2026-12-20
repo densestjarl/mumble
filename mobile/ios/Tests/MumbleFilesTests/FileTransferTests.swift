@@ -152,6 +152,49 @@ private extension FileTransfers {
 
 @Suite("File transfer lifecycle", .serialized, .timeLimit(.minutes(1)))
 struct FileTransferTests {
+    @Test(arguments: ["approve", "expire", "invalid", "cancel"])
+    func compareWhileDesktopHoldsConfirmation(_ outcome: String) async throws {
+        let pair = try await Exchange()
+        let a = pair.sender
+        let b = pair.receiver
+        try await a.files.send(pair.url, to: a.peer)
+        _ = try await a.control(to: b)
+        #expect(try await a.state().phase == .handshaking)
+        _ = try await b.control(to: a)
+        _ = try await a.control(to: b)
+        let display = try await a.state()
+        guard case .comparing(let number) = display.phase,
+              case .verify(let remote) = try await b.state().phase,
+              case .control(let m4) = try await b.outgoing.next() else { throw TransferError.invalid }
+        #expect(number == remote.number)
+        #expect(display.verificationSeconds() == nil)
+        await a.files.approve(remote)
+        #expect(try await a.state().phase == .comparing(number))
+        #expect(try await a.files.verifiedContact(a.peer) == nil)
+        #expect(await a.outgoing.packets.isEmpty)
+        switch outcome {
+        case "expire":
+            _ = await a.files.expire(now: .now + .seconds(71))
+            await a.files.control(m4, from: a.peer)
+            #expect(try await a.state().phase == .failed(.timedOut))
+        case "invalid":
+            await a.files.control(Data(m4.dropLast()), from: a.peer)
+            #expect(try await a.state().phase == .failed(.invalid))
+        case "cancel":
+            await a.files.cancel(display.id)
+            await a.files.control(m4, from: a.peer)
+            #expect(try await a.state().phase == .cancelled)
+        default:
+            await a.files.control(m4, from: a.peer)
+            guard case .verify(let local) = try await a.state().phase else { throw TransferError.invalid }
+            #expect(local.number == number)
+            #expect(local.id != remote.id)
+        }
+        #expect(try await a.files.verifiedContact(a.peer) == nil)
+        #expect(await a.outgoing.packets.isEmpty)
+        await pair.close()
+    }
+
     @Test(arguments: [false, true]) func verifiedDeliveryAndSave(password: Bool) async throws {
         let pair = try await Exchange(protected: password)
         let a = pair.sender

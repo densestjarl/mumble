@@ -27,7 +27,7 @@ private extension FileTransfer {
         switch phase {
         case .preparing: "Preparing file…"
         case .handshaking: "Waiting for contact…"
-        case .verify: "Compare safety numbers"
+        case .comparing, .verify: "Compare safety numbers"
         case .password: "Password needed"
         case .transferring: incoming ? "Receiving…" : "Sending…"
         case .checking: "Checking file…"
@@ -96,6 +96,15 @@ struct FileTransferDetail: View {
         Form {
             Section { FileTransferSummary(transfer: transfer) }
             switch transfer.phase {
+            case .handshaking where !transfer.incoming:
+                Text("If your contact is waiting for a number, ask them to choose “Let sender compare” on desktop. On older versions, ask them to send the first file.")
+            case .comparing(let number):
+                Section {
+                    Text("Compare every group over a trusted connection. If they match, ask your contact to confirm first. Cancel if anything differs.")
+                    FileSafetyCode(number: number)
+                } footer: {
+                    Text("Waiting for your contact to confirm. No file has been sent.")
+                }
             case .verify(let verification):
                 FileSafetyView(verification: verification, transfer: transfer) {
                     Task { await service.approve(verification) }

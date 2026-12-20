@@ -4030,6 +4030,46 @@
           }
         }
       }
+    },
+    "On desktop, your contact can right-click your name and choose “Show file safety number” or “Verify file identity”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am Computer kann dein Kontakt mit der rechten Maustaste auf deinen Namen klicken und „Show file safety number“ oder „Verify file identity“ wählen."
+          }
+        }
+      }
+    },
+    "If your contact is waiting for a number, ask them to choose “Let sender compare” on desktop. On older versions, ask them to send the first file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn dein Kontakt auf eine Nummer wartet, bitte ihn, am Computer „Let sender compare“ zu wählen. Bei älteren Versionen sollte dein Kontakt die erste Datei senden."
+          }
+        }
+      }
+    },
+    "Compare every group over a trusted connection. If they match, ask your contact to confirm first. Cancel if anything differs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergleicht jede Gruppe über eine vertrauenswürdige Verbindung. Stimmen alle überein, bitte deinen Kontakt, zuerst zu bestätigen. Brich bei Abweichungen ab."
+          }
+        }
+      }
+    },
+    "Waiting for your contact to confirm. No file has been sent." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warten auf Bestätigung durch deinen Kontakt. Es wurde noch keine Datei gesendet."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

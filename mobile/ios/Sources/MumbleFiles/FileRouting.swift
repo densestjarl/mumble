@@ -47,6 +47,10 @@ extension FileTransfers {
             if let sender = job.sender {
                 if type == .m2 {
                     try enqueue(.control(sender.answer(frame)), for: job)
+                    // Strict desktop recipients may be waiting for a manual
+                    // comparison. Keep the original 70-second handshake deadline.
+                    guard let number = try sender.comparisonNumber else { throw TransferError.invalid }
+                    publish(job, .comparing(number))
                 } else {
                     let session = try sender.finish(frame)
                     job.sender = nil
