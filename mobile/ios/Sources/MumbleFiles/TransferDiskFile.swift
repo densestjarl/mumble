@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+import Foundation
+#if canImport(Darwin)
+import Darwin
+#else
+import Glibc
+#endif
+
+/// Regular files only. Use positioned I/O so verification and export never
+/// share a seek cursor. All offsets are bounded by the validated file layout.
+final class TransferDiskFile: Sendable {
+    private let descriptor: Int32
+
+    private init(_ descriptor: Int32) {
+        self.descriptor = descriptor
+    }
+
+    deinit { close(descriptor) }
+
+    static func source(_ url: URL) throws -> (file: TransferDiskFile, size: Int) {
+        let path = try checkedPath(url)
+        let fd = open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { throw TransferError.storage }
+        let file = TransferDiskFile(fd)
+        return (file, try file.size())
+    }
+
+    func size() throws -> Int {
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              let size = Int(exactly: info.st_size) else { throw TransferError.storage }
+        return size
+    }
+
+    /// There is no path to an in-progress transfer after creation. The OS
+    /// reclaims the ciphertext even if the app is killed before cleanup.
+    static func spool() throws -> TransferDiskFile {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let path = try checkedPath(url)
+        let fd = open(path, O_CREAT | O_EXCL | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw TransferError.storage }
+        let file = TransferDiskFile(fd)
+        guard unlink(path) == 0 else { throw TransferError.storage }
+        return file
+    }
+
+    private static func checkedPath(_ url: URL) throws -> String {
+        let path = url.path
+        guard url.isFileURL, path.hasPrefix("/"), !path.utf8.contains(0) else { throw TransferError.storage }
+        return path
+    }
+
+    func read(at offset: Int, count: Int) throws -> Data {
+        var data = Data(count: count)
+        try data.withUnsafeMutableBytes { buffer in
+            guard let base = buffer.baseAddress else { throw TransferError.storage }
+            var done = 0
+            while done < count {
+                let n = pread(descriptor, base.advanced(by: done), count - done, off_t(offset + done))
+                if n < 0 && errno == EINTR { continue }
+                guard n > 0 else { throw TransferError.storage }
+                done += n
+            }
+        }
+        return data
+    }
+
+    func write(_ data: Data, at offset: Int) throws {
+        try data.withUnsafeBytes { buffer in
+            guard let base = buffer.baseAddress else { throw TransferError.storage }
+            var done = 0
+            while done < buffer.count {
+                let n = pwrite(descriptor, base.advanced(by: done), buffer.count - done, off_t(offset + done))
+                if n < 0 && errno == EINTR { continue }
+                guard n > 0 else { throw TransferError.storage }
+                done += n
+            }
+        }
+    }
+
+    /// Write the verified bytes to a new hidden, owner-only file in the
+    /// selected directory. Publish with an atomic operation that cannot
+    /// replace an existing file, including a symlink or a racing creation.
+    static func publish(_ layout: FileLayout, in folder: URL, write: (TransferDiskFile) throws -> Void) throws {
+        let dir = open(try checkedPath(folder), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard dir >= 0 else { throw TransferError.storage }
+        defer { close(dir) }
+        let temporary = ".noble-\(UUID().uuidString).part"
+        let fd = openat(dir, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw TransferError.storage }
+        let file = TransferDiskFile(fd)
+        var published = false
+        defer {
+            if !published { unlinkat(dir, temporary, 0) }
+        }
+        try write(file)
+        try Task.checkCancellation()
+        try withExtendedLifetime(file) {
+            var info = stat()
+            guard fstat(fd, &info) == 0, info.st_size == layout.size, fsync(fd) == 0 else {
+                throw TransferError.storage
+            }
+            try Task.checkCancellation()
+            #if canImport(Darwin)
+            let result = renameatx_np(dir, temporary, dir, layout.name, UInt32(RENAME_EXCL))
+            #else
+            let result = linkat(dir, temporary, dir, layout.name, 0)
+            #endif
+            guard result == 0 else {
+                throw errno == EEXIST ? TransferError.alreadyExists : TransferError.storage
+            }
+            #if canImport(Darwin)
+            published = true
+            #endif
+        }
+    }
+}

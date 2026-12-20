@@ -42,7 +42,7 @@ struct FileLayout: Equatable, Sendable {
 
 /// Recipient-independent fields signed by the sender and bound into every chunk.
 /// The local cap bounds the tree to at most 16,384 leaves.
-struct FileContent: Sendable {
+struct FileContent: Equatable, Sendable {
     let id: Data
     let sender: Data
     let layout: FileLayout
