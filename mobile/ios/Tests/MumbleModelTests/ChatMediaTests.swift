@@ -24,8 +24,44 @@ struct ChatMediaTests {
         var limits = ServerConfiguration()
         limits.allowHTML = true
         #expect(try media.html(for: limits) == html)
-        let caseVariant = html.replacingOccurrences(of: "data:image/png", with: "DATA:IMAGE/PNG")
+        let header = "data:\(media.kind.rawValue)"
+        let caseVariant = html.replacingOccurrences(of: header, with: header.uppercased())
+        #expect(caseVariant != html)
         #expect(TextMessageFormatter.chatContent(fromHTML: caseVariant).media == [media])
+    }
+
+    @Test func desktopJPEGCasingAndOversizedMessages() throws {
+        let bytes = Data([0xff, 0xd8, 0xff, 0xe0, 0x00])
+        let html = "<img src=\"data:image/JPEG;base64,\(bytes.base64EncodedString())\" />"
+        let media = try #require(TextMessageFormatter.chatContent(fromHTML: html).media.first)
+        #expect(media.kind == .jpeg)
+        #expect(media.data == bytes)
+        let oversized = html + "<!--" + String(repeating: "a", count: ChatMedia.maximumHTMLBytes) + "-->"
+        #expect(TextMessageFormatter.chatContent(fromHTML: oversized).media.isEmpty)
+    }
+
+    @Test func attachmentBytesCountTowardsHistoryBudget() throws {
+        let html = try fixture("png")
+        let media = try #require(TextMessageFormatter.chatContent(fromHTML: html).media.first)
+        let message = ChatMessage(senderSession: 4, senderName: "Alice", text: "", html: html, kind: .channel(0),
+                                  isOwn: false, media: [media])
+        let thread = Conversation(connection: UUID(), destination: nil)
+        var history = ConversationHistory(byteLimit: 2 * (html.utf8.count + media.data.count) - 1)
+        history.append(message, to: thread)
+        history.append(message, to: thread)
+        #expect(history.messages(in: thread) == [message])
+        #expect(history.unreadCount == 1)
+    }
+
+    @Test func cancelledEncodingDoesNotFinish() async throws {
+        let media = try #require(TextMessageFormatter.chatContent(fromHTML: try fixture("png")).media.first)
+        let task = Task {
+            var policy = ServerConfiguration()
+            policy.allowHTML = true
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try media.html(for: policy)
+        }
+        await #expect(throws: CancellationError.self) { _ = try await task.value }
     }
 
     @Test func rejectRemoteUnrecognizedAndMalformedSources() throws {
@@ -64,7 +100,9 @@ struct ChatMediaTests {
         #expect(throws: ChatMediaError.tooLarge) { try media.html(for: limits) }
         limits.imageMessageLength = UInt32(html.utf8.count)
         #expect(try media.html(for: limits) == html)
-        limits.messageLength = 1
+        limits.messageLength = 49
+        #expect(try media.html(for: limits) == html)
+        limits.messageLength = 48
         #expect(throws: ChatMediaError.tooLarge) { try media.html(for: limits) }
         limits.messageLength = 0
         limits.imageMessageLength = 0
@@ -80,6 +118,32 @@ import ImageIO
 import UniformTypeIdentifiers
 
 extension ChatMediaTests {
+    @Test func filePickerRequiresABoundedRegularFile() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(throws: ChatMediaError.invalid) { try ChatImage.readFile(folder) }
+        let url = folder.appendingPathComponent("photo.png")
+        let bytes = Data([0, 1, 2])
+        try bytes.write(to: url)
+        #expect(try ChatImage.readFile(url) == bytes)
+        let file = try FileHandle(forWritingTo: url)
+        try file.truncate(atOffset: UInt64(ChatImage.maximumImportBytes + 1))
+        try file.close()
+        #expect(throws: ChatMediaError.tooLarge) { try ChatImage.readFile(url) }
+    }
+
+    @Test func cancelledPhotoImportDoesNotEncode() async throws {
+        let image = try #require(TextMessageFormatter.chatContent(fromHTML: try fixture("png")).media.first)
+        let task = Task {
+            var policy = ServerConfiguration()
+            policy.allowHTML = true
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try ChatImage.prepare(image.data, for: policy)
+        }
+        await #expect(throws: CancellationError.self) { _ = try await task.value }
+    }
+
     @Test func appleDecodesDesktopImagesAndBoundsFrames() throws {
         let png = try #require(TextMessageFormatter.chatContent(fromHTML: try fixture("png")).media.first)
         let gif = try #require(TextMessageFormatter.chatContent(fromHTML: try fixture("gif")).media.first)

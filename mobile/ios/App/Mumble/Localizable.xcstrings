@@ -3030,6 +3030,26 @@
           }
         }
       }
+    },
+    "Playback depends on the video codec." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Wiedergabe hängt vom Videocodec ab."
+          }
+        }
+      }
+    },
+    "Visible to the channel and its subchannels" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für den Kanal und seine Unterkanäle sichtbar"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

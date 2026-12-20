@@ -5,8 +5,12 @@ import SwiftUI
 
 /// Keep simultaneous thumbnail decodes from multiplying peak memory when
 /// a conversation containing many attachments is opened.
-private actor ImageLoader {
+actor ImageLoader {
     static let shared = ImageLoader()
+
+    func prepare(_ data: Data, for configuration: ServerConfiguration) throws -> ChatMedia {
+        try ChatImage.prepare(data, for: configuration)
+    }
 
     func load(_ media: ChatMedia, expanded: Bool) throws -> ChatImage {
         try Task.checkCancellation()
@@ -66,7 +70,9 @@ struct AttachmentViewer: View {
             VStack(spacing: 16) {
                 if media.kind == .webM {
                     WebMPlayer(data: media.data)
-                    Text("Playback depends on the video codec. You can share the clip to another app.")
+                    Text(recipient == nil
+                         ? "Playback depends on the video codec. You can share the clip to another app."
+                         : "Playback depends on the video codec.")
                         .font(.footnote).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center).padding(.horizontal)
                 } else {
@@ -100,14 +106,21 @@ struct AttachmentViewer: View {
             if !model.canSend(in: recipient) {
                 Text("This conversation is no longer available.").foregroundStyle(.red)
             } else {
-                Text(recipient.isDirect ? "Private message" : "Visible to the channel")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                Group {
+                    if case .tree = recipient.destination?.target {
+                        Text("Visible to the channel and its subchannels")
+                    } else {
+                        Text(recipient.isDirect ? "Private message" : "Visible to the channel")
+                    }
+                }
+                .font(.subheadline).foregroundStyle(.secondary)
                 if media.kind == .webM || media.kind == .gif {
                     Text("This file will include its original metadata.").font(.footnote)
                 }
             }
             if let failure { Text(verbatim: failure).foregroundStyle(.red).font(.footnote) }
             Button {
+                failure = nil
                 sending = true
                 Task {
                     defer { sending = false }

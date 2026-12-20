@@ -191,14 +191,17 @@ struct ChatView: View {
         }
     }
 
-    @ViewBuilder private var composer: some View {
-        if model.canSend(in: conversation) {
-            VStack(alignment: .leading, spacing: 4) {
-                if let error = model.chat.errors[conversation] {
-                    Text(verbatim: error).foregroundStyle(.red).font(.caption)
-                }
-                HStack(alignment: .bottom, spacing: 8) {
-                    ChatAttachmentButton(conversation: conversation)
+    private var composer: some View {
+        let available = model.canSend(in: conversation)
+        return VStack(alignment: .leading, spacing: 4) {
+            if available, let error = model.chat.errors[conversation] {
+                Text(verbatim: error).foregroundStyle(.red).font(.caption)
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                // Keep the picker, preview and error presenter mounted even
+                // when the recipient leaves during selection or delivery.
+                ChatAttachmentButton(conversation: conversation)
+                if available {
                     TextField(conversation.isDirect ? "Private message" : "Message", text: draft, axis: .vertical)
                         .lineLimit(1...4)
                         .textFieldStyle(.roundedBorder)
@@ -211,22 +214,26 @@ struct ChatView: View {
                     .disabled(draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                               || model.chat.isSending(in: conversation))
                     .accessibilityLabel("Send")
+                } else {
+                    unavailableDraft
                 }
             }
-        } else {
-            VStack(alignment: .leading, spacing: 6) {
-                Label(conversation.isDirect ? "Recipient unavailable" : "Channel unavailable", systemImage: "lock.fill")
-                    .font(.subheadline.bold())
-                if !draft.wrappedValue.isEmpty {
-                    Text("This draft has not been sent. Open a new conversation to choose a recipient.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    ScrollView { Text(verbatim: draft.wrappedValue).textSelection(.enabled) }
-                        .frame(maxHeight: 72)
-                    Button("Discard draft", role: .destructive) { draft.wrappedValue = "" }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private var unavailableDraft: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(conversation.isDirect ? "Recipient unavailable" : "Channel unavailable", systemImage: "lock.fill")
+                .font(.subheadline.bold())
+            if !draft.wrappedValue.isEmpty {
+                Text("This draft has not been sent. Open a new conversation to choose a recipient.")
+                    .font(.caption).foregroundStyle(.secondary)
+                ScrollView { Text(verbatim: draft.wrappedValue).textSelection(.enabled) }
+                    .frame(maxHeight: 72)
+                Button("Discard draft", role: .destructive) { draft.wrappedValue = "" }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

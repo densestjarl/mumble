@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 
 extension UTType {
     static var chatWebM: UTType {
-        UTType(filenameExtension: "webm") ?? UTType(importedAs: "org.webmproject.webm", conformingTo: .movie)
+        UTType(filenameExtension: "webm", conformingTo: .movie) ?? .movie
     }
 }
 
@@ -53,7 +53,7 @@ struct ChatAttachmentButton: View {
             }
         }
         .frame(width: 44, height: 44)
-        .disabled(selectionTask != nil)
+        .disabled(selectionTask != nil || !model.canSend(in: conversation))
         .accessibilityLabel("Attach media")
         .photosPicker(isPresented: $showPhotos, selection: $selection, matching: .images, preferredItemEncoding: .current)
         .onChange(of: selection) {
@@ -93,7 +93,7 @@ struct ChatAttachmentButton: View {
             do {
                 let data = try await load()
                 try Task.checkCancellation()
-                let media = try await Task.detached { try ChatImage.prepare(data, for: policy) }.value
+                let media = try await ImageLoader.shared.prepare(data, for: policy)
                 try Task.checkCancellation()
                 guard model.canSend(in: original) else { throw ClientError.recipientUnavailable }
                 draft = AttachmentDraft(media: media, conversation: original)
