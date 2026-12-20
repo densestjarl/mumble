@@ -31,6 +31,10 @@ Build the pinned file libraries first with `Scripts/prepare-file-crypto.sh` (CMa
 
 On Ubuntu with Swift 6.4, `swift test --force-resolved-versions --no-parallel` also runs loopback integration tests when the Ubuntu `mumble-server` package and OpenSSL are installed. Each test uses a temporary database. The macOS tests exercise the portable package. Neither test suite exercises the microphone or Bluetooth routing on a phone.
 
+### Checks on a physical iPhone or iPad
+
+Select your signing team, an unlocked device and the **NobleChat** scheme. Use **Product → Test** to run NobleChatDeviceTests inside a development build. The suite uses synthetic messages, media, audio packets and files. It checks device-only Keychain storage under an isolated random service, iOS file protection after export, and binary safety-number QR decoding with Vision. It also runs the shared tests for drafts, invites, push to talk, media handling, VideoToolbox and file transfers. No microphone, camera, photo access or live server is required. The unsigned CI build compiles this bundle.
+
 Before a device build is distributed, check the icon and name, connect to a private test server, verify push to talk and mute with a second client, and test audio recovery across a lock, interruption and headset change. Review signing, privacy disclosures, third-party notices and export compliance separately for distribution.
 
 ## Source and licenses
