@@ -74,6 +74,7 @@ private slots:
 	void sendReceiveRoundTrip();
 	void incomingIdentitySurvivesPeerRename();
 	void selectedPinSurvivesCacheRemoval();
+	void synchronousHandshakeAbortStopsFurtherRequests();
 	void passwordRoundTrip();
 	void wrongPasswordFailsClosed();
 	void passwordRetryAfterTypo();
@@ -1152,6 +1153,29 @@ void TestFileTransferEngine::selectedPinSurvivesCacheRemoval() {
 	QCOMPARE(chunks, 0);
 	QVERIFY(sawState(sent, {}, PQFT::FTTransferInfo::State::Failed));
 	QVERIFY(!sawState(received, {}, PQFT::FTTransferInfo::State::Ready));
+	QCOMPARE(sent.first().at(0).value< PQFT::FTTransferInfo >().state, PQFT::FTTransferInfo::State::Handshaking);
+	QCOMPARE(sent.last().at(0).value< PQFT::FTTransferInfo >().state, PQFT::FTTransferInfo::State::Failed);
+}
+
+void TestFileTransferEngine::synchronousHandshakeAbortStopsFurtherRequests() {
+	EnginePair pair(m_alice, m_bob, m_aliceFp, m_bobFp);
+	QSignalSpy sent(&pair.alice, &PQFT::FileTransferEngine::transferUpdated);
+	int requests = 0;
+	pair.alice.setTransport(
+		[&](unsigned int, const QByteArray &) {
+			++requests;
+			QVERIFY(!sent.isEmpty());
+			const auto initial = sent.first().at(0).value< PQFT::FTTransferInfo >();
+			QCOMPARE(initial.state, PQFT::FTTransferInfo::State::Handshaking);
+			pair.alice.abortTransfer(initial.transferId);
+		},
+		[](const QByteArray &, quint64, quint64, const QByteArray &) { QFAIL("Sent content after cancellation"); });
+	const auto bytes = pair.alice.startSend(writeTestFile(1024), "application/octet-stream", false, {},
+											{ { BobSession, m_bobFp }, { BobSession + 1, m_bobFp } });
+	QCOMPARE(bytes, 1024U);
+	QCOMPARE(requests, 1);
+	QCOMPARE(sent.size(), 2);
+	QCOMPARE(sent.last().at(0).value< PQFT::FTTransferInfo >().state, PQFT::FTTransferInfo::State::Aborted);
 }
 
 void TestFileTransferEngine::incomingIdentitySurvivesPeerRename() {

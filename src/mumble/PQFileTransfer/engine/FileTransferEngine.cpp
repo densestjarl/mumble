@@ -894,25 +894,17 @@ quint64 FileTransferEngine::startSend(const QString &filePath, const QString &mi
 	job->handshakeTimer->start(verificationHandshakeTimeout(m_config));
 
 	m_sendJobs.insert(job->transferId, job);
-
-	for (SendPeer &peer : job->peers) {
+	// A directly connected transport can reject the handshake and clear
+	// every peer before the first send returns. Publish the initial state
+	// first and never carry a list iterator across a transport callback.
+	updateSendState(*job, FTTransferInfo::State::Handshaking);
+	for (qsizetype i = 0; i < job->peers.size(); ++i) {
+		const SendPeer &peer = job->peers.at(i);
 		const QByteArray m1 = peer.session_->buildM1();
 		if (!m1.isEmpty() && m_transportControl) {
 			m_transportControl(peer.session, m1);
 		}
 	}
-
-	FTTransferInfo info;
-	info.transferId   = job->transferId;
-	info.sendContext  = job->sendContext;
-	info.peerSession  = job->peers.first().session;
-	info.incoming	  = false;
-	info.fileName	  = job->fileName;
-	info.mimeType	  = job->mimeType;
-	info.fileSize	  = job->fileSize;
-	info.passwordMode = job->passwordMode;
-	info.state		  = FTTransferInfo::State::Handshaking;
-	emit transferUpdated(info);
 
 	zeroize(password);
 	return job->fileSize;
