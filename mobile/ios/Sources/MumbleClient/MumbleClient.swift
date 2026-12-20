@@ -519,7 +519,6 @@ public actor MumbleClient {
         guard ContinuousClock.now - lastReceived > timeout else { return false }
         if case .disconnected = connectionState { return true }
         await connectionEnded(reason: String(localized: "Timeout: no response from the server", bundle: .module), cause: .pingTimeout)
-        await control.close()
         return true
     }
 
@@ -544,7 +543,6 @@ public actor MumbleClient {
         }
 
         let events = await session.handle(message)
-        if selectedVideo != nil && !events.isEmpty { await checkVideoSubscription() }
         switch message {
         case .serverSync, .serverConfig:
             // Bandwidth limit of the server: lower the bitrate if necessary.
@@ -579,6 +577,7 @@ public actor MumbleClient {
                 break
             }
         }
+        if selectedVideo != nil && !events.isEmpty { await checkVideoSubscription() }
     }
 
     private func connectionEnded(reason: String?, cause: DisconnectCause) async {
@@ -589,6 +588,7 @@ public actor MumbleClient {
         setState(.disconnected(reason: reason))
         await discardVideoSubscription()
         await session.finish()
+        await control.close()
     }
 }
 
