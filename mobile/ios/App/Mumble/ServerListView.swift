@@ -77,6 +77,7 @@ struct ServerListView: View {
                 } actions: {
                     Button("Add Server") { editing = .new(ServerFavorite()) }
                         .buttonStyle(.borderedProminent)
+                        .tint(Color("ActionFill"))
                 }
             }
         }
