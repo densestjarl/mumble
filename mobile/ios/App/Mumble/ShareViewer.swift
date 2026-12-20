@@ -30,6 +30,7 @@ struct ShareViewer: View {
             .navigationTitle(share.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { EncryptedFilesButton() }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { close() }
                 }

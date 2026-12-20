@@ -97,6 +97,17 @@ struct ManifestTests {
         }
     }
 
+    @Test func passwordPromptUsesTheSameByteLimitsAsTheProtocol() throws {
+        for count in [7, 8, 1024, 1025] {
+            let input = String(repeating: "a", count: count)
+            let accepted = count == 8 || count == 1024
+            #expect(FilePassword.accepts(input) == accepted)
+            #expect(((try? FilePassword(input)) != nil) == accepted)
+        }
+        #expect(FilePassword.accepts("🔑🔑"))
+        #expect(!FilePassword.accepts(String(repeating: "🔑", count: 257)))
+    }
+
     @Test func optionalPassword() throws {
         let alice = try TransferIdentity()
         let (sender, receiver) = try makeSessions(sender: alice, receiver: TransferIdentity())

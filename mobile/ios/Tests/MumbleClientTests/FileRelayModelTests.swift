@@ -24,6 +24,44 @@ struct FileRelayModelTests {
         return [.userState(own), .userState(peer), .serverSync(sync)]
     }
 
+    @Test func conversationSelectionCannotMoveToAnotherPeer() throws {
+        let connection = UUID()
+        var server = ServerState()
+        for message in login() { server.apply(message) }
+        var config = MumbleProto_ServerConfig()
+        config.fileTransferRelayVersion = 1
+        server.apply(.serverConfig(config))
+        let destination = try #require(ChatDestination(.users([2]), in: server))
+        let chat = Conversation(connection: connection, destination: destination)
+        #expect(server.fileRecipient(in: chat, connection: connection) == nil)
+
+        var peer = MumbleProto_UserState()
+        peer.session = 2
+        peer.name = "Bob"
+        peer.fileTransferCapable = true
+        peer.fileTransferDeliveryReceipts = true
+        server.apply(.userState(peer))
+        let selected = try #require(server.fileRecipient(in: chat, connection: connection))
+        #expect(selected.name == "Bob")
+        #expect(server.fileRecipient(in: chat, connection: UUID()) == nil)
+        let notices = Conversation(connection: connection, destination: nil)
+        #expect(server.fileRecipient(in: notices, connection: connection) == nil)
+
+        peer.channelID = 7
+        server.apply(.userState(peer))
+        #expect(server.fileRecipient(in: chat, connection: connection) == nil)
+        peer.channelID = Channel.rootID
+        server.apply(.userState(peer))
+        let returned = try #require(server.fileRecipient(in: chat, connection: connection))
+        #expect(returned != selected)
+        var removed = MumbleProto_UserRemove()
+        removed.session = peer.session
+        server.apply(.userRemove(removed))
+        server.apply(.userState(peer))
+        #expect(server.filePeer(peer.session, connection: connection) != nil)
+        #expect(server.fileRecipient(in: chat, connection: connection) == nil)
+    }
+
     @Test func partialUpdatesAndContinuousMembership() throws {
         let connection = UUID()
         var server = ServerState()

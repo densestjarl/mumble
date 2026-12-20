@@ -11,8 +11,12 @@ import Crypto
 public struct FilePassword: Sendable {
     fileprivate let value: SymmetricKey
 
+    public static func accepts(_ text: String) -> Bool {
+        (8...1024).contains(text.utf8.count)
+    }
+
     public init(_ text: String) throws {
-        guard (8...1024).contains(text.utf8.count) else { throw TransferError.invalid }
+        guard Self.accepts(text) else { throw TransferError.invalid }
         var bytes = Data(text.utf8)
         defer { bytes.erase() }
         value = SymmetricKey(data: bytes)

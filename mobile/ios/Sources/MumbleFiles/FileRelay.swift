@@ -4,7 +4,7 @@ import Foundation
 
 /// A continuous presence in this channel. The model changes 'membership'
 /// when a user leaves or a session number is recycled.
-public struct FilePeer: Identifiable, Sendable, Equatable {
+public struct FilePeer: Identifiable, Sendable, Hashable {
     public let connection: UUID
     public let session: UInt32
     public let channel: UInt32
@@ -98,6 +98,13 @@ public struct FileTransfer: Identifiable, Equatable, Sendable {
         case cancelled
         case failed(TransferError)
 
+        public var needsAction: Bool {
+            switch self {
+            case .verify, .password, .ready: true
+            default: false
+            }
+        }
+
         public var isFinished: Bool {
             switch self {
             case .delivered, .saved, .cancelled, .failed: true
@@ -116,6 +123,16 @@ public struct FileTransfer: Identifiable, Equatable, Sendable {
     public internal(set) var bytes = 0
     public internal(set) var protected = false
     public internal(set) var saveError: TransferError?
+    var verificationDeadline: ContinuousClock.Instant?
+
+    /// Use the service deadline even if the sheet opened late or reopened.
+    public func verificationSeconds(at now: ContinuousClock.Instant = .now) -> Int? {
+        guard case .verify = phase, let verificationDeadline else { return nil }
+        let remaining = now.duration(to: verificationDeadline)
+        guard remaining > .zero else { return 0 }
+        let parts = remaining.components
+        return Int(parts.seconds) + (parts.attoseconds > 0 ? 1 : 0)
+    }
 }
 
 public struct FileTransferState: Sendable, Equatable {

@@ -69,6 +69,16 @@ The [protocol sources](Proto/README.md) are shared with the server. On Linux, ru
 
     MUMBLE_FORK_SERVER=/absolute/path/to/mumble-server swift test --force-resolved-versions --no-parallel
 
+## Sending and saving encrypted files
+
+1. Join a channel on a server with the file relay. Tap the locked document in the server, chat or video view, then **Enable for this connection**. Both people need file transfers on. Reconnecting starts with transfers off.
+2. Choose a person and then **Choose file**. A private conversation offers only that person. The original bytes and metadata go to the selected recipient. To add a password, share it with the recipient another way.
+3. Check the name and tap **Send**. With a new contact, compare all twelve groups of the safety number in person or over another trusted connection within one minute. Confirm a match on both devices. You can also display the desktop-compatible QR code. Cancel if anything differs.
+4. Tap the locked document again to see requests and progress. The badge counts transfers that need attention. Enter the password when prompted. **Delivered** means that the other device verified the file. A verified download stays private until you choose a folder and save it.
+5. Save downloads before leaving the channel, disconnecting or turning the feature off. An existing file blocks a save. Choose another name or folder to retry. Never open an unexpected attachment.
+
+An identity change blocks the transfer. Contact the person independently to confirm the change. Only then use **Review saved verification** and **Reset verification**, and compare numbers on the next transfer. A reset cancels this contact’s open transfers, including unsaved downloads.
+
 ## Encrypted file protocol
 
 The MumbleFiles package implements the [desktop protocol](../../PROTOCOL.md) with the fork's pinned liboqs and Argon2 libraries. Apple builds use CryptoKit. Linux builds use Swift Crypto. The file includes a signed manifest and a separate key envelope for each recipient. Both identities must match the authenticated session. Password mode requires the session and a password of at least eight UTF-8 bytes. The app limits each file to 256 MiB or the server limit, whichever is smaller. It accepts Argon2 memory costs from 64 through 256 MiB and sends with the desktop default of 256 MiB.

@@ -114,6 +114,7 @@ struct ServerView: View {
                 Button("Disconnect", role: .destructive) { model.disconnect() }
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
+                EncryptedFilesButton()
                 Button { showChat = true } label: {
                     Image(systemName: "bubble.left.and.bubble.right")
                         .overlay(alignment: .topTrailing) {

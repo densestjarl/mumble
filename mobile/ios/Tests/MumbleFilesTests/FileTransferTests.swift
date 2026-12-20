@@ -157,6 +157,11 @@ struct FileTransferTests {
         let a = pair.sender
         let b = pair.receiver
         let (local, remote) = try await pair.handshake()
+        let invitation = try await a.state()
+        #expect(invitation.phase.needsAction)
+        let expires = try #require(invitation.verificationDeadline)
+        #expect(invitation.verificationSeconds(at: expires - .milliseconds(1010)) == 2)
+        #expect(invitation.verificationSeconds(at: expires) == 0)
         await a.files.approve(remote)
         let stillPending = try await a.state().phase == .verify(local)
         #expect(stillPending)
@@ -184,6 +189,8 @@ struct FileTransferTests {
             await b.files.unlock(request.id, password: secret)
         }
         let ready = try await b.wait(.ready)
+        #expect(ready.phase.needsAction)
+        #expect(ready.verificationSeconds() == nil)
         _ = try await b.control(to: a)
         if !password {
             #expect(try await a.state().phase == .transferring)
@@ -191,6 +198,7 @@ struct FileTransferTests {
             _ = try await a.control(to: b)
         }
         #expect(try await a.state().phase == .delivered)
+        #expect(try await !a.state().phase.needsAction)
         #expect(try await a.state().bytes == sample.count)
         await b.files.save(ready.id, in: pair.root)
         let collision = try await b.wait(.ready)
