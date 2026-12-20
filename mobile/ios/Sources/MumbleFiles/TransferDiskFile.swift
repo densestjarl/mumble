@@ -91,6 +91,7 @@ final class TransferDiskFile: Sendable {
     /// Publish with an atomic operation that cannot
     /// replace an existing file, including a symlink or a racing creation.
     static func publish(_ layout: FileLayout, in folder: URL, write: (TransferDiskFile) throws -> Void) throws {
+        guard layout.name == layout.suggestedName else { throw TransferError.unsafeName }
         let dir = open(try checkedPath(folder), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard dir >= 0 else { throw TransferError.storage }
         defer { close(dir) }

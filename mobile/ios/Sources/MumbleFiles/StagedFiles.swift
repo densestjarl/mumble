@@ -126,8 +126,9 @@ struct ReadyFile: Sendable {
     /// Re-authenticate each chunk as it leaves the encrypted spool.
     func save(in directory: URL, as name: String? = nil) throws {
         let original = content.layout
-        let layout = try FileLayout(name: name ?? original.name, mime: original.mime, size: original.size,
+        let layout = try FileLayout(name: name ?? original.suggestedName, mime: original.mime, size: original.size,
                                     chunkSize: original.chunkSize, limit: original.size)
+        guard layout.name == layout.suggestedName else { throw TransferError.unsafeName }
         try TransferDiskFile.publish(layout, in: directory) { destination in
             try sealed.read(using: cipher, destination: destination)
         }

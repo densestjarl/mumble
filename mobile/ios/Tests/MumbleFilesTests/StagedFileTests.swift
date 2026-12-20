@@ -20,21 +20,21 @@ private final class Selection {
 
     deinit { try? FileManager.default.removeItem(at: root) }
 
-    func snapshot() throws -> FileSnapshot {
-        try FileSnapshot(url: source, mime: "application/octet-stream", chunkSize: 32768, limit: sample.count)
+    func snapshot(name: String? = nil) throws -> FileSnapshot {
+        try FileSnapshot(url: source, mime: "application/octet-stream", chunkSize: 32768, limit: sample.count, name: name)
     }
 
-    func preparePair() throws -> (OutgoingFile, IncomingFile) {
+    func preparePair(name: String? = nil) throws -> (OutgoingFile, IncomingFile) {
         let alice = try TransferIdentity()
         let (sender, receiver) = try makeSessions(sender: alice, receiver: TransferIdentity())
-        let outgoing = try snapshot().seal(sender: alice.fingerprint, protected: false)
+        let outgoing = try snapshot(name: name).seal(sender: alice.fingerprint, protected: false)
         let offer = try outgoing.cipher.manifest(for: sender, identity: alice, password: nil)
         let manifest = try VerifiedManifest(offer, from: receiver, limit: sample.count)
         return (outgoing, try IncomingFile(manifest: manifest))
     }
 
-    func ready() throws -> ReadyFile {
-        let (outgoing, incoming) = try preparePair()
+    func ready(name: String? = nil) throws -> ReadyFile {
+        let (outgoing, incoming) = try preparePair(name: name)
         let content = outgoing.cipher.content
         for i in (0..<content.layout.count).reversed() {
             try incoming.append(id: content.id, index: UInt64(i), count: UInt64(content.layout.count),
@@ -117,6 +117,16 @@ struct StagedFileTests {
         }
         let sealed = try incoming.completed()
         #expect(throws: TransferError.invalid) { try sealed.verify(using: verified.unlock()) }
+    }
+
+    @Test func exportKeepsAuthenticatedDesktopNameSeparate() throws {
+        let files = try Selection()
+        let ready = try files.ready(name: ".Time 12:30.png")
+        #expect(ready.content.layout.name == ".Time 12:30.png")
+        #expect(throws: TransferError.unsafeName) { try ready.save(in: files.folder, as: ".hidden") }
+        try ready.save(in: files.folder)
+        #expect(try files.exports() == ["Time 12-30.png"])
+        #expect(try Data(contentsOf: files.folder.appendingPathComponent("Time 12-30.png")) == sample)
     }
 
     @Test func validateAlternativeNamesAndRaceAtPublication() throws {
