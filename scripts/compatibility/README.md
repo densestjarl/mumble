@@ -20,6 +20,13 @@ The official reference must contain proto files; an empty reference fails.
 The script also checks transport IDs for removals, renumbering and collisions.
 Review version negotiation, feature gating and PROTOCOL.md separately.
 
+Check [video relay preferences](../../docs/dev/VideoRelay.md) through the TLS
+tunnel with five loopback peers and a temporary database.
+
+```sh
+/usr/bin/python3 -B scripts/compatibility/check_video.py /path/to/mumble-server
+```
+
 Exercise a real GUI client under Xvfb, with a TLS observer verifying the server's
 view of channel joins, moves and text delivery:
 

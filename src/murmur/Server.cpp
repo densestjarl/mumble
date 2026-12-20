@@ -1254,7 +1254,8 @@ void Server::processVideoMsg(ServerUser *u, const Mumble::Protocol::VideoData &v
 	const auto canReceiveVideo = [u](const User *p) {
 		const auto *receiver = static_cast< const ServerUser * >(p);
 		// Legacy UDP decoders interpret the protobuf type byte as an audio header.
-		return receiver != u && receiver->sState == ServerUser::Authenticated
+		return receiver != u && receiver->sState == ServerUser::Authenticated && receiver->bReceiveVideo
+			   && (receiver->m_selectedVideoStream.isNull() || receiver->m_selectedVideoStream == u->m_videoStream)
 			   && receiver->m_version >= Mumble::Protocol::PROTOBUF_INTRODUCTION_VERSION;
 	};
 

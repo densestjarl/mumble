@@ -354,6 +354,8 @@ void Server::msgAuthenticate(ServerUser *uSource, MumbleProto::Authenticate &msg
 
 	{
 		QWriteLocker wl(&qrwlVoiceThread);
+		// Install the login preference before publishing the new user.
+		uSource->bReceiveVideo = msg.receive_video();
 		qhUsers.insert(uSource->uiSession, uSource);
 		qhHostUsers[uSource->haAddress].insert(uSource);
 		m_pendingConnections.erase(uSource);
@@ -637,7 +639,7 @@ void Server::msgAuthenticate(ServerUser *uSource, MumbleProto::Authenticate &msg
 	mpsc.set_recording_allowed(allowRecording);
 	mpsc.set_max_file_transfer_size(iMaxFileSize);
 	mpsc.set_file_transfer_relay_version(1);
-	mpsc.set_video_relay_version(1);
+	mpsc.set_video_relay_version(2);
 	mpsc.set_file_transfer_rate(static_cast< uint64_t >(iMaxFileBandwidth > 0 ? qMax(1, iMaxFileBandwidth / 8) : 0));
 	mpsc.set_file_transfer_aggregate_rate(
 		static_cast< uint64_t >(iMaxFileBandwidthAggregate > 0 ? qMax(1, iMaxFileBandwidthAggregate / 8) : 0));
@@ -832,16 +834,28 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 		return;
 	}
 
-	if (uSource == pDstServerUser) {
-		RATELIMIT(uSource);
+	if (uSource == pDstServerUser && uSource->leakyBucket.ratelimit(1)) {
+		// A receiver must be able to stop an expensive stream immediately,
+		// even after a burst of state changes. Drop every other field.
+		if (msg.has_receive_video() && !msg.receive_video() && uSource->bReceiveVideo) {
+			QWriteLocker wl(&qrwlVoiceThread);
+			uSource->bReceiveVideo         = false;
+			uSource->m_selectedVideoStream = {};
+		}
+		return;
 	}
 
 	// Prevent self-targeting state changes from being applied to others
 	if ((pDstServerUser != uSource)
 		&& (msg.has_self_deaf() || msg.has_self_mute() || msg.has_plugin_context() || msg.has_plugin_identity()
 			|| msg.has_recording() || msg.has_screen_sharing() || msg.has_file_transfer_capable()
-			|| msg.has_file_transfer_delivery_receipts() || msg.listening_channel_add_size() > 0
-			|| msg.listening_channel_remove_size() > 0 || msg.listening_volume_adjustment_size() > 0)) {
+			|| msg.has_file_transfer_delivery_receipts() || msg.has_receive_video() || msg.has_video_source_session()
+			|| msg.listening_channel_add_size() > 0 || msg.listening_channel_remove_size() > 0
+			|| msg.listening_volume_adjustment_size() > 0)) {
+		return;
+	}
+
+	if (msg.has_video_source_session() && !msg.has_receive_video()) {
 		return;
 	}
 
@@ -1020,7 +1034,7 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 		bBroadcast = true;
 	}
 
-	// Writing to bSelfMute, bSelfDeaf and ssContext
+	// Writing to voice flags, video preferences and ssContext
 	// requires holding a write lock on qrwlVoiceThread.
 	{
 		QWriteLocker wl(&qrwlVoiceThread);
@@ -1039,6 +1053,25 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 				pDstServerUser->bSelfDeaf = false;
 			}
 			bBroadcast = true;
+		}
+
+		if (msg.has_receive_video()) {
+			// Pin a request to the actual share rather than a recyclable
+			// session number. A bad selection must never enable all video.
+			uSource->bReceiveVideo         = msg.receive_video();
+			uSource->m_selectedVideoStream = {};
+			if (uSource->bReceiveVideo && msg.has_video_source_session()) {
+				const ServerUser *sender = qhUsers.value(msg.video_source_session());
+				if (sender && sender != uSource && sender->bScreenSharing && sender->cChannel == uSource->cChannel
+					&& !sender->m_videoStream.isNull()) {
+					uSource->m_selectedVideoStream = sender->m_videoStream;
+				} else {
+					uSource->bReceiveVideo = false;
+				}
+			}
+			// Other fields in this update may still require a broadcast.
+			msg.clear_receive_video();
+			msg.clear_video_source_session();
 		}
 
 		if (msg.has_plugin_context()) {
@@ -1144,10 +1177,12 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 	if (msg.has_screen_sharing() && (pDstServerUser->bScreenSharing != msg.screen_sharing())) {
 		assert(uSource == pDstServerUser);
 
+		const QUuid stream = msg.screen_sharing() ? QUuid::createUuid() : QUuid();
 		{
-			// The UDP thread reads this flag while holding qrwlVoiceThread.
+			// The UDP thread reads the flag and stream together.
 			QWriteLocker wl(&qrwlVoiceThread);
 			pDstServerUser->bScreenSharing = msg.screen_sharing();
+			pDstServerUser->m_videoStream  = stream;
 		}
 
 		bBroadcast = true;
