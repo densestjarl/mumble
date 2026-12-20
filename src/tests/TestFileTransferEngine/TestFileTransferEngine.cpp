@@ -74,6 +74,9 @@ private slots:
 	void sendReceiveRoundTrip();
 	void incomingIdentitySurvivesPeerRename();
 	void selectedPinSurvivesCacheRemoval();
+	void synchronousHandshakeAbortStopsFurtherRequests();
+	void cancellationDuringHandshake_data();
+	void cancellationDuringHandshake();
 	void passwordRoundTrip();
 	void wrongPasswordFailsClosed();
 	void passwordRetryAfterTypo();
@@ -1152,6 +1155,128 @@ void TestFileTransferEngine::selectedPinSurvivesCacheRemoval() {
 	QCOMPARE(chunks, 0);
 	QVERIFY(sawState(sent, {}, PQFT::FTTransferInfo::State::Failed));
 	QVERIFY(!sawState(received, {}, PQFT::FTTransferInfo::State::Ready));
+	QCOMPARE(sent.first().at(0).value< PQFT::FTTransferInfo >().state, PQFT::FTTransferInfo::State::Handshaking);
+	QCOMPARE(sent.last().at(0).value< PQFT::FTTransferInfo >().state, PQFT::FTTransferInfo::State::Failed);
+}
+
+void TestFileTransferEngine::synchronousHandshakeAbortStopsFurtherRequests() {
+	EnginePair pair(m_alice, m_bob, m_aliceFp, m_bobFp);
+	QSignalSpy sent(&pair.alice, &PQFT::FileTransferEngine::transferUpdated);
+	int requests = 0;
+	pair.alice.setTransport(
+		[&](unsigned int, const QByteArray &) {
+			++requests;
+			QVERIFY(!sent.isEmpty());
+			const auto initial = sent.first().at(0).value< PQFT::FTTransferInfo >();
+			QCOMPARE(initial.state, PQFT::FTTransferInfo::State::Handshaking);
+			pair.alice.abortTransfer(initial.transferId);
+		},
+		[](const QByteArray &, quint64, quint64, const QByteArray &) { QFAIL("Sent content after cancellation"); });
+	const auto bytes = pair.alice.startSend(writeTestFile(1024), "application/octet-stream", false, {},
+											{ { BobSession, m_bobFp }, { BobSession + 1, m_bobFp } });
+	QCOMPARE(bytes, 1024U);
+	QCOMPARE(requests, 1);
+	QCOMPARE(sent.size(), 2);
+	QCOMPARE(sent.last().at(0).value< PQFT::FTTransferInfo >().state, PQFT::FTTransferInfo::State::Aborted);
+}
+
+void TestFileTransferEngine::cancellationDuringHandshake_data() {
+	QTest::addColumn< QString >("stage");
+	QTest::addColumn< bool >("deferResponse");
+	for (const auto &stage : { "M3", "identity", "prompt", "manifest" }) {
+		QTest::newRow(stage) << QString::fromLatin1(stage) << false;
+		QTest::newRow(qPrintable(QStringLiteral("deferred-") + QString::fromLatin1(stage)))
+			<< QString::fromLatin1(stage) << true;
+	}
+}
+
+void TestFileTransferEngine::cancellationDuringHandshake() {
+	QFETCH(QString, stage);
+	QFETCH(bool, deferResponse);
+	using State = PQFT::FTTransferInfo::State;
+	EnginePair pair(m_alice, m_bob, m_aliceFp, m_bobFp);
+	EnginePair other(m_alice, m_bob, m_aliceFp, m_bobFp);
+	PQFT::FileTransferEngine::Config config;
+	config.authorizeSendPeers = true;
+	pair.alice.setConfig(config);
+	QList< QPair< unsigned int, QByteArray > > responses;
+	auto reply = [&](unsigned int peer, const QByteArray &frame) {
+		if (deferResponse)
+			responses.append({ peer, frame });
+		else
+			pair.alice.onControlMessage(peer, frame);
+	};
+	pair.bob.setTransport([&](unsigned int, const QByteArray &frame) { reply(BobSession, frame); }, {});
+	other.bob.setTransport([&](unsigned int, const QByteArray &frame) { reply(BobSession + 1, frame); }, {});
+
+	QByteArray id;
+	QList< State > states;
+	int prompts    = 0;
+	int manifests  = 0;
+	int aborts     = 0;
+	bool cancelled = false;
+	auto cancel    = [&]() {
+        QVERIFY(!id.isEmpty());
+        QVERIFY(!cancelled);
+        cancelled = true;
+        pair.alice.abortTransfer(id);
+	};
+	connect(&pair.alice, &PQFT::FileTransferEngine::transferUpdated, &pair.alice,
+			[&](const PQFT::FTTransferInfo &info) {
+				states.append(info.state);
+				if (info.state == State::Handshaking)
+					id = info.transferId;
+				if (info.state == State::VerifyingIdentity && stage == QStringLiteral("identity"))
+					cancel();
+			});
+	connect(&pair.alice, &PQFT::FileTransferEngine::firstContact, &pair.alice, [&](unsigned int peer) {
+		++prompts;
+		QVERIFY(!cancelled);
+		if (stage == QStringLiteral("prompt"))
+			cancel();
+		else
+			pair.alice.resolveSendAuthorization(peer, id, true);
+	});
+	pair.alice.setTransport(
+		[&](unsigned int target, const QByteArray &frame) {
+			quint8 type = 0;
+			QVERIFY(PQFT::FTFrame::decodeHeader(frame, type));
+			if (type == PQFT::FTFrame::TypeAbort) {
+				++aborts;
+				QCOMPARE(states.last(), State::Aborted);
+				pair.alice.abortTransfer(id); // A synchronous response must see a retired job.
+				return;
+			}
+			QVERIFY(!cancelled);
+			if (type == PQFT::FTFrame::TypeManifest)
+				++manifests;
+			if ((type == PQFT::FTFrame::TypeM3 && stage == QStringLiteral("M3"))
+				|| (type == PQFT::FTFrame::TypeManifest && stage == QStringLiteral("manifest"))) {
+				cancel();
+				return;
+			}
+			(target == BobSession ? pair.bob : other.bob).onControlMessage(AliceSession, frame);
+		},
+		[](const QByteArray &, quint64, quint64, const QByteArray &) { QFAIL("Sent content after cancellation"); });
+
+	const auto bytes = pair.alice.startSend(writeTestFile(1024), "application/octet-stream", false, {},
+											{ { BobSession, m_bobFp }, { BobSession + 1, m_bobFp } });
+	QCOMPARE(bytes, 1024U);
+	// In deferred cases the map is now the only owner of the job.
+	while (!responses.isEmpty()) {
+		const auto response = responses.takeFirst();
+		pair.alice.onControlMessage(response.first, response.second);
+	}
+	QVERIFY(cancelled);
+	QCOMPARE(states.count(State::Aborted), 1);
+	QCOMPARE(states.last(), State::Aborted);
+	QVERIFY(!states.contains(State::Failed));
+	QVERIFY(!states.contains(State::Transferring));
+	QCOMPARE(manifests, stage == QStringLiteral("manifest") ? 1 : 0);
+	if (stage == QStringLiteral("identity"))
+		QCOMPARE(prompts, 0);
+	if (stage == QStringLiteral("manifest"))
+		QCOMPARE(aborts, 2);
 }
 
 void TestFileTransferEngine::incomingIdentitySurvivesPeerRename() {
