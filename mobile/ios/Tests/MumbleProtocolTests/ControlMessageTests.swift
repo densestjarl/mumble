@@ -8,11 +8,13 @@ import Testing
 @Suite("Control messages")
 struct ControlMessageTests {
     @Test func allTypesHaveConsecutiveIDs() {
-        #expect(MessageType.allCases.count == 27)
+        #expect(MessageType.allCases.count == 29)
         for (index, type) in MessageType.allCases.enumerated() {
             #expect(Int(type.rawValue) == index)
         }
         #expect(MessageType.pluginDataTransmission.rawValue == 26)
+        #expect(MessageType.fileTransferControl.rawValue == 27)
+        #expect(MessageType.fileData.rawValue == 28)
         #expect(MessageType.acl.description == "ACL")
     }
 

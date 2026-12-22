@@ -6,6 +6,7 @@
 @_exported import MumbleClient
 @_exported import MumbleCredentials
 @_exported import MumbleCrypto
+@_exported import MumbleFiles
 @_exported import MumbleModel
 @_exported import MumbleProto
 @_exported import MumbleProtocol
