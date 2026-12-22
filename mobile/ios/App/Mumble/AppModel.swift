@@ -51,14 +51,18 @@ final class AppModel {
 
     // MARK: Chat
 
-    private(set) var messages: [ChatMessage] = []
-    /// Unread messages from others since the chat was last opened.
-    private(set) var unreadCount = 0
-    /// The chat is currently shown (then nothing counts as unread).
-    var isChatVisible = false {
-        didSet { if isChatVisible { unreadCount = 0 } }
+    var chat = ConversationHistory()
+    var chatConnectionID: UUID? { client?.connectionID }
+
+    func conversation(for target: TextMessageTarget) -> Conversation? {
+        guard connectionState == .connected, let client,
+              let destination = ChatDestination(target, in: server) else { return nil }
+        return Conversation(connection: client.connectionID, destination: destination)
     }
-    private let maximumMessages = 500
+
+    func canSend(in conversation: Conversation) -> Bool {
+        connectionState == .connected && conversation.canSend(in: server, connection: chatConnectionID)
+    }
 
     /// Session active: connected, connecting or reconnecting.
     var isSessionActive: Bool { supervisor.isActive }
@@ -156,8 +160,7 @@ final class AppModel {
         voiceStatus = nil
         certificateFingerprint = nil
         audioError = nil
-        messages = []
-        unreadCount = 0
+        chat = ConversationHistory()
         restoreState = nil
         isAudioSuspended = false
         serverName = favorite.displayName
@@ -375,6 +378,11 @@ final class AppModel {
         isConnectTimeoutPaused = false
         backgroundReconnectTask?.cancel()
         backgroundReconnectTask = nil
+        chat = ConversationHistory()
+        server = ServerState()
+        sessionFavorite = nil
+        sessionPassword = nil
+        sessionIdentity = nil
         restoreState = nil
         isAudioSuspended = false
         hardwareButtons.update(enabled: false, title: "", subtitle: nil)
@@ -403,6 +411,7 @@ final class AppModel {
         closeConnection()
         guard let favorite = sessionFavorite else { return }
         connectionPath = networkPath
+        server = ServerState()
         connectionState = .connecting
         if attempt > 0 { log.add("Reconnecting (attempt \(attempt))") }
 
@@ -549,7 +558,13 @@ final class AppModel {
     let systemPushToTalk = SystemPushToTalk()
 
     /// Hold down (`true`) or release the push-to-talk button.
-    func setPushToTalk(_ pressed: Bool, source: PushToTalkLatch.Source = .screen) {
+    func setScreenPressed(_ pressed: Bool, owner: UUID) {
+        guard !pressed || canTransmitWithButton(source: .screen) else { return }
+        latch.setScreenPressed(pressed, owner: owner)
+        applyLatch()
+    }
+
+    func setPushToTalk(_ pressed: Bool, source: PushToTalkLatch.Source) {
         if pressed {
             guard canTransmitWithButton(source: source) else { return }
             latch.press(source)
@@ -613,6 +628,7 @@ final class AppModel {
     func toggleSelfMute() {
         guard let client else { return }
         let muted = !isSelfMuted
+        if muted { stopPushToTalk() }
         Task {
             do { try await client.setSelfMute(muted) } catch { self.log.add("Mute failed: \(error)") }
         }
@@ -621,6 +637,7 @@ final class AppModel {
     func toggleSelfDeaf() {
         guard let client else { return }
         let deafened = !isSelfDeafened
+        if deafened { stopPushToTalk() }
         Task {
             do { try await client.setSelfDeaf(deafened) } catch { self.log.add("Deafen failed: \(error)") }
         }
@@ -717,19 +734,23 @@ final class AppModel {
 
     // MARK: Chat and actions
 
-    /// Sends a text message and adds it to the history.
-    func sendText(_ text: String, to target: TextMessageTarget) {
-        guard let client else { return }
+    func sendDraft(in conversation: Conversation) {
+        guard let client, connectionState == .connected,
+              let request = chat.begin(conversation, in: server, connection: client.connectionID) else { return }
         Task {
             do {
-                let message = try await client.sendTextMessage(text, to: target)
-                self.append(message)
-            } catch ClientError.messageTooLong(let limit) {
-                self.log.add("Message too long (at most \(limit) characters)")
-                self.append(self.notice(String(localized: "Message not sent: longer than \(limit) characters")))
+                let message = try await client.sendTextMessage(request)
+                guard self.client === client else { return }
+                self.chat.finish(request, message: message)
             } catch {
-                self.log.add("Message not sent: \(error)")
-                self.append(self.notice(String(localized: "Message not sent: \(String(describing: error))")))
+                guard self.client === client else { return }
+                let reason: String
+                if case ClientError.messageTooLong(let limit) = error {
+                    reason = String(localized: "Message not sent: longer than \(limit) characters")
+                } else {
+                    reason = String(localized: "Couldn’t send. Your draft is saved here.")
+                }
+                self.chat.fail(request, reason: reason)
             }
         }
     }
@@ -761,10 +782,9 @@ final class AppModel {
         }
     }
 
-    private func append(_ message: ChatMessage) {
-        messages.append(message)
-        if messages.count > maximumMessages { messages.removeFirst(messages.count - maximumMessages) }
-        if !message.isOwn && !isChatVisible { unreadCount += 1 }
+    private func append(_ message: ChatMessage, destination: ChatDestination? = nil) {
+        guard let client else { return }
+        chat.append(message, to: Conversation(connection: client.connectionID, destination: destination))
     }
 
     /// Notice in the chat (from the app, not from the server).
@@ -824,6 +844,7 @@ final class AppModel {
         for task in tasks { task.cancel() }
         tasks.removeAll()
         self.client = nil
+        chat.cancelPending()
         microphone.client = nil
         if latch.releaseAll() { latchExpiryTask?.cancel() }
         isPushToTalkPressed = false
@@ -939,7 +960,7 @@ final class AppModel {
         case .textMessage(let received):
             let message = ChatMessage(received: received, state: server)
             log.add("Message from \(message.senderName)")
-            append(message)
+            append(message, destination: received.destination)
             playSound(.message)
         default:
             break

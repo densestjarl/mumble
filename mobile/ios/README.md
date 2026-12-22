@@ -34,3 +34,9 @@ Before a device build is distributed, check the icon and name, connect to a priv
 The Swift client is based on [Stephan Eichmeier’s Swift rebuild at 529fd55](https://github.com/stephensworld/mumble-iphoneos/tree/529fd5524ea31e76f2cd4f426c9ce889972dc6e1). The initial import preserves its app, package, tests, generated bindings and bundled libopus. The desktop CMake targets do not build this package.
 
 See the [client and Mumble licenses](LICENSE), [libopus notice](Sources/COpus/opus/COPYING) [Swift dependency notices](SwiftNotices.txt) and [BoringSSL license](BoringSSL.LICENSE). The app icon is rendered from [NobleMark.svg](App/Mumble/Assets.xcassets/NobleMark.imageset/NobleMark.svg) at 1024 × 1024 in opaque RGB.
+
+## Conversations and voice
+
+Open Messages to see your current channel, recent threads and other people on the server. Use a channel's context menu for other channels. Private text and channel messages have separate drafts and unread counts. The voice bar always names the live voice channel, including while writing to one person.
+
+A departed recipient or retired connection leaves a read-only thread. Copy or discard its unsent draft, then explicitly open a new thread to send again. History and drafts stay in memory during reconnects and are cleared when leaving the server. A successful text send means the client wrote the message to its transport. Mumble has no text delivery receipt.
