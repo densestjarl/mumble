@@ -1,0 +1,36 @@
+# Noble Chat for iPhone and iPad
+
+The iOS app connects to Mumble servers. Its Swift package builds independently of the desktop client. Start with Xcode 26.6, XcodeGen and a device running iOS 17 or later.
+
+## Build on macOS
+
+Run these commands from this directory.
+
+```sh
+brew install xcodegen
+swift test --force-resolved-versions --no-parallel
+Scripts/generate-project.sh
+open App/NobleChat.xcodeproj
+```
+
+Select the NobleChat scheme, choose a development team and use a bundle identifier you control. Choose your iPhone or iPad as the destination and run the app. For a compile check without a signing identity, use the following command.
+
+```sh
+xcodebuild -project App/NobleChat.xcodeproj -scheme NobleChat \
+  -destination 'generic/platform=iOS' -configuration Debug \
+  -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO build
+```
+
+Change [project.yml](App/project.yml) and regenerate the project after adding source files. The generation script copies the SwiftPM lockfile into the generated workspace and assembles the notices shown in Settings. The default build includes in-app push to talk. To enable the optional system control, provision the Push to Talk capability and run `MUMBLE_PUSH_TO_TALK=YES Scripts/generate-project.sh`. See [pushtotalk.yml](App/pushtotalk.yml).
+
+## Verification
+
+On Ubuntu with Swift 6.4, `swift test --force-resolved-versions --no-parallel` also runs loopback integration tests when the Ubuntu `mumble-server` package and OpenSSL are installed. Each test uses a temporary database. The macOS tests exercise the portable package. Neither test suite exercises the microphone or Bluetooth routing on a phone.
+
+Before a device build is distributed, check the icon and name, connect to a private test server, verify push to talk and mute with a second client, and test audio recovery across a lock, interruption and headset change. Review signing, privacy disclosures, third-party notices and export compliance separately for distribution.
+
+## Source and licenses
+
+The Swift client is based on [Stephan Eichmeier’s Swift rebuild at 529fd55](https://github.com/stephensworld/mumble-iphoneos/tree/529fd5524ea31e76f2cd4f426c9ce889972dc6e1). The initial import preserves its app, package, tests, generated bindings and bundled libopus. The desktop CMake targets do not build this package.
+
+See the [client and Mumble licenses](LICENSE), [libopus notice](Sources/COpus/opus/COPYING) [Swift dependency notices](SwiftNotices.txt) and [BoringSSL license](BoringSSL.LICENSE). The app icon is rendered from [NobleMark.svg](App/Mumble/Assets.xcassets/NobleMark.imageset/NobleMark.svg) at 1024 × 1024 in opaque RGB.
