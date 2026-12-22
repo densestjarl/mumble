@@ -235,7 +235,10 @@ public actor FileTransfers {
         guard jobs.removeValue(forKey: job.info.id) != nil else { return }
         job.worker?.cancel()
         job.pacing?.cancel()
-        queue.removeAll { $0.jobID == job.info.id && (!$0.terminal || (phase != .saved && phase != .delivered)) }
+        // A receipt acknowledges verification. Saving or discarding the
+        // local copy must not withdraw it while the writer is busy.
+        let keepTerminal = phase == .saved || phase == .discarded || phase == .delivered
+        queue.removeAll { $0.jobID == job.info.id && (!$0.terminal || !keepTerminal) }
         if notify, job.ready == nil, phase != .delivered, let session = job.session {
             try? enqueue(.record(session, .abort, .map([:])), for: job, terminal: true)
         }
@@ -244,7 +247,7 @@ public actor FileTransfers {
 
     public func cancel(_ id: UUID) {
         guard let job = jobs[id], job.info.phase != .saving else { return }
-        finish(job, .cancelled)
+        finish(job, job.ready == nil ? .cancelled : .discarded)
     }
 
     public func dismiss(_ id: UUID) {

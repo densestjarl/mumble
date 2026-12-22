@@ -109,12 +109,12 @@ struct ServerView: View {
         }
         .navigationTitle(model.server.rootChannel?.name ?? model.serverName ?? String(localized: "Connecting…"))
         .navigationBarTitleDisplayMode(.inline)
+        .encryptedFiles()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button("Disconnect", role: .destructive) { model.disconnect() }
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
-                EncryptedFilesButton()
                 Button { showChat = true } label: {
                     Image(systemName: "bubble.left.and.bubble.right")
                         .overlay(alignment: .topTrailing) {

@@ -7,7 +7,23 @@ import Testing
 private actor RelayQueue {
     var packets: [FilePacket] = []
 
-    func write(_ value: FilePacket) { packets.append(value) }
+    private var confirmationGate: AsyncStream<Void>?
+
+    func delayConfirmationWrite() -> AsyncStream<Void>.Continuation {
+        let (stream, continuation) = AsyncStream<Void>.makeStream()
+        confirmationGate = stream
+        return continuation
+    }
+
+    func write(_ value: FilePacket) async {
+        packets.append(value)
+        // The peer has the handshake reply but the socket has not yet
+        // completed the write, so the receipt must wait in the outbox.
+        if case .control(let bytes) = value, bytes.first == FileRecordType.m4.rawValue,
+           let confirmationGate {
+            for await _ in confirmationGate {}
+        }
+    }
 
     func next() async throws -> FilePacket {
         let deadline = ContinuousClock.now + .seconds(8)
@@ -133,10 +149,22 @@ private extension FileTransfers {
     func admitThenCancel(_ last: FileChunk, saturatingQueue: Bool) throws {
         guard let job = jobs.values.first else { throw TransferError.invalid }
         if saturatingQueue {
-            for _ in 0..<32 { try enqueue(.chunk(last), for: job) }
+            // Fill the normal queue under another ID. Cancelling this
+            // transfer cannot clear those entries to make room for abort.
+            // The writer skips the retired job when it resumes.
+            let other = FileJob(peer: job.info.peer, incoming: true, contact: job.contact, pin: nil)
+            for _ in 0..<32 { try enqueue(.chunk(last), for: other) }
         }
         admission(id: last.id, index: last.index, result: .accepted)
         cancel(job.info.id)
+        if saturatingQueue { #expect(queue.count == 33) }
+    }
+
+    var queuedReceipts: Int {
+        queue.filter {
+            if case .record(_, .receipt, _) = $0.payload { return true }
+            return false
+        }.count
     }
 
     func expireBeforeNextEvent() {
@@ -444,6 +472,47 @@ struct FileTransferTests {
         _ = try await b.control(to: a)
         let expected: TransferError = revoked ? .changedIdentity : .timedOut
         #expect(try await a.state().phase == .failed(expected))
+        await pair.close()
+    }
+
+    @Test(arguments: ["discard", "reset", "discardThenReset", "saveThenReset"])
+    func discardAfterVerificationKeepsReceiptUnlessRevoked(_ action: String) async throws {
+        let pair = try await Exchange()
+        let a = pair.sender
+        let b = pair.receiver
+        let gate = await b.outgoing.delayConfirmationWrite()
+        defer { gate.finish() }
+        let (local, remote) = try await pair.handshake()
+        await a.files.approve(local)
+        await b.files.approve(remote)
+        let last = try await pair.sendBytes()
+        await a.files.admission(id: last.id, index: last.index, result: .accepted)
+        _ = try await a.control(to: b)
+        let ready = try await b.wait(.ready)
+        try #require(await b.files.queuedReceipts == 1)
+        let pin = try #require(try await b.files.verifiedContact(b.peer))
+        switch action {
+        case "reset":
+            try await b.files.reset(pin)
+            #expect(try await b.state().phase == .cancelled)
+        case "saveThenReset":
+            await b.files.save(ready.id, in: pair.root, as: "saved.bin")
+            _ = try await b.wait(.saved)
+            try await b.files.reset(pin)
+        default:
+            await b.files.cancel(ready.id)
+            #expect(try await b.state().phase == .discarded)
+            if action == "discardThenReset" { try await b.files.reset(pin) }
+        }
+        try #require(await b.files.queuedReceipts == (action == "reset" ? 0 : 1))
+        gate.finish()
+        await b.files.writer?.value
+        if action == "discard" {
+            _ = try await b.control(to: a)
+            #expect(try await a.state().phase == .delivered)
+        } else {
+            #expect(await b.outgoing.packets.isEmpty)
+        }
         await pair.close()
     }
 

@@ -3,30 +3,54 @@
 import MumbleKit
 import SwiftUI
 
-struct EncryptedFilesButton: View {
+private extension AppModel {
+    var presentableFileCenter: FileTransferCenter? {
+        connectionState == .connected && pendingChannel == nil ? fileCenter : nil
+    }
+}
+
+extension View {
+    func encryptedFiles(conversation: Conversation? = nil) -> some View {
+        modifier(EncryptedFilesPresentation(conversation: conversation))
+    }
+}
+
+/// Keep the sheet on the screen's content. The toolbar button itself
+/// disappears when an invite or reconnect changes the active session.
+private struct EncryptedFilesPresentation: ViewModifier {
     @Environment(AppModel.self) private var model
     @State private var presented: FileTransferCenter?
-    var conversation: Conversation?
+    let conversation: Conversation?
 
-    var body: some View {
-        if let center = model.fileCenter, model.connectionState == .connected, model.pendingChannel == nil {
-            Button { presented = center } label: {
-                Image(systemName: center.hasOpenTransfers ? "lock.doc.fill" : "lock.doc")
-                    .overlay(alignment: .topTrailing) {
-                        if center.needsAction > 0 {
-                            Text(verbatim: "\(center.needsAction)")
-                                .font(.caption2.bold()).foregroundStyle(.white)
-                                .padding(.horizontal, 4).background(.red, in: Capsule())
-                                .offset(x: 8, y: -7)
-                        }
-                    }
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                if let center = model.presentableFileCenter {
+                    ToolbarItem(placement: .topBarTrailing) { button(for: center) }
+                }
             }
-            .accessibilityLabel("Encrypted files")
-            .accessibilityValue(center.needsAction > 0 ? Text("\(center.needsAction) pending") : Text(verbatim: ""))
             .sheet(item: $presented) { selected in
                 EncryptedFilesView(center: selected, conversation: conversation)
             }
+            .onChange(of: model.presentableFileCenter?.id) {
+                if presented !== model.presentableFileCenter { presented = nil }
+            }
+    }
+
+    private func button(for center: FileTransferCenter) -> some View {
+        Button { presented = center } label: {
+            Image(systemName: center.hasOpenTransfers ? "lock.doc.fill" : "lock.doc")
+                .overlay(alignment: .topTrailing) {
+                    if center.needsAction > 0 {
+                        Text(verbatim: "\(center.needsAction)")
+                            .font(.caption2.bold()).foregroundStyle(.white)
+                            .padding(.horizontal, 4).background(.red, in: Capsule())
+                            .offset(x: 8, y: -7)
+                    }
+                }
         }
+        .accessibilityLabel("Encrypted files")
+        .accessibilityValue(center.needsAction > 0 ? Text("\(center.needsAction) pending") : Text(verbatim: ""))
     }
 }
 
@@ -82,6 +106,7 @@ private struct EncryptedFilesView: View {
                                                canReviewContact: center.peers.contains(transfer.peer)) {
                                 path.append(.person(transfer.peer))
                             }
+                            .id(transfer.id)
                         } else {
                             ContentUnavailableView("Transfer closed", systemImage: "doc")
                         }
@@ -90,8 +115,8 @@ private struct EncryptedFilesView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { ChatVoiceBar() }
-        .onChange(of: model.fileCenter?.id, initial: true) {
-            if model.fileCenter !== center { dismiss() }
+        .onChange(of: model.presentableFileCenter?.id, initial: true) {
+            if model.presentableFileCenter !== center { dismiss() }
         }
         .onChange(of: center.service == nil) {
             if center.service == nil { path.removeAll() }

@@ -4031,6 +4031,16 @@
         }
       }
     },
+    "Discarded" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verworfen"
+          }
+        }
+      }
+    },
     "On desktop, your contact can right-click your name and choose “Show file safety number” or “Verify file identity”." : {
       "localizations" : {
         "de" : {
