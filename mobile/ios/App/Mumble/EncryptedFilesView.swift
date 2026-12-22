@@ -93,13 +93,10 @@ private struct EncryptedFilesView: View {
                 if let service = center.service {
                     switch page {
                     case .person(let peer):
-                        if center.peers.contains(peer), let state = center.state {
-                            SendFileView(peer: peer, service: service, maximumBytes: state.maximumBytes) { id in
-                                if path.last == page, center.service === service { path = [.transfer(id)] }
-                            }
-                        } else {
-                            ContentUnavailableView("Recipient unavailable", systemImage: "person.slash")
+                        SendFileView(peer: peer, service: service, center: center) { id in
+                            if path.last == page, center.service === service { path = [.transfer(id)] }
                         }
+                        .id(peer)
                     case .transfer(let id):
                         if let transfer = center.transfers.first(where: { $0.id == id }) {
                             FileTransferDetail(transfer: transfer, service: service,
