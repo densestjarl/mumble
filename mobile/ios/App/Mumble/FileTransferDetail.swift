@@ -36,6 +36,7 @@ private extension FileTransfer {
         case .ready: "Ready to save"
         case .saving: "Saving…"
         case .saved: "Saved"
+        case .discarded: "Discarded"
         case .cancelled: "Cancelled"
         case .failed(.changedIdentity): "Identity changed"
         case .failed: "Transfer failed"
@@ -91,6 +92,8 @@ struct FileTransferDetail: View {
     let reviewContact: () -> Void
     @State private var confirmDiscard = false
     @State private var exportName = ""
+    @State private var chooseFolder = false
+    @State private var pickerFailed = false
 
     var body: some View {
         Form {
@@ -106,7 +109,7 @@ struct FileTransferDetail: View {
                     Task { await service.unlock(transfer.id, password: password) }
                 }
             case .ready:
-                SaveFileView(transfer: transfer, service: service, name: $exportName)
+                saveOptions
             case .delivered:
                 Text("Your contact’s device verified the whole file. The receipt does not indicate whether they saved or opened it.")
             case .failed(let error):
@@ -137,6 +140,43 @@ struct FileTransferDetail: View {
         }
         .navigationTitle("File transfer")
         .navigationBarTitleDisplayMode(.inline)
+        // The form survives phase changes while the Files UI is open.
+        .fileImporter(isPresented: $chooseFolder, allowedContentTypes: [.folder]) { result in
+            guard transfer.phase == .ready else { return }
+            switch result {
+            case .success(let folder):
+                let chosenName = exportName
+                Task { await service.save(transfer.id, in: folder, as: chosenName) }
+            case .failure: pickerFailed = true
+            }
+        }
+        .onChange(of: transfer.phase == .ready) {
+            if transfer.phase != .ready {
+                chooseFolder = false
+                confirmDiscard = false
+                pickerFailed = false
+            }
+        }
+    }
+
+    private var saveOptions: some View {
+        Section {
+            TextField("Save as", text: $exportName)
+                .autocorrectionDisabled().textInputAutocapitalization(.never)
+                .onAppear { if exportName.isEmpty { exportName = transfer.suggestedName ?? "" } }
+            Button("Choose folder and save", systemImage: "folder") {
+                pickerFailed = false
+                chooseFolder = true
+            }
+            .disabled(exportName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if let error = transfer.saveError {
+                Text(error.fileMessage).foregroundStyle(.red)
+            } else if pickerFailed {
+                Text(TransferError.storage.fileMessage).foregroundStyle(.red)
+            }
+        } footer: {
+            Text("Only save files you expect. Existing files are never overwritten.")
+        }
     }
 
     private func cancel() {
@@ -164,42 +204,6 @@ private struct FilePasswordPrompt: View {
             else { Text("Enter the password shared by the sender. You have five attempts.") }
             if !text.isEmpty && !FilePassword.accepts(text) {
                 Text("The password must be 8–1,024 UTF-8 bytes.")
-            }
-        }
-    }
-}
-
-private struct SaveFileView: View {
-    let transfer: FileTransfer
-    let service: FileTransfers
-    @Binding var name: String
-    @State private var chooseFolder = false
-    @State private var pickerFailed = false
-
-    var body: some View {
-        Section {
-            TextField("Save as", text: $name)
-                .autocorrectionDisabled().textInputAutocapitalization(.never)
-                .onAppear { if name.isEmpty { name = transfer.suggestedName ?? "" } }
-            Button("Choose folder and save", systemImage: "folder") {
-                pickerFailed = false
-                chooseFolder = true
-            }
-            .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            if let error = transfer.saveError {
-                Text(error.fileMessage).foregroundStyle(.red)
-            } else if pickerFailed {
-                Text(TransferError.storage.fileMessage).foregroundStyle(.red)
-            }
-        } footer: {
-            Text("Only save files you expect. Existing files are never overwritten.")
-        }
-        .fileImporter(isPresented: $chooseFolder, allowedContentTypes: [.folder]) { result in
-            switch result {
-            case .success(let folder):
-                let chosenName = name
-                Task { await service.save(transfer.id, in: folder, as: chosenName) }
-            case .failure: pickerFailed = true
             }
         }
     }
