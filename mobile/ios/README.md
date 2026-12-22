@@ -41,7 +41,7 @@ Before a device build is distributed, check the icon and name, connect to a priv
 
 The Swift client is based on [Stephan Eichmeier’s Swift rebuild at 529fd55](https://github.com/stephensworld/mumble-iphoneos/tree/529fd5524ea31e76f2cd4f426c9ce889972dc6e1). The initial import preserves its app, package, tests, generated bindings and bundled libopus. The desktop CMake targets do not build this package.
 
-See the [client and Mumble licenses](LICENSE), [libopus notice](Sources/COpus/opus/COPYING) [Swift dependency notices](SwiftNotices.txt) and [BoringSSL license](BoringSSL.LICENSE). The app icon is rendered from [NobleMark.svg](App/Mumble/Assets.xcassets/NobleMark.imageset/NobleMark.svg) at 1024 × 1024 in opaque RGB.
+See the [client and Mumble licenses](LICENSE), [libopus notice](Sources/COpus/opus/COPYING), [Swift dependency notices](SwiftNotices.txt) and [BoringSSL license](BoringSSL.LICENSE). The app icon is rendered from [NobleMark.svg](App/Mumble/Assets.xcassets/NobleMark.imageset/NobleMark.svg) at 1024 × 1024 in opaque RGB.
 
 ## Conversations and voice
 
@@ -103,7 +103,7 @@ Noble Chat keeps a separate file identity and contact pins in the device-only Ke
 
 Sending reads one regular file twice. The second pass checks its contents against the first and stages encrypted chunks for retries. A receiver checks the signed sizes before accepting chunks, including while it is waiting for a password. Both directions use private, unlinked temporary files. Closing the app discards transfers that have not been saved.
 
-A delivery receipt means the app verified the complete file, including the signed Merkle root. It says nothing about whether the recipient saved or opened it. Saving rechecks all chunks, syncs the complete output in an Apple replacement directory and publishes it with an exclusive rename in the chosen folder. Desktop dotfiles and names containing colons keep their authenticated names on the wire. Files gets a visible suggested name, which you can edit to avoid collisions. If the provider cannot publish safely, choose another folder. The encrypted copy remains available to retry while the transfer is open.
+A delivery receipt means the app verified the complete file, including the signed Merkle root. Saving or discarding a verified copy preserves a pending receipt. Resetting the contact blocks it. A receipt says nothing about whether the recipient saved or opened the file. Saving rechecks all chunks, syncs the complete output in an Apple replacement directory and publishes it with an exclusive rename in the chosen folder. Desktop dotfiles and names containing colons keep their authenticated names on the wire. Files gets a visible suggested name, which you can edit to avoid collisions. If the provider cannot publish safely, choose another folder. The encrypted copy remains available to retry while the transfer is open.
 
 ### Transfer lifecycle
 
@@ -117,4 +117,4 @@ One chunk at a time waits for relay admission. Retries reuse its exact ciphertex
 
 The [relay integration test](Tests/IntegrationTests/FileRelayTests.swift) connects three clients, verifies the two participants, sends and saves a file, and checks that disabling transfers removes eligibility. On Linux, set `MUMBLE_FORK_SERVER` as above. It also inspects the third client's wire messages for unintended delivery.
 
-On macOS, start an isolated fork server on the loopback interface with file transfers enabled. Run `NOBLE_TEST_PORT=64738 swift test --force-resolved-versions --filter FileRelayTests` with its port. This test accepts the local test server's temporary TLS certificate and uses disposable in-memory identities. Production transfers require a TLS certificate and the device Keychain. Neither capability is advertised until explicitly enabled on a supported connection.
+On macOS, start an isolated fork server on the loopback interface with file transfers enabled. Run `NOBLE_TEST_PORT=64738 swift test --force-resolved-versions --filter FileRelayTests` with its port. This test accepts the local test server's temporary TLS certificate and uses disposable in-memory identities. Production transfers require a TLS certificate and the device Keychain. Neither capability is advertised until explicitly enabled on a supported connection. Outgoing transfers become available only after the opt-in write succeeds. A cancelled opt-in or a relay downgrade closes the local service and withdraws both capabilities while connected. Restoring relay support requires a fresh opt-in.

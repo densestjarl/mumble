@@ -30,6 +30,12 @@ extension ServerState {
     }
 }
 
+struct FileRelayConnection {
+    let id: UUID
+    let own: UInt32
+    let service: FileTransfers
+}
+
 extension MumbleClient {
     package typealias FileFactory = @Sendable (
         Data, UUID, FileLimits, @escaping FileTransfers.Transport
@@ -52,50 +58,64 @@ extension MumbleClient {
         if let fileTransfers { return fileTransfers }
         changingFileSupport = true
         defer { changingFileSupport = false }
+        try Task.checkCancellation()
+        let snapshot = await session.state
+        guard connectionState == .connected, snapshot.configuration.supportsFileTransfers,
+              let certificate = serverCertificate?.leaf, let own = snapshot.ownUser?.session else {
+            throw TransferError.unavailable
+        }
         let request = UUID()
-        fileServiceID = request
+        let connection = connectionID
+        let service = try await Task.detached(priority: .userInitiated) { [weak self] in
+            try factory(certificate, connection, snapshot.fileLimits) { [weak self] peer, packet in
+                guard let self else { throw TransferError.unavailable }
+                try await self.sendFilePacket(packet, to: peer, service: request)
+            }
+        }.value
         do {
-            let snapshot = await session.state
-            guard connectionState == .connected, snapshot.configuration.supportsFileTransfers,
-                  let certificate = serverCertificate?.leaf, let own = snapshot.ownUser?.session else {
-                throw TransferError.unavailable
+            // Until installation there is just one writer of the initial
+            // configuration. Retry if a membership or limit update raced
+            // either actor hop. The ordered reader owns refreshes thereafter.
+            while true {
+                try Task.checkCancellation()
+                let revision = fileRelayRevision
+                let current = await session.state
+                try await configureFiles(service, own: own, state: current)
+                if revision == fileRelayRevision { break }
             }
-            let connection = connectionID
-            let service = try await Task.detached(priority: .userInitiated) { [weak self] in
-                try factory(certificate, connection, snapshot.fileLimits) { [weak self] peer, packet in
-                    guard let self else { throw TransferError.unavailable }
-                    try await self.sendFilePacket(packet, to: peer, service: request)
-                }
-            }.value
-            let latest = await session.state
-            guard fileServiceID == request, connectionState == .connected, latest.ownUser?.session == own,
-                  latest.configuration.supportsFileTransfers else {
-                await service.close()
-                throw TransferError.unavailable
-            }
-            fileTransfers = service
-            await refreshFileTransfers()
             try Task.checkCancellation()
-            guard fileServiceID == request else { throw TransferError.unavailable }
+            guard connectionState == .connected else { throw TransferError.unavailable }
+            // A peer can respond before send() resumes. Route those frames
+            // internally, but keep the public service hidden until success.
+            fileRelay = FileRelayConnection(id: request, own: own, service: service)
+            advertisedFileSession = own
             try await advertiseFiles(true, own: own)
-            guard fileServiceID == request, connectionState == .connected else { throw TransferError.unavailable }
+            try Task.checkCancellation()
+            guard fileRelay?.id == request, connectionState == .connected else { throw TransferError.unavailable }
             return service
         } catch {
-            if fileServiceID == request { await retireFileTransfers() }
+            fileRelay = nil
+            await service.close()
+            // Even a failed or cancelled write may have reached the relay.
+            // Run cleanup outside the cancelled task.
+            try? await Task { try await withdrawFiles() }.value
             throw error
         }
     }
 
     public func disableFileTransfers() async throws {
         guard !changingFileSupport else { throw TransferError.busy }
-        guard fileTransfers != nil else { return }
         changingFileSupport = true
         defer { changingFileSupport = false }
         await retireFileTransfers()
-        let current = await session.state
-        if connectionState == .connected, current.configuration.supportsFileTransfers, let own = current.ownSession {
-            try await advertiseFiles(false, own: own)
-        }
+        try await withdrawFiles()
+    }
+
+    private func withdrawFiles() async throws {
+        guard let own = advertisedFileSession, connectionState == .connected else { return }
+        try await advertiseFiles(false, own: own)
+        // Retain the session on write failure so an explicit disable can retry.
+        advertisedFileSession = nil
     }
 
     private func advertiseFiles(_ available: Bool, own: UInt32) async throws {
@@ -107,26 +127,47 @@ extension MumbleClient {
     }
 
     func retireFileTransfers() async {
-        fileServiceID = nil
-        let service = fileTransfers
-        fileTransfers = nil
+        let service = fileRelay?.service
+        fileRelay = nil
+        if connectionState != .connected { advertisedFileSession = nil }
         await service?.close()
     }
 
+    private func configureFiles(_ service: FileTransfers, own: UInt32, state: ServerState) async throws {
+        guard connectionState == .connected, state.configuration.supportsFileTransfers,
+              let user = state.ownUser, user.session == own else { throw TransferError.unavailable }
+        let peers = state.users(in: user.channelID).compactMap { state.filePeer($0.session, connection: connectionID) }
+        await service.configure(peers: peers, limits: state.fileLimits)
+    }
+
+    /// Called only by the ordered control reader. Never wait here for a
+    /// socket write, which might itself need the reader to keep making progress.
     func refreshFileTransfers() async {
+        fileRelayRevision &+= 1
+        guard let relay = fileRelay else { return }
         let current = await session.state
-        guard let service = fileTransfers else { return }
-        guard connectionState == .connected, current.configuration.supportsFileTransfers, let own = current.ownUser else {
+        guard fileRelay?.id == relay.id else { return }
+        do {
+            try await configureFiles(relay.service, own: relay.own, state: current)
+        } catch {
+            // An in-flight enable handles its own rollback after the
+            // advertisement finishes. Otherwise reserve the withdrawal
+            // now so a new enable cannot overtake it.
+            let withdraw = !changingFileSupport
+            changingFileSupport = true
             await retireFileTransfers()
-            return
+            if withdraw {
+                Task {
+                    defer { changingFileSupport = false }
+                    try? await withdrawFiles()
+                }
+            }
         }
-        let peers = current.users(in: own.channelID).compactMap { current.filePeer($0.session, connection: connectionID) }
-        await service.configure(peers: peers, limits: current.fileLimits)
     }
 
     private func sendFilePacket(_ packet: FilePacket, to peer: FilePeer, service: UUID) async throws {
         let current = await session.state
-        guard fileServiceID == service, connectionState == .connected,
+        guard fileRelay?.id == service, connectionState == .connected,
               current.filePeer(peer.session, connection: connectionID) == peer else { throw TransferError.unavailable }
         switch packet {
         case .control(let bytes):
@@ -146,9 +187,9 @@ extension MumbleClient {
     }
 
     func receiveFileMessage(_ message: ControlMessage) async {
-        guard let service = fileTransfers else { return }
+        guard let service = fileRelay?.service else { return }
         let current = await session.state
-        guard service === fileTransfers, connectionState == .connected, let own = current.ownSession else { return }
+        guard service === fileRelay?.service, connectionState == .connected, let own = current.ownSession else { return }
         switch message {
         case .fileTransferControl(let control):
             guard control.hasActor, control.hasPayload, (1...65536).contains(control.payload.count),

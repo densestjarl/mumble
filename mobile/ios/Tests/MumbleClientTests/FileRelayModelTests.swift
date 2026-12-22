@@ -144,3 +144,221 @@ struct FileRelayModelTests {
         await client.disconnect()
     }
 }
+
+// Delay the completion of exactly one write after its bytes have
+// reached the server. Incoming frames must keep moving in the meantime.
+private actor FileSupportTransport: ByteStreamTransport {
+    enum Pause { case login, enable, disable }
+    nonisolated let raw = InMemoryTransport()
+    nonisolated var incoming: AsyncThrowingStream<[UInt8], any Error> { raw.incoming }
+    nonisolated let serverCertificate: ServerCertificateChain? = .init(
+        host: "localhost", port: 64738, certificates: [Data([1])], isTrustedBySystem: true)
+    private nonisolated let gate = AsyncStream<Void>.makeStream()
+    private let pause: Pause
+    private let fail: Bool
+    private(set) var held = false
+    private(set) var messages: [Bool] = []
+
+    init(_ pause: Pause, fail: Bool = false) {
+        self.pause = pause
+        self.fail = fail
+    }
+
+    func connect() async throws { try await raw.connect() }
+    func close() async { release(); await raw.close() }
+    nonisolated func release() { gate.continuation.finish() }
+
+    func send(_ bytes: [UInt8]) async throws {
+        try await raw.send(bytes)
+        var decoder = ControlFrameDecoder()
+        for frame in try decoder.feed(bytes) {
+            let kind: Pause
+            switch try ControlMessage(frame: frame) {
+            case .authenticate: kind = .login
+            case .userState(let update) where update.hasFileTransferCapable:
+                #expect(update.session == 1)
+                #expect(update.hasFileTransferDeliveryReceipts)
+                #expect(update.fileTransferDeliveryReceipts == update.fileTransferCapable)
+                messages.append(update.fileTransferCapable)
+                kind = update.fileTransferCapable ? .enable : .disable
+            default: continue
+            }
+            if kind == pause && !held {
+                held = true
+                for await _ in gate.stream {}
+                if fail { throw TransportError.closed }
+            }
+        }
+    }
+}
+
+private final class TemporaryFileCredentials: FileSecretStorage, @unchecked Sendable {
+    private let lock = NSLock()
+    private var records = [String: Data]()
+
+    func read(_ account: String) -> Data? { lock.withLock { records[account] } }
+    func insert(_ account: String, value: Data) throws {
+        try lock.withLock {
+            guard records[account] == nil else { throw TransferError.storage }
+            records[account] = value
+        }
+    }
+    func remove(_ account: String) { lock.withLock { records[account] = nil } }
+}
+
+private extension MumbleClient {
+    func enableForTest() async throws -> FileTransfers {
+        try await enableFileTransfers { cert, connection, limits, send in
+            try FileTransfers(certificate: cert, connection: connection, limits: limits,
+                              trust: FileTrust(storage: TemporaryFileCredentials()), transport: send)
+        }
+    }
+}
+
+extension FileRelayModelTests {
+    private func waitFor(_ condition: () async -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while await !condition() {
+            guard .now < deadline else { throw TransferError.timedOut }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    private func synchronize(_ client: MumbleClient, _ wire: FileSupportTransport) async throws {
+        var config = MumbleProto_ServerConfig()
+        config.fileTransferRelayVersion = 1
+        config.videoRelayVersion = 2
+        var peer = MumbleProto_UserState()
+        peer.session = 2
+        peer.fileTransferDeliveryReceipts = true
+        peer.screenSharing = true
+        for message in [.serverConfig(config)] + login() + [.userState(peer)] {
+            await wire.raw.deliver(try message.encoded())
+        }
+        try await client.waitUntilSynchronized()
+        try await waitFor { await client.session.state.videoShares.count == 1 }
+    }
+
+    @Test(arguments: ["success", "cancel", "failure", "downgrade"])
+    func optInWhileWritesAreSuspended(_ outcome: String) async throws {
+        let wire = FileSupportTransport(.enable, fail: outcome == "failure")
+        defer { wire.release() }
+        let client = MumbleClient(controlTransport: wire, datagramTransport: nil,
+                                  configuration: .init(username: "Alice"))
+        try await client.connect()
+        try await synchronize(client, wire)
+        let enable = Task { try await client.enableForTest() }
+        try await waitFor { await wire.held }
+        #expect(await client.fileTransfers == nil)
+        var remove = MumbleProto_UserRemove()
+        remove.session = 2
+        var config = MumbleProto_ServerConfig()
+        config.maxFileTransferSize = 32000
+        if outcome == "downgrade" { config.fileTransferRelayVersion = 0 }
+        await wire.raw.deliver(try ControlMessage.userRemove(remove).encoded())
+        await wire.raw.deliver(try ControlMessage.serverConfig(config).encoded())
+        // A subsequent frame is a barrier for the preceding service refresh.
+        var barrier = MumbleProto_ServerConfig()
+        barrier.maxBandwidth = 96000
+        await wire.raw.deliver(try ControlMessage.serverConfig(barrier).encoded())
+        try await waitFor { await client.session.state.configuration.maxBandwidth == 96000 }
+        if outcome == "cancel" { enable.cancel() }
+        wire.release()
+        switch await enable.result {
+        case .success(let files):
+            #expect(outcome == "success")
+            #expect(await client.fileTransfers === files)
+            let snapshot = await files.snapshot()
+            #expect(snapshot.peers.isEmpty)
+            #expect(snapshot.maximumBytes == 31984)
+            try await client.disableFileTransfers()
+        case .failure:
+            #expect(outcome != "success")
+        }
+        #expect(await client.fileTransfers == nil)
+        #expect(await wire.messages == [true, false])
+        await client.disconnect()
+    }
+
+    @Test func relayWithdrawalDoesNotBlockTheControlReader() async throws {
+        let wire = FileSupportTransport(.disable)
+        defer { wire.release() }
+        let client = MumbleClient(controlTransport: wire, datagramTransport: nil,
+                                  configuration: .init(username: "Alice"))
+        try await client.connect()
+        try await synchronize(client, wire)
+        let files = try await client.enableForTest()
+        #expect(await files.snapshot().peers.count == 1)
+        var off = MumbleProto_ServerConfig()
+        off.fileTransferRelayVersion = 0
+        await wire.raw.deliver(try ControlMessage.serverConfig(off).encoded())
+        try await waitFor { await !files.snapshot().available }
+        #expect(await client.fileTransfers == nil)
+        try await waitFor { await wire.held }
+        var next = MumbleProto_ServerConfig()
+        next.fileTransferRelayVersion = 1
+        await wire.raw.deliver(try ControlMessage.serverConfig(next).encoded())
+        try await waitFor { await client.session.state.configuration.supportsFileTransfers }
+        #expect(await client.fileTransfers == nil)
+        #expect(await wire.messages == [true, false])
+        wire.release()
+        await client.disconnect()
+    }
+
+    @Test func cancelledOptInNeverAdvertisesSupport() async throws {
+        let wire = FileSupportTransport(.enable)
+        wire.release()
+        let client = MumbleClient(controlTransport: wire, datagramTransport: nil,
+                                  configuration: .init(username: "Alice"))
+        try await client.connect()
+        try await synchronize(client, wire)
+        let enabling = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await client.enableFileTransfers { _, _, _, _ in
+                Issue.record("A cancelled opt-in should not access the Keychain")
+                throw TransferError.storage
+            }
+        }
+        await #expect(throws: CancellationError.self) { _ = try await enabling.value }
+        #expect(await wire.messages.isEmpty)
+        #expect(await client.fileTransfers == nil)
+        await client.disconnect()
+    }
+
+    @Test func failedWithdrawalCanRetryAfterLocalShutdown() async throws {
+        let wire = FileSupportTransport(.disable, fail: true)
+        wire.release()
+        let client = MumbleClient(controlTransport: wire, datagramTransport: nil,
+                                  configuration: .init(username: "Alice"))
+        try await client.connect()
+        try await synchronize(client, wire)
+        let files = try await client.enableForTest()
+        await #expect(throws: TransportError.closed) { try await client.disableFileTransfers() }
+        #expect(await !files.snapshot().available)
+        #expect(await client.fileTransfers == nil)
+        try await client.disableFileTransfers()
+        try await client.disableFileTransfers()
+        #expect(await wire.messages == [true, false, false])
+        await client.disconnect()
+    }
+
+    @Test func failedLoginWriteClosesAnEarlySession() async throws {
+        let wire = FileSupportTransport(.login, fail: true)
+        defer { wire.release() }
+        let client = MumbleClient(controlTransport: wire, datagramTransport: nil,
+                                  configuration: .init(username: "Alice"))
+        let connecting = Task { try await client.connect() }
+        try await waitFor { await wire.held }
+        try await synchronize(client, wire)
+        let files = try await client.enableForTest()
+        let share = try #require(await client.session.state.videoShares.first)
+        let video = try await client.watch(share)
+        wire.release()
+        await #expect(throws: TransportError.closed) { try await connecting.value }
+        #expect(await client.fileTransfers == nil)
+        #expect(await !files.snapshot().available)
+        #expect(await client.selectedVideo == nil)
+        await client.stopWatching(video.token)
+        await client.disconnect()
+    }
+}

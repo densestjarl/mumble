@@ -145,8 +145,11 @@ public actor MumbleClient {
     public nonisolated var serverCertificate: ServerCertificateChain? { controlTransport.serverCertificate }
 
     var selectedVideo: SelectedVideo?
-    public internal(set) var fileTransfers: FileTransfers?
-    var fileServiceID: UUID?
+    /// Outbound sends can start only after the opt-in write succeeds.
+    public var fileTransfers: FileTransfers? { changingFileSupport ? nil : fileRelay?.service }
+    var fileRelay: FileRelayConnection?
+    var fileRelayRevision: UInt64 = 0
+    var advertisedFileSession: UInt32?
     var changingFileSupport = false
     private let control: ControlConnection
     private nonisolated let controlTransport: any ByteStreamTransport
@@ -207,11 +210,10 @@ public actor MumbleClient {
             if case .disconnected = connectionState {} else {
                 disconnectCause = DisconnectCause(connectError: error)
                 setState(.disconnected(reason: String(describing: error)))
-                await session.finish()
             }
-            for task in tasks { task.cancel() }
-            tasks.removeAll()
-            await control.close()
+            // An early ServerSync may have started voice, a video
+            // subscription or file transfers before the write failed.
+            await disconnect()
             throw error
         }
         if case .disconnected = connectionState { return }
@@ -589,7 +591,7 @@ public actor MumbleClient {
             }
         }
         if selectedVideo != nil && !events.isEmpty { await checkVideoSubscription() }
-        if fileTransfers != nil {
+        if fileRelay != nil || changingFileSupport {
             switch message {
             case .serverConfig, .channelRemove, .userState, .userRemove:
                 await refreshFileTransfers()
