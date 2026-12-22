@@ -16,8 +16,6 @@ struct FileSafetyView: View {
         Section {
             if approve != nil {
                 Text("Compare every group with \(verification.peer.name) in person or over another trusted connection. Cancel if anything differs.")
-            }
-            if approve != nil, transfer?.incoming == false {
                 Text("On desktop, your contact can right-click your name and choose “Show file safety number” or “Verify file identity”.")
             }
             FileSafetyCode(number: verification.number)
