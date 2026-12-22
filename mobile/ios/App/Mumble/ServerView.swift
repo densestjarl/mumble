@@ -109,6 +109,7 @@ struct ServerView: View {
         }
         .navigationTitle(model.server.rootChannel?.name ?? model.serverName ?? String(localized: "Connecting…"))
         .navigationBarTitleDisplayMode(.inline)
+        .encryptedFiles()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button("Disconnect", role: .destructive) { model.disconnect() }

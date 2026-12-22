@@ -97,18 +97,35 @@ struct ManifestTests {
         }
     }
 
-    @Test func optionalPassword() throws {
+    @Test func passwordPromptUsesTheSameByteLimitsAsTheProtocol() throws {
+        for count in [7, 8, 1024, 1025] {
+            let input = String(repeating: "a", count: count)
+            let accepted = count == 8 || count == 1024
+            #expect(FilePassword.accepts(input) == accepted)
+            #expect(((try? FilePassword(input)) != nil) == accepted)
+        }
+        #expect(FilePassword.accepts("🔑🔑"))
+        #expect(!FilePassword.accepts(String(repeating: "🔑", count: 257)))
+    }
+
+    @Test func optionalPassword() async throws {
+        // Hosted suites can run concurrently on a phone. Share the
+        // production worker with FileTransferTests to bound password memory.
+        let worker = FileWorker.shared
         let alice = try TransferIdentity()
         let (sender, receiver) = try makeSessions(sender: alice, receiver: TransferIdentity())
         let (source, parts) = try makeFile(alice, protected: true)
         #expect(throws: TransferError.invalid) { try FilePassword("short") }
         #expect(throws: TransferError.invalid) { try source.manifest(for: sender, identity: alice, password: nil) }
         let password = try FilePassword("test-only password")
-        let record = try source.manifest(for: sender, identity: alice, password: password)
+        let builder = try ManifestBuilder(source, for: sender, identity: alice)
+        let record = try await worker.manifest(builder, password: password)
         let verified = try VerifiedManifest(record, from: receiver, limit: sample.count)
         #expect(throws: TransferError.invalid) { try verified.unlock() }
-        #expect(throws: TransferError.invalid) { try verified.unlock(password: FilePassword("wrong password")) }
-        let cipher = try verified.unlock(password: password)
+        await #expect(throws: TransferError.invalid) {
+            _ = try await worker.unlock(verified, password: FilePassword("wrong password"))
+        }
+        let cipher = try await worker.unlock(verified, password: password)
         let chunk = try source.seal(parts[0], at: 0)
         #expect(try cipher.open(chunk, at: 0) == parts[0])
     }
