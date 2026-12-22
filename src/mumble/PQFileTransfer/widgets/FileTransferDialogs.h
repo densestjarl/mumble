@@ -39,12 +39,17 @@ public:
 		Sending,
 		/// The user chose to verify a known contact (user menu).
 		Manual,
+		/// Read-only comparison, including while a sender waits for approval.
+		Comparison,
 	};
 
 	SafetyNumberDialog(const QString &peerName, const QString &safetyDigits, const QByteArray &qrPayload,
 					   QWidget *parent = nullptr, Purpose purpose = Purpose::Receiving);
 
 	bool verified() const { return m_verified; }
+
+signals:
+	void comparisonRequested();
 
 private:
 	bool m_verified = false;

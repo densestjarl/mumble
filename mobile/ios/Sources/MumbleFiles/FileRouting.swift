@@ -47,8 +47,13 @@ extension FileTransfers {
             if let sender = job.sender {
                 if type == .m2 {
                     try enqueue(.control(sender.answer(frame)), for: job)
+                    // Avoid flashing an action badge for normal replies.
+                    // A strict desktop recipient may need a manual comparison,
+                    // even if this phone has previously verified that contact.
+                    job.comparisonAfter = .now + .milliseconds(500)
                 } else {
                     let session = try sender.finish(frame)
+                    job.comparisonAfter = nil
                     job.sender = nil
                     try established(job, session: session)
                 }

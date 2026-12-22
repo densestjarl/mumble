@@ -101,6 +101,9 @@ SafetyNumberDialog::SafetyNumberDialog(const QString &peerName, const QString &s
 		case Purpose::Receiving:
 			setWindowTitle(tr("Verify sender before receiving"));
 			break;
+		case Purpose::Comparison:
+			setWindowTitle(tr("File safety number for %1").arg(peerName));
+			break;
 		case Purpose::Manual:
 			setWindowTitle(tr("Verify %1").arg(peerName));
 			break;
@@ -119,6 +122,11 @@ SafetyNumberDialog::SafetyNumberDialog(const QString &peerName, const QString &s
 		case Purpose::Receiving:
 			intro = tr("Your settings ask you to verify new contacts first. Compare this safety number with the one "
 					   "<b>%1</b> sees before accepting their file.")
+						.arg(name);
+			break;
+		case Purpose::Comparison:
+			intro = tr("Compare every group with <b>%1</b> over a trusted connection. "
+					   "Viewing this number leaves your verification settings unchanged.")
 						.arg(name);
 			break;
 		case Purpose::Manual:
@@ -147,7 +155,28 @@ SafetyNumberDialog::SafetyNumberDialog(const QString &peerName, const QString &s
 	digits->setTextInteractionFlags(Qt::TextSelectableByMouse);
 	layout->addWidget(digits);
 
+	if (purpose == Purpose::Comparison) {
+		auto *close = new QDialogButtonBox(QDialogButtonBox::Close, this);
+		connect(close, &QDialogButtonBox::rejected, this, &QDialog::reject);
+		layout->addWidget(close);
+		return;
+	}
+	if (purpose == Purpose::Receiving) {
+		layout->addWidget(wrappedLabel(tr("If the sender cannot see their number, share your public file identity "
+										  "so they can compare it. The transfer still needs your approval."),
+									   this));
+		auto *compare = new QPushButton(tr("Let sender compare"), this);
+		compare->setAutoDefault(false);
+		connect(compare, &QPushButton::clicked, this, [this, compare]() {
+			compare->setEnabled(false);
+			emit comparisonRequested();
+		});
+		layout->addWidget(compare);
+	}
+
 	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Yes | QDialogButtonBox::No, this);
+	buttons->button(QDialogButtonBox::Yes)->setAutoDefault(false);
+	buttons->button(QDialogButtonBox::No)->setDefault(true);
 	buttons->button(QDialogButtonBox::Yes)->setText(tr("They match — &verify"));
 	buttons->button(QDialogButtonBox::No)->setText(purpose == Purpose::Manual ? tr("&Cancel") : tr("&Not now"));
 	connect(buttons, &QDialogButtonBox::accepted, this, [this]() {

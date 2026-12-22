@@ -85,6 +85,8 @@ private slots:
 	void secondTransferWhileFirstReady();
 	void readyTransferDoesNotExpire();
 	void firstContactPinFlags();
+	void compareBeforeFirstContactApproval_data();
+	void compareBeforeFirstContactApproval();
 	void delayedIdentityVerificationStillDelivers();
 	void unansweredHandshakeStillExpires();
 	void verificationTimeoutIsNormalized_data();
@@ -1854,6 +1856,103 @@ void TestFileTransferEngine::readyTransferDoesNotExpire() {
 }
 
 // Both users can take longer than a network timeout to verify safety numbers.
+void TestFileTransferEngine::compareBeforeFirstContactApproval_data() {
+	QTest::addColumn< QString >("outcome");
+	for (const char *outcome : { "approve", "late-m3", "decline", "disconnect", "expiry", "invalid-m3" })
+		QTest::newRow(outcome) << QString::fromLatin1(outcome);
+}
+
+void TestFileTransferEngine::compareBeforeFirstContactApproval() {
+	QFETCH(QString, outcome);
+	EnginePair pair(m_alice, m_bob, m_aliceFp, m_bobFp);
+	pair.bob.setPeerLookup([](unsigned int) { return PQFT::FileTransferEngine::PeerSnapshot{ "Alice", {}, true }; });
+	QSignalSpy receiverPrompts(&pair.bob, &PQFT::FileTransferEngine::firstContact);
+	QSignalSpy retired(&pair.bob, &PQFT::FileTransferEngine::firstContactRetired);
+	QSignalSpy senderPrompts(&pair.alice, &PQFT::FileTransferEngine::firstContact);
+	QSignalSpy received(&pair.bob, &PQFT::FileTransferEngine::transferUpdated);
+	QByteArray delayed;
+	int controls = 0;
+	int chunks   = 0;
+	pair.alice.setTransport(
+		[&](unsigned int, const QByteArray &frame) {
+			++controls;
+			quint8 type = 0;
+			QVERIFY(PQFT::FTFrame::decodeHeader(frame, type));
+			if (type == PQFT::FTFrame::TypeM3) {
+				if (outcome == "late-m3") {
+					delayed = frame;
+					return;
+				}
+				// Ignore oversized and subsequent records. The first bounded
+				// M3 must still be validated when the user approves.
+				pair.bob.onControlMessage(AliceSession, frame + QByteArray(PQFT::MaxControlPayload, 'x'));
+				if (outcome == "invalid-m3")
+					pair.bob.onControlMessage(AliceSession, frame.left(1));
+			}
+			pair.bob.onControlMessage(AliceSession, frame);
+			if (type == PQFT::FTFrame::TypeM3)
+				pair.bob.onControlMessage(AliceSession, frame.left(1));
+		},
+		[&](const QByteArray &id, quint64 index, quint64 count, const QByteArray &data) {
+			++chunks;
+			pair.bob.onDataMessage(AliceSession, id, index, count, data);
+		});
+	QCOMPARE(pair.alice.startSend(writeTestFile(4096), "application/octet-stream", false, {}, { { BobSession, {} } },
+								  { { BobSession, "Bob" } }),
+			 4096ull);
+	QCOMPARE(receiverPrompts.size(), 1);
+	const quint64 token = receiverPrompts.first().at(5).toULongLong();
+	pair.bob.beginFirstContactComparison(AliceSession, 0);
+	pair.bob.beginFirstContactComparison(AliceSession, token + 1);
+	QCOMPARE(controls, 1);
+	QVERIFY(pair.alice.comparisonFingerprint(BobSession, "Bob").isEmpty());
+	pair.bob.beginFirstContactComparison(AliceSession, token);
+	pair.bob.beginFirstContactComparison(AliceSession, token);
+	pair.bob.resolveFirstContact(AliceSession, true, token + 1);
+	QCOMPARE(controls, 2);
+	QCOMPARE(pair.alice.comparisonFingerprint(BobSession, "Bob"), m_bobFp);
+	QVERIFY(pair.alice.comparisonFingerprint(BobSession, "Renamed").isEmpty());
+	QVERIFY(pair.bob.comparisonFingerprint(AliceSession, "Alice").isEmpty());
+	QVERIFY(pair.bob.m_receiveJobs.isEmpty());
+	QCOMPARE(senderPrompts.size(), 0);
+	QCOMPARE(chunks, 0);
+
+	if (outcome == "disconnect")
+		pair.bob.abortAll();
+	else if (outcome == "decline")
+		pair.bob.resolveFirstContact(AliceSession, false, token);
+	else if (outcome == "expiry") {
+		pair.bob.m_pendingHandshakes.value(AliceSession).timeout->start(1);
+		QTRY_COMPARE(retired.size(), 1);
+	}
+	pair.bob.resolveFirstContact(AliceSession, true, token);
+	if (outcome == "late-m3") {
+		QCOMPARE(senderPrompts.size(), 0);
+		QVERIFY(!delayed.isEmpty());
+		pair.bob.onControlMessage(AliceSession, delayed);
+	}
+	if (outcome != "approve" && outcome != "late-m3") {
+		QVERIFY(pair.bob.m_receiveJobs.isEmpty());
+		QVERIFY(pair.bob.m_pendingHandshakes.isEmpty());
+		QCOMPARE(senderPrompts.size(), 0);
+		QCOMPARE(controls, 2);
+		QCOMPARE(chunks, 0);
+		return;
+	}
+
+	QCOMPARE(senderPrompts.size(), 1);
+	QCOMPARE(senderPrompts.first().at(2), receiverPrompts.first().at(2));
+	QCOMPARE(pair.bob.comparisonFingerprint(AliceSession, "Alice"), m_aliceFp);
+	QVERIFY(pair.bob.comparisonFingerprint(AliceSession, "Renamed").isEmpty());
+	QCOMPARE(controls, 2);
+	QCOMPARE(chunks, 0);
+	const auto id = senderPrompts.first().at(3).toByteArray();
+	pair.alice.resolveSendAuthorization(BobSession, id, true);
+	QTRY_VERIFY(sawState(received, id, PQFT::FTTransferInfo::State::Ready));
+	QVERIFY(pair.bob.comparisonFingerprint(AliceSession, "Alice").isEmpty());
+	QVERIFY(chunks > 0);
+}
+
 void TestFileTransferEngine::delayedIdentityVerificationStillDelivers() {
 	EnginePair pair(m_alice, m_bob, m_aliceFp, m_bobFp);
 	PQFT::FileTransferEngine::Config config;

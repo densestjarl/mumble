@@ -10,6 +10,7 @@ final class FileJob {
     var pin: FilePin?
     var approved = false
     var sender: SendingHandshake?
+    var comparisonAfter: ContinuousClock.Instant?
     var receiver: ReceivingHandshake?
     var session: FileSession?
     var outgoing: OutgoingFile?
@@ -213,7 +214,20 @@ public actor FileTransfers {
     @discardableResult
     func expire(now: ContinuousClock.Instant) -> Bool {
         for job in Array(jobs.values) {
-            if let end = job.deadline, end <= now { finish(job, .failed(.timedOut)) }
+            if let end = job.deadline, end <= now {
+                finish(job, .failed(.timedOut))
+            } else if let after = job.comparisonAfter, after <= now, let sender = job.sender {
+                // Only a sender still waiting for M4 needs a comparison.
+                // Reuse the existing deadline timer without extending it.
+                job.comparisonAfter = nil
+                do {
+                    try validate(job)
+                    guard let number = try sender.comparisonNumber else { throw TransferError.invalid }
+                    publish(job, .comparing(number))
+                } catch {
+                    fail(job, error)
+                }
+            }
         }
         if jobs.values.contains(where: { $0.deadline != nil }) { return true }
         timeout = nil

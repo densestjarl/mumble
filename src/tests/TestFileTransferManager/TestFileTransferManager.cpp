@@ -911,6 +911,36 @@ private slots:
 		QVERIFY(!QFile::exists(m_directory->filePath("owned-duplicate.bin")));
 	}
 
+	void sharingPublicIdentityRequiresCurrentPrompt() {
+		FileTransferManager manager;
+		QVERIFY(setupTrustFixture(manager));
+		QVERIFY(manager.m_identity->createDeviceIdentity());
+		QSignalSpy prompts(&manager, &FileTransferManager::firstContact);
+		deliverControl(manager, m_oldM1);
+		QTRY_COMPARE(prompts.size(), 1);
+		const auto token = manager.firstContactToken(42);
+		const auto fp    = prompts.first().at(1).toByteArray();
+		QVERIFY(!manager.beginFirstContactComparison(42, fp, 0));
+		QVERIFY(!manager.beginFirstContactComparison(42, fp, token + 1));
+		QVERIFY(!manager.beginFirstContactComparison(42, QByteArray(fp.size(), 'x'), token));
+		QVERIFY(!manager.beginFirstContactComparison(43, fp, token));
+		const auto original = m_peer->qsName;
+		m_peer->qsName      = "Another user";
+		QVERIFY(!manager.beginFirstContactComparison(42, fp, token));
+		m_peer->qsName               = original;
+		m_peer->bFileTransferCapable = false;
+		QVERIFY(!manager.beginFirstContactComparison(42, fp, token));
+		m_peer->bFileTransferCapable = true;
+		QVERIFY(QMetaObject::invokeMethod(manager.m_engine, []() {}, Qt::BlockingQueuedConnection));
+		QCOMPARE(m_signCalls.load(), 0);
+		QVERIFY(manager.beginFirstContactComparison(42, fp, token));
+		QTRY_COMPARE(m_signCalls.load(), 1);
+		QVERIFY(manager.m_trustStore->list().isEmpty());
+		QVERIFY(!manager.resolveFirstContact(42, fp, token, false));
+		QVERIFY(!manager.beginFirstContactComparison(42, fp, token));
+		QVERIFY(manager.m_trustStore->list().isEmpty());
+	}
+
 	void firstUseM1AloneDoesNotPin() {
 		m_global->s.bFTRequireVerification = false;
 		FileTransferManager manager;
@@ -929,6 +959,7 @@ private slots:
 	void receivedFileFirstUse_data() {
 		QTest::addColumn< QString >("existing");
 		QTest::newRow("new-peer") << QStringLiteral("none");
+		QTest::newRow("compare-while-waiting") << QStringLiteral("compare");
 		QTest::newRow("changed-key") << QStringLiteral("changed");
 	}
 	void receivedFileFirstUse() {
@@ -983,9 +1014,30 @@ private slots:
 		QSignalSpy prompts(&receiver, &FileTransferManager::firstContact);
 		QSignalSpy blocked(&receiver, &FileTransferManager::peerBlocked);
 		QSignalSpy updates(&receiver, &FileTransferManager::transferUpdated);
-		QVERIFY(sender.startSend(input.fileName(), "application/octet-stream", false, {},
-								 { { 41, receiver.m_identity->fingerprint() } })
-				> 0);
+		QSignalSpy senderPrompts(&sender, &PQFT::FileTransferEngine::firstContact);
+		const bool compare  = existing == QLatin1String("compare");
+		const auto expected = compare ? QByteArray() : receiver.m_identity->fingerprint();
+		QVERIFY(sender.startSend(input.fileName(), "application/octet-stream", false, {}, { { 41, expected } }) > 0);
+		if (compare) {
+			QTRY_COMPARE(senderPrompts.size(), 1);
+			const auto shown = receiver.sendRecipient(42);
+			QVERIFY(shown);
+			QCOMPARE(shown->trust, PQFT::TrustState::NewPeer);
+			QSignalSpy numbers(&receiver, &FileTransferManager::safetyNumberRequested);
+			receiver.requestSafetyNumber(*shown);
+			// The GUI must revalidate the exact recipient after the worker responds.
+			m_peer->qsName = "Another user";
+			QVERIFY(QMetaObject::invokeMethod(receiver.m_engine, []() {}, Qt::BlockingQueuedConnection));
+			QCoreApplication::sendPostedEvents(&receiver, QEvent::MetaCall);
+			QCOMPARE(numbers.size(), 0);
+			m_peer->qsName = name;
+			receiver.requestSafetyNumber(*shown);
+			QTRY_COMPARE(numbers.size(), 1);
+			QCOMPARE(numbers.first().at(0).toString(), name);
+			QCOMPARE(numbers.first().at(1).toByteArray(), senderFp);
+			QVERIFY(receiver.m_trustStore->list().isEmpty());
+			sender.resolveSendAuthorization(41, senderPrompts.first().at(3).toByteArray(), true);
+		}
 		if (existing == QLatin1String("changed")) {
 			// A pinned key that differs is still hard-blocked, prompt or not.
 			QTRY_COMPARE_WITH_TIMEOUT(blocked.size(), 1, 5000);
@@ -1035,6 +1087,12 @@ private slots:
 		QVERIFY(receiver.isVerifiedPeer(m_peer.get()));
 		QCOMPARE(trust.size(), 1);
 		QVERIFY(!receiver.markPeerVerified(*shown)); // stale: trust is now Verified
+		QSignalSpy numbers(&receiver, &FileTransferManager::safetyNumberRequested);
+		const auto verified = receiver.sendRecipient(42);
+		QVERIFY(verified);
+		receiver.requestSafetyNumber(*verified);
+		QCOMPARE(numbers.size(), 1);
+		QCOMPARE(numbers.first().at(1).toByteArray(), senderFp);
 	}
 
 	void upgradeKeepsVerificationForExistingProfiles_data() {

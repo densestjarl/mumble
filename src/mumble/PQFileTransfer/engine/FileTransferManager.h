@@ -88,6 +88,8 @@ public:
 
 	/// Called by the safety-number dialog: pin the (possibly new) fingerprint
 	/// and continue (verified) or drop (declined) the pending handshake.
+	bool beginFirstContactComparison(unsigned int peerSession, const QByteArray &shownFingerprint, quint64 promptToken);
+	void requestSafetyNumber(const SendRecipient &shown);
 	bool resolveFirstContact(unsigned int peerSession, const QByteArray &shownFingerprint, quint64 promptToken,
 							 bool verified);
 
@@ -133,8 +135,10 @@ signals:
 	/// raised directly for UI-initiated flows.
 	void transferUpdated(const PQFT::FTTransferInfo &info);
 	/// A peer contacted us for the first time while safety-number
-	/// verification is required: it must happen before the handshake continues.
+	/// verification is required. Approval is necessary before the handshake completes.
 	void firstContact(unsigned int peerSession, const QByteArray &peerFingerprint, const QString &safetyNumber);
+	/// Explicit read-only lookup. An empty fingerprint means there is no comparison available.
+	void safetyNumberRequested(const QString &peerName, const QByteArray &fingerprint);
 	/// A pinned peer presented a different identity: hard-blocked.
 	void peerBlocked(unsigned int peerSession, const QString &peerName);
 	void firstContactCancelled(quint64 promptToken);
