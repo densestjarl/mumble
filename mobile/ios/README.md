@@ -37,7 +37,7 @@ Before a device build is distributed, check the icon and name, connect to a priv
 
 The Swift client is based on [Stephan Eichmeier’s Swift rebuild at 529fd55](https://github.com/stephensworld/mumble-iphoneos/tree/529fd5524ea31e76f2cd4f426c9ce889972dc6e1). The initial import preserves its app, package, tests, generated bindings and bundled libopus. The desktop CMake targets do not build this package.
 
-See the [client and Mumble licenses](LICENSE), [libopus notice](Sources/COpus/opus/COPYING) [Swift dependency notices](SwiftNotices.txt) and [BoringSSL license](BoringSSL.LICENSE). The app icon is rendered from [NobleMark.svg](App/Mumble/Assets.xcassets/NobleMark.imageset/NobleMark.svg) at 1024 × 1024 in opaque RGB.
+See the [client and Mumble licenses](LICENSE), [libopus notice](Sources/COpus/opus/COPYING), [Swift dependency notices](SwiftNotices.txt) and [BoringSSL license](BoringSSL.LICENSE). The app icon is rendered from [NobleMark.svg](App/Mumble/Assets.xcassets/NobleMark.imageset/NobleMark.svg) at 1024 × 1024 in opaque RGB.
 
 ## Conversations and voice
 
@@ -103,4 +103,4 @@ One chunk at a time waits for relay admission. Retries reuse its exact ciphertex
 
 The [relay integration test](Tests/IntegrationTests/FileRelayTests.swift) connects three clients, verifies the two participants, sends and saves a file, and checks that disabling transfers removes eligibility. On Linux, set `MUMBLE_FORK_SERVER` as above. It also inspects the third client's wire messages for unintended delivery.
 
-On macOS, start an isolated fork server on the loopback interface with file transfers enabled. Run `NOBLE_TEST_PORT=64738 swift test --force-resolved-versions --filter FileRelayTests` with its port. This test accepts the local test server's temporary TLS certificate and uses disposable in-memory identities. Production transfers require a TLS certificate and the device Keychain. Neither capability is advertised until explicitly enabled on a supported connection.
+On macOS, start an isolated fork server on the loopback interface with file transfers enabled. Run `NOBLE_TEST_PORT=64738 swift test --force-resolved-versions --filter FileRelayTests` with its port. This test accepts the local test server's temporary TLS certificate and uses disposable in-memory identities. Production transfers require a TLS certificate and the device Keychain. Neither capability is advertised until explicitly enabled on a supported connection. Outgoing transfers become available only after the opt-in write succeeds. A cancelled opt-in or a relay downgrade closes the local service and withdraws both capabilities while connected. Restoring relay support requires a fresh opt-in.
