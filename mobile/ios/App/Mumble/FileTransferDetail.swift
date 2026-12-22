@@ -138,10 +138,6 @@ struct FileTransferDetail: View {
                     }
                 } else if transfer.phase == .ready {
                     Button("Discard download", role: .destructive) { confirmDiscard = true }
-                        .confirmationDialog("Discard this download?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                            Button("Discard download", role: .destructive) { cancel() }
-                            Button("Cancel", role: .cancel) {}
-                        }
                 } else if transfer.phase != .saving {
                     Button("Cancel transfer", role: .destructive) { cancel() }
                 }
@@ -158,6 +154,12 @@ struct FileTransferDetail: View {
                 Task { await service.save(transfer.id, in: folder, as: chosenName) }
             case .failure: pickerFailed = true
             }
+        }
+        .confirmationDialog("Discard this download?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+            Button("Discard download", role: .destructive) {
+                if transfer.phase == .ready { cancel() }
+            }
+            Button("Cancel", role: .cancel) {}
         }
         .onChange(of: transfer.phase == .ready) {
             if transfer.phase != .ready {
@@ -178,10 +180,10 @@ struct FileTransferDetail: View {
                 chooseFolder = true
             }
             .disabled(exportName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            if let error = transfer.saveError {
-                Text(error.fileMessage).foregroundStyle(.red)
-            } else if pickerFailed {
+            if pickerFailed {
                 Text(TransferError.storage.fileMessage).foregroundStyle(.red)
+            } else if let error = transfer.saveError {
+                Text(error.fileMessage).foregroundStyle(.red)
             }
         } footer: {
             Text("Only save files you expect. Existing files are never overwritten.")
