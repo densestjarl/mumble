@@ -1696,7 +1696,7 @@ void FileTransferEngine::stopPendingHandshakeTimer(PendingHandshake &pending) {
 
 QByteArray FileTransferEngine::comparisonFingerprint(unsigned int peerSession, const QString &name) const {
 	const auto receiving = m_receiveJobs.value(preManifestKey(peerSession));
-	if (receiving && receiving->peerName == name && receiving->session_->established())
+	if (receiving && receiving->peerName == name && receiving->session_ && receiving->session_->established())
 		return receiving->session_->peerFingerprint();
 
 	// A strict recipient can share the signed M2 while withholding M4.

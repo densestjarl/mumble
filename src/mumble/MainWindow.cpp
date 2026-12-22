@@ -268,7 +268,11 @@ MainWindow::MainWindow(QWidget *p)
 						tr("Start a file transfer with %1 to compare safety numbers.").arg(name.toHtmlEscaped()));
 					return;
 				}
-				const QByteArray own = Global::get().fileTransferManager->identity()->fingerprint();
+				auto *manager = Global::get().fileTransferManager;
+				if (!manager || !manager->hasUsableIdentity())
+					return;
+
+				const QByteArray own = manager->identity()->fingerprint();
 				auto *dialog         = new SafetyNumberDialog(name, PQFT::safetyNumber(own, fingerprint),
 															  PQFT::safetyQrPayload(own, fingerprint), this,
 															  SafetyNumberDialog::Purpose::Comparison);
