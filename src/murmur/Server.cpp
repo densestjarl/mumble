@@ -1643,8 +1643,8 @@ void Server::newClient() {
 		}
 
 		connect(u, &ServerUser::connectionClosed, this, &Server::connectionClosed);
-		connect(u, SIGNAL(message(Protocol::TCPMessageType, const QByteArray &)), this,
-				SLOT(message(Protocol::TCPMessageType, const QByteArray &)));
+		connect(u, SIGNAL(message(mumble::Protocol::TCPMessageType, const QByteArray &)), this,
+				SLOT(message(mumble::Protocol::TCPMessageType, const QByteArray &)));
 		connect(u, &ServerUser::handleSslErrors, this, &Server::sslError);
 		connect(u, &ServerUser::encrypted, this, &Server::encrypted);
 
