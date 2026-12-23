@@ -1,0 +1,6 @@
+{
+  "pass": false,
+  "fixture": "/home/agent/.cache/mumble-sync-evidence/2026-12-23/final/interop/master-client",
+  "server": "/home/agent/.cache/mumble-upstream-ref/d6a6f5e72b7f199d6d8ee5006c8163b58e97eaf6/build/mumble-server",
+  "error": "AssertionError(['Observer disconnected'])"
+}
