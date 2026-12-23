@@ -56,7 +56,7 @@ class VoiceRecorderDialog;
 class PositionalAudioViewer;
 class PTTButtonWidget;
 
-namespace Mumble::Video {
+namespace mumble::Video {
 class PacketPacer;
 }
 
@@ -190,7 +190,7 @@ public:
 	/// Whether the connected server advertised video relay support (ServerConfig::video_relay_version).
 	bool m_videoRelaySupported = false;
 	void updateScreenShareAvailability();
-	std::unique_ptr< Mumble::Video::PacketPacer > m_videoPacketPacer;
+	std::unique_ptr< mumble::Video::PacketPacer > m_videoPacketPacer;
 	int m_videoPacerConnectionId = 0;
 
 	MumbleProto::Reject_RejectType rtLast;

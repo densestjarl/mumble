@@ -79,7 +79,7 @@ public:
 			if (m_ownSession != 0) {
 				MumbleProto::Ping ping;
 				ping.set_timestamp(static_cast< quint64 >(QDateTime::currentMSecsSinceEpoch()));
-				sendMessage(Mumble::Protocol::TCPMessageType::Ping, ping);
+				sendMessage(mumble::Protocol::TCPMessageType::Ping, ping);
 			}
 		});
 		m_pingTimer.start();
@@ -109,12 +109,12 @@ public:
 		MumbleProto::Version version;
 		version.set_version_v2(static_cast< quint64 >(1) << 32);
 		version.set_release("file-transfer-e2e");
-		if (!sendMessage(Mumble::Protocol::TCPMessageType::Version, version)) {
+		if (!sendMessage(mumble::Protocol::TCPMessageType::Version, version)) {
 			return false;
 		}
 		MumbleProto::Authenticate auth;
 		auth.set_username(m_name.toStdString());
-		return sendMessage(Mumble::Protocol::TCPMessageType::Authenticate, auth);
+		return sendMessage(mumble::Protocol::TCPMessageType::Authenticate, auth);
 	}
 
 	void announceCapability() {
@@ -122,7 +122,7 @@ public:
 		state.set_session(m_ownSession);
 		state.set_file_transfer_capable(true);
 		state.set_file_transfer_delivery_receipts(true);
-		sendMessage(Mumble::Protocol::TCPMessageType::UserState, state);
+		sendMessage(mumble::Protocol::TCPMessageType::UserState, state);
 	}
 
 	/// Wire the engine's transports to this client's socket.
@@ -136,7 +136,7 @@ public:
 				MumbleProto::FileTransferControl msg;
 				msg.add_target_session(target);
 				msg.set_payload(payload.constData(), static_cast< size_t >(payload.size()));
-				sendMessage(Mumble::Protocol::TCPMessageType::FileTransferControl, msg);
+				sendMessage(mumble::Protocol::TCPMessageType::FileTransferControl, msg);
 			},
 			{});
 		m_engine.setTargetedChunkTransport(
@@ -149,7 +149,7 @@ public:
 				msg.set_chunk_index(index);
 				msg.set_chunk_count(total);
 				msg.set_data(data.constData(), static_cast< size_t >(data.size()));
-				return sendMessage(Mumble::Protocol::TCPMessageType::FileData, msg);
+				return sendMessage(mumble::Protocol::TCPMessageType::FileData, msg);
 			},
 			true);
 	}
@@ -171,17 +171,17 @@ public:
 	quint64 relayRefusals       = 0;
 
 	bool sendFileData(const MumbleProto::FileData &msg) {
-		return sendMessage(Mumble::Protocol::TCPMessageType::FileData, msg);
+		return sendMessage(mumble::Protocol::TCPMessageType::FileData, msg);
 	}
 
 private:
-	template< typename Msg > bool sendMessage(Mumble::Protocol::TCPMessageType type, const Msg &msg) {
+	template< typename Msg > bool sendMessage(mumble::Protocol::TCPMessageType type, const Msg &msg) {
 		QByteArray payload(static_cast< int >(msg.ByteSizeLong()), Qt::Uninitialized);
 		msg.SerializeWithCachedSizesToArray(reinterpret_cast< unsigned char * >(payload.data()));
 		return sendMessage(type, payload);
 	}
 
-	bool sendMessage(Mumble::Protocol::TCPMessageType type, const QByteArray &payload) {
+	bool sendMessage(mumble::Protocol::TCPMessageType type, const QByteArray &payload) {
 		QByteArray frame(6 + payload.size(), Qt::Uninitialized);
 		qToBigEndian(static_cast< quint16 >(type), frame.data());
 		qToBigEndian(static_cast< quint32 >(payload.size()), frame.data() + 2);
@@ -201,20 +201,20 @@ private:
 			}
 			const QByteArray payload = m_buffer.mid(6, static_cast< int >(length));
 			m_buffer.remove(0, static_cast< int >(6 + length));
-			handleFrame(static_cast< Mumble::Protocol::TCPMessageType >(type), payload);
+			handleFrame(static_cast< mumble::Protocol::TCPMessageType >(type), payload);
 		}
 	}
 
-	void handleFrame(Mumble::Protocol::TCPMessageType type, const QByteArray &payload) {
+	void handleFrame(mumble::Protocol::TCPMessageType type, const QByteArray &payload) {
 		switch (type) {
-			case Mumble::Protocol::TCPMessageType::ServerSync: {
+			case mumble::Protocol::TCPMessageType::ServerSync: {
 				MumbleProto::ServerSync msg;
 				if (msg.ParseFromArray(payload.constData(), static_cast< int >(payload.size()))) {
 					m_ownSession = msg.session();
 				}
 				break;
 			}
-			case Mumble::Protocol::TCPMessageType::UserState: {
+			case mumble::Protocol::TCPMessageType::UserState: {
 				MumbleProto::UserState msg;
 				if (msg.ParseFromArray(payload.constData(), static_cast< int >(payload.size()))) {
 					if (msg.has_name()) {
@@ -232,7 +232,7 @@ private:
 				}
 				break;
 			}
-			case Mumble::Protocol::TCPMessageType::FileTransferControl: {
+			case mumble::Protocol::TCPMessageType::FileTransferControl: {
 				++receivedFileControl;
 				MumbleProto::FileTransferControl msg;
 				if (msg.ParseFromArray(payload.constData(), static_cast< int >(payload.size()))
@@ -243,7 +243,7 @@ private:
 				}
 				break;
 			}
-			case Mumble::Protocol::TCPMessageType::FileData: {
+			case mumble::Protocol::TCPMessageType::FileData: {
 				++receivedFileData;
 				MumbleProto::FileData msg;
 				if (msg.ParseFromArray(payload.constData(), static_cast< int >(payload.size()))

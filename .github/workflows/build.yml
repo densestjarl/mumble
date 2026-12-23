@@ -76,7 +76,7 @@ jobs:
                 arch: x86_64
                 tests: 'ON'
                 compiler: cl
-              - os: macos-15
+              - os: macos-26
                 type: static
                 arch: arm64
                 tests: 'ON'

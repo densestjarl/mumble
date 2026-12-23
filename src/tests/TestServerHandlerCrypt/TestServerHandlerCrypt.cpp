@@ -38,13 +38,13 @@ private slots:
 		setup.set_key(std::string(16, 'k'));
 		setup.set_client_nonce(std::string(16, 'c'));
 		setup.set_server_nonce(std::string(16, 's'));
-		handler.message(Mumble::Protocol::TCPMessageType::CryptSetup,
+		handler.message(mumble::Protocol::TCPMessageType::CryptSetup,
 						QByteArray::fromStdString(setup.SerializeAsString()));
 		QCOMPARE(handler.decryptIV(), std::string(16, 's'));
 
 		MumbleProto::CryptSetup resync;
 		resync.set_server_nonce(std::string(16, 'r'));
-		handler.message(Mumble::Protocol::TCPMessageType::CryptSetup,
+		handler.message(mumble::Protocol::TCPMessageType::CryptSetup,
 						QByteArray::fromStdString(resync.SerializeAsString()));
 		QCOMPARE(handler.decryptIV(), std::string(16, 'r'));
 		PacketStats local, remote;
@@ -53,8 +53,8 @@ private slots:
 
 		handler.replaceCrypt(false);
 		// Queued/late setup and fieldless resync requests must be harmless after cleanup.
-		handler.message(Mumble::Protocol::TCPMessageType::CryptSetup, QByteArray());
-		handler.message(Mumble::Protocol::TCPMessageType::CryptSetup,
+		handler.message(mumble::Protocol::TCPMessageType::CryptSetup, QByteArray());
+		handler.message(mumble::Protocol::TCPMessageType::CryptSetup,
 						QByteArray::fromStdString(setup.SerializeAsString()));
 		QVERIFY(!handler.getCryptStats(local, remote));
 	}

@@ -10,7 +10,7 @@
 #include <QtCore/Qt>
 #include <algorithm>
 
-namespace Mumble::VideoQuality {
+namespace mumble::VideoQuality {
 
 const Profile &screenShareProfile() {
 	// 1080p15 at 2 Mbit/s is a pragmatic default for text-heavy screen content. The bitrate
@@ -62,4 +62,4 @@ QSize constrainedFrameSize(const QSize &sourceSize, const Profile &profile) {
 	return result;
 }
 
-} // namespace Mumble::VideoQuality
+} // namespace mumble::VideoQuality
