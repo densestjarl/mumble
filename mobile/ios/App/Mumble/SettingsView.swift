@@ -1,6 +1,7 @@
 // Copyright (C) 2026 Stephan Eichmeier, DL4STE
 // SPDX-License-Identifier: BSD-3-Clause
 
+import AVFoundation
 import MumbleKit
 import SwiftUI
 
@@ -9,6 +10,8 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var microphoneMode = AVCaptureDevice.preferredMicrophoneMode
 
     @AppStorage(AppSettings.Key.transmitMode) private var transmitMode = AppSettings.Default.transmitMode
     @AppStorage(AppSettings.Key.bitrateKbps) private var bitrateKbps = AppSettings.Default.bitrateKbps
@@ -72,13 +75,21 @@ struct SettingsView: View {
                         Slider(value: $playbackVolume, in: 0...1, step: 0.05)
                             .accessibilityLabel("Volume")
                     }
-                    Toggle("Echo Cancellation", isOn: $voiceProcessing)
+                    Toggle("Echo & Noise Reduction", isOn: $voiceProcessing)
+                    // iOS owns this choice; an app can only open the picker,
+                    // which needs a running input with voice processing.
+                    Button { AVCaptureDevice.showSystemUserInterface(.microphoneModes) } label: {
+                        LabeledContent("Microphone Mode", value: Self.describe(microphoneMode))
+                            .foregroundStyle(canChooseMicrophoneMode ? .primary : .secondary)
+                    }
+                    .disabled(!canChooseMicrophoneMode)
+                    .onChange(of: scenePhase) { microphoneMode = AVCaptureDevice.preferredMicrophoneMode }
                     Toggle("Speaker Instead of Receiver", isOn: $preferSpeaker)
                     Toggle("Low-Latency Recording", isOn: $lowLatencyCapture)
                 } header: {
                     Text("Audio")
                 } footer: {
-                    Text("Echo cancellation, speaker and recording method take effect on the next connection. Without low latency, a tap with a buffer of about 100 ms is used.")
+                    Text("Echo & Noise Reduction, speaker and recording method take effect on the next connection. While connected, set Microphone Mode to Voice Isolation to block louder background noise. Without low latency, a tap with a buffer of about 100 ms is used.")
                 }
 
                 Section {
@@ -153,6 +164,16 @@ struct SettingsView: View {
         }
         return text
     }()
+
+    private var canChooseMicrophoneMode: Bool { model.microphoneAvailable && voiceProcessing }
+
+    private static func describe(_ mode: AVCaptureDevice.MicrophoneMode) -> String {
+        switch mode {
+        case .voiceIsolation: String(localized: "Voice Isolation")
+        case .wideSpectrum: String(localized: "Wide Spectrum")
+        default: String(localized: "Standard")
+        }
+    }
 
     private static func describeLimit(_ seconds: Int) -> String {
         switch seconds {
