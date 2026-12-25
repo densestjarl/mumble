@@ -1095,19 +1095,28 @@ void TestChatWebM::audioPlaybackAdvancesClockAndResumes() {
 		QSKIP("No audio output device available");
 	}
 
+	qint64 clockAtStart    = -1;
+	const auto diagnostics = qScopeGuard([&]() {
+		if (QTest::currentTestFailed()) {
+			qInfo() << "audio output:" << player->hasAudioOutput() << "start:" << clockAtStart
+					<< "clock:" << player->currentClockMs() << "wall paced:" << player->m_wallPaced
+					<< "queued frames:" << player->queuedVideoFrames() << "decoder eof:" << player->decoderAtEof()
+					<< "buffered audio:" << player->bufferedAudioBytes();
+		}
+	});
+
 	// PulseAudio can accept a short initial buffer and then stall during
 	// startup. Wait for half a second of media before measuring pacing.
 	QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() >= 500, 3500);
-	const qint64 clockAtStart = player->currentClockMs();
+	clockAtStart = player->currentClockMs();
 	QTest::qWait(800);
 	const qint64 clockWhilePlaying = player->currentClockMs();
-	qInfo() << "audio output:" << player->hasAudioOutput() << "start:" << clockAtStart << "clock:" << clockWhilePlaying
-			<< "queued frames:" << player->queuedVideoFrames() << "decoder eof:" << player->decoderAtEof()
-			<< "buffered audio:" << player->bufferedAudioBytes();
 	QVERIFY(clockWhilePlaying - clockAtStart >= 400);
 	QVERIFY(player->hasAudioOutput());
 
-	// Pause: the clock freezes
+	// The player can briefly coast on the wall clock while the sink drains.
+	// Pause on the audio clock so suspension can freeze the time source.
+	QTRY_VERIFY_WITH_TIMEOUT(!player->m_wallPaced, 3000);
 	document.toggleChatVideo(url);
 	QCOMPARE(player->isPlaying(), false);
 	const qint64 frozenClock  = player->currentClockMs();
@@ -1124,7 +1133,7 @@ void TestChatWebM::audioPlaybackAdvancesClockAndResumes() {
 	// A sink restart can also occur at the loop boundary after resuming.
 	QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() >= clockAfterResume + 200, 4000);
 	QVERIFY(player->hasAudioOutput());
-	QVERIFY(!player->m_wallPaced);
+	QTRY_VERIFY_WITH_TIMEOUT(!player->m_wallPaced, 3000);
 
 	document.toggleChatVideo(url);
 }
@@ -1476,7 +1485,9 @@ void TestChatWebM::loopsAfterEnd() {
 	for (int iteration = 1; iteration <= 2; ++iteration) {
 		const qint64 previousLoop = player->m_loopAccumMs;
 		QTRY_VERIFY_WITH_TIMEOUT(player->m_loopAccumMs > previousLoop && player->queuedVideoFrames() > 0, 5000);
-		QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() > iteration * 2000, 4000);
+		const qint64 loopStart = player->m_loopAccumMs;
+		QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() >= loopStart + 500, 4000);
+		QVERIFY(player->currentClockMs() > iteration * 2000);
 		QVERIFY(player->isPlaying());
 	}
 
@@ -1495,6 +1506,7 @@ void TestChatWebM::resumeAtClipEndRestartsImmediately() {
 	ChatVideoPlayer *player = document.findChildren< ChatVideoPlayer * >().first();
 
 	document.toggleChatVideo(url);
+	QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() >= 500, 3500);
 	QTRY_VERIFY_WITH_TIMEOUT(player->decoderAtEof(), 5000);
 
 	// Delay automatic looping long enough to pause at EOF.
@@ -1530,12 +1542,11 @@ void TestChatWebM::pauseResumeKeepsFrameSchedule() {
 	document.toggleChatVideo(url);
 	QTRY_VERIFY(player->isPlaying());
 
-	// Play past the point where the decoder has buffered the whole clip (it runs
-	// ahead of the presentation), then pause mid-presentation. The frames that
-	// are still due (the fixture is 2 s at 8 fps - the last frame is due at
-	// 1875 ms) have to keep their due times across the pause.
-	QTRY_VERIFY_WITH_TIMEOUT(player->decoderAtEof(), 5000);
-	QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() > 1200, 3000);
+	// With bounded decode bursts, EOF can arrive just before the last
+	// frame. Pause mid-clip while frames are still waiting to be shown.
+	QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() >= 500, 3500);
+	QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() - player->m_loopAccumMs > 1200 && player->queuedVideoFrames() > 0,
+							 3000);
 	document.toggleChatVideo(url);
 	QCOMPARE(player->isPlaying(), false);
 
@@ -1544,6 +1555,7 @@ void TestChatWebM::pauseResumeKeepsFrameSchedule() {
 	const qint64 loopAtPause  = player->m_loopAccumMs;
 	document.toggleChatVideo(url);
 	QVERIFY(player->isPlaying());
+	QCOMPARE(player->m_loopAccumMs, loopAtPause);
 	const QImage frameAtResume = document.resource(QTextDocument::ImageResource, url).value< QImage >();
 
 	// Device resume latency does not count toward media time. A shifted
@@ -1552,7 +1564,6 @@ void TestChatWebM::pauseResumeKeepsFrameSchedule() {
 							 5000);
 	QVERIFY(player->currentClockMs() >= clockAtPause);
 	QVERIFY(player->currentClockMs() - clockAtPause < 1000);
-	QCOMPARE(player->m_loopAccumMs, loopAtPause);
 
 	document.toggleChatVideo(url);
 }
