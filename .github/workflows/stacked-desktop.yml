@@ -1,0 +1,28 @@
+name: Stacked desktop CI
+
+on:
+  pull_request:
+    # CI already covers every PR into master, including required checks.
+    branches-ignore:
+      - master
+    paths:
+      - 'src/**'
+      - '3rdparty/**'
+      - '.gitmodules'
+      - 'cmake/**'
+      - '**/CMakeLists.txt'
+      - 'plugins/**'
+      - 'overlay*/**'
+      - 'helpers/**'
+      - 'ipcutils/**'
+      - '.github/actions/**'
+      - '.github/workflows/build.*'
+      - '.github/workflows/test.sh'
+      - '.github/workflows/stacked-desktop.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    uses: ./.github/workflows/build.yml
