@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_call:
   push:
     branches:
       - master
@@ -114,9 +115,10 @@ jobs:
       with:
         key: ${{ github.base_ref || github.ref_name }}_${{ matrix.os }}_${{ matrix.type }}.${{ matrix.compiler }}.${{ matrix.arch }}
         max-size: ${{ startsWith(matrix.os, 'windows') && (github.event_name == 'pull_request' && '1G' || '2G') || '500M' }}
-        # Limit PR snapshots to Windows CI to reduce repository cache eviction.
-        # These non-LTO objects can be reused on later pushes to the same PR.
-        save: ${{ github.event_name != 'pull_request' || (startsWith(matrix.os, 'windows') && github.event.pull_request.head.repo.full_name == github.repository) }}
+        # Stacked PRs can reuse master builds, but only PRs into master
+        # have a cache cleanup job when closed.
+        restore-keys: ${{ github.base_ref && github.base_ref != 'master' && format('master_{0}_{1}.{2}.{3}', matrix.os, matrix.type, matrix.compiler, matrix.arch) || '' }}
+        save: ${{ github.event_name != 'pull_request' || (github.base_ref == 'master' && startsWith(matrix.os, 'windows') && github.event.pull_request.head.repo.full_name == github.repository) }}
 
     - uses: ./.github/actions/install-dependencies
       with:
