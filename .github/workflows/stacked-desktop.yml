@@ -10,15 +10,33 @@ on:
       - '3rdparty/**'
       - '.gitmodules'
       - 'cmake/**'
-      - '**/CMakeLists.txt'
+      - 'CMakeLists.txt'
+      - 'dependencies.json'
+      - 'LICENSE'
+      - '3rdPartyLicenses/**'
+      - 'auxiliary_files/**'
+      - 'icons/**'
+      - 'themes/**'
+      - 'macx/**'
+      - 'installer/**'
+      - 'scripts/generate*.py'
+      - 'scripts/mumble-*.py'
+      - 'scripts/hosting/verify_safety_qr.py'
+      - 'scripts/hosting/safety-qr-test-requirements.txt'
       - 'plugins/**'
       - 'overlay*/**'
       - 'helpers/**'
       - 'ipcutils/**'
       - '.github/actions/**'
       - '.github/workflows/build.*'
+      - '.github/workflows/set_environment_variables.sh'
       - '.github/workflows/test.sh'
       - '.github/workflows/stacked-desktop.yml'
+
+# Use a distinct group from the called workflow.
+concurrency:
+  group: stacked-desktop-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
