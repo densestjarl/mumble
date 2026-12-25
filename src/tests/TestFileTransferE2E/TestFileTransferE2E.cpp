@@ -42,6 +42,7 @@
 #include <QTimer>
 #include <QtEndian>
 
+#include <limits>
 #include <memory>
 
 using PQFT::FileTransferIdentity;
@@ -176,8 +177,13 @@ public:
 
 private:
 	template< typename Msg > bool sendMessage(mumble::Protocol::TCPMessageType type, const Msg &msg) {
-		QByteArray payload(static_cast< int >(msg.ByteSizeLong()), Qt::Uninitialized);
-		msg.SerializeWithCachedSizesToArray(reinterpret_cast< unsigned char * >(payload.data()));
+		const auto size = msg.ByteSizeLong();
+		if (size > std::numeric_limits< int >::max())
+			return false;
+
+		QByteArray payload(static_cast< int >(size), Qt::Uninitialized);
+		if (!msg.SerializeToArray(payload.data(), static_cast< int >(size)))
+			return false;
 		return sendMessage(type, payload);
 	}
 
