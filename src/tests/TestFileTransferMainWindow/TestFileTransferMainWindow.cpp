@@ -155,11 +155,28 @@ static int mainWindowChild(const std::function< int(Global &, MainWindow &, int 
 				// Use the production signal connection installed by MainWindow, not
 				// a reconstructed QTextDocument insertion sequence.
 				checkpoint("emitting transfer update");
-				const int previousHeartbeats = heartbeats;
+				// A busy event loop can spend an entire fixed wait processing
+				// layout events before it gets a chance to deliver the timer.
+				constexpr int heartbeatTimeoutMs = 2000;
+				QElapsedTimer elapsed;
+				elapsed.start();
 				emit global.fileTransferManager->transferUpdated(info);
-				QTest::qWait(20);
-				if (heartbeats == previousHeartbeats)
+				const int previousHeartbeats = heartbeats;
+				const qint64 signalMs        = elapsed.elapsed();
+				const qint64 remaining       = heartbeatTimeoutMs - signalMs;
+				if (remaining <= 0
+					|| !QTest::qWaitFor([&]() { return heartbeats != previousHeartbeats; },
+										static_cast< int >(remaining))
+					|| elapsed.elapsed() > heartbeatTimeoutMs) {
+					std::fprintf(stderr,
+								 "MainWindow fixture: %s transfer state %d took %lld ms (signal %lld ms, limit %d ms, "
+								 "heartbeat %d -> %d)\n",
+								 incoming ? "incoming" : "outgoing", static_cast< int >(state),
+								 static_cast< long long >(elapsed.elapsed()), static_cast< long long >(signalMs),
+								 heartbeatTimeoutMs, previousHeartbeats, heartbeats);
+					std::fflush(stderr);
 					return 5;
+				}
 				checkpoint("checking resource and layout");
 				const QUrl url(QStringLiteral("data:application/mumble-file;base64,%1")
 								   .arg(QString::fromLatin1(info.transferId.toBase64())));
