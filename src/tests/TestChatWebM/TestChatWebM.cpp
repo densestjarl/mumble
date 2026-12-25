@@ -1095,12 +1095,16 @@ void TestChatWebM::audioPlaybackAdvancesClockAndResumes() {
 		QSKIP("No audio output device available");
 	}
 
+	// PulseAudio can accept a short initial buffer and then wait for the
+	// device to start. Measure pacing only after that buffer has played.
+	QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() >= 300, 3000);
+	const qint64 clockAtStart = player->currentClockMs();
 	QTest::qWait(800);
 	const qint64 clockWhilePlaying = player->currentClockMs();
 	qInfo() << "audio output:" << player->hasAudioOutput() << "clock:" << clockWhilePlaying
 			<< "queued frames:" << player->queuedVideoFrames() << "decoder eof:" << player->decoderAtEof()
 			<< "buffered audio:" << player->bufferedAudioBytes();
-	QVERIFY(clockWhilePlaying >= 400);
+	QVERIFY(clockWhilePlaying - clockAtStart >= 400);
 	QVERIFY(player->hasAudioOutput());
 
 	// Pause: the clock freezes
@@ -1114,7 +1118,7 @@ void TestChatWebM::audioPlaybackAdvancesClockAndResumes() {
 	// to catch up or the loop has to restart first)
 	document.toggleChatVideo(url);
 	QCOMPARE(player->isPlaying(), true);
-	QTRY_COMPARE_WITH_TIMEOUT(player->currentClockMs() > clockAtPause, true, 3000);
+	QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() > clockAtPause, 5000);
 	const qint64 clockAfterResume = player->currentClockMs();
 	QTest::qWait(400);
 	QVERIFY(player->currentClockMs() > clockAfterResume);
@@ -1466,10 +1470,10 @@ void TestChatWebM::loopsAfterEnd() {
 	// end AND the decoder keeps decoding new iterations (its EOF flag toggles
 	// back to false after every loop restart). A clock that merely coasts on
 	// the wall-clock fallback with a dead decoder must fail the second check.
-	QTest::qWait(2400);
-	QVERIFY2(player->currentClockMs() > 2000,
-			 "playback clock did not continue past the end of the clip (looping broken)");
-	bool decoderResumed = false;
+	// Allow the audio device to start before timing the first loop.
+	QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() > 2000 && player->m_loopAccumMs > 0, 5000);
+	const qint64 firstLoop = player->m_loopAccumMs;
+	bool decoderResumed    = false;
 	for (int i = 0; i < 100 && !decoderResumed; ++i) {
 		decoderResumed = !player->decoderAtEof();
 		QTest::qWait(30);
@@ -1478,7 +1482,9 @@ void TestChatWebM::loopsAfterEnd() {
 
 	// Two loop boundaries in: playback is still alive
 	QVERIFY(player->isPlaying());
-	QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() > 4000, 5000);
+	// The device can restart at each seam. Check the second reopen
+	// directly as well as progress past four seconds of media time.
+	QTRY_VERIFY_WITH_TIMEOUT(player->m_loopAccumMs > firstLoop && player->currentClockMs() > 4000, 7000);
 
 	document.toggleChatVideo(url);
 }
@@ -1497,7 +1503,7 @@ void TestChatWebM::resumeAtClipEndRestartsImmediately() {
 	// Play until everything is decoded and presented (a 2 s clip: pausing it
 	// almost always lands in this state)
 	document.toggleChatVideo(url);
-	QTRY_VERIFY_WITH_TIMEOUT(player->decoderAtEof(), 3000);
+	QTRY_VERIFY_WITH_TIMEOUT(player->decoderAtEof(), 5000);
 	QTest::qWait(2600);
 
 	// Pause and resume: playback has to restart promptly instead of freezing
@@ -1536,7 +1542,7 @@ void TestChatWebM::pauseResumeKeepsFrameSchedule() {
 	// ahead of the presentation), then pause mid-presentation. The frames that
 	// are still due (the fixture is 2 s at 8 fps - the last frame is due at
 	// 1875 ms) have to keep their due times across the pause.
-	QTRY_VERIFY_WITH_TIMEOUT(player->decoderAtEof(), 3000);
+	QTRY_VERIFY_WITH_TIMEOUT(player->decoderAtEof(), 5000);
 	QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() > 1200, 3000);
 	document.toggleChatVideo(url);
 	QCOMPARE(player->isPlaying(), false);
