@@ -42,7 +42,6 @@
 #include <QTimer>
 #include <QtEndian>
 
-#include <limits>
 #include <memory>
 
 using PQFT::FileTransferIdentity;
@@ -178,7 +177,8 @@ public:
 private:
 	template< typename Msg > bool sendMessage(mumble::Protocol::TCPMessageType type, const Msg &msg) {
 		const auto size = msg.ByteSizeLong();
-		if (size > std::numeric_limits< int >::max())
+		// Match the TCP payload limit in Connection::messageToNetwork.
+		if (size > 0x7fffffU)
 			return false;
 
 		QByteArray payload(static_cast< int >(size), Qt::Uninitialized);

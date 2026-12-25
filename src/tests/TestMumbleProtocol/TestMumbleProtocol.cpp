@@ -104,13 +104,14 @@ template< mumble::Protocol::Role role > void do_test_video() {
 	msg.set_fragment_count(2);
 	msg.set_video_data("fragment");
 	msg.set_is_keyframe(true);
-	const auto encode = [&msg]() {
-		std::vector< byte > packet(msg.ByteSizeLong() + 1);
+	std::vector< byte > packet;
+	const auto encode = [&msg, &packet]() {
+		packet.resize(msg.ByteSizeLong() + 1);
 		packet[0] = static_cast< byte >(UDPMessageType::Video);
-		msg.SerializeToArray(packet.data() + 1, static_cast< int >(packet.size() - 1));
-		return packet;
+		return msg.SerializeToArray(packet.data() + 1, static_cast< int >(packet.size() - 1));
 	};
-	QVERIFY(decoder.decode(encode()));
+	QVERIFY(encode());
+	QVERIFY(decoder.decode(packet));
 	QCOMPARE(decoder.getMessageType(), UDPMessageType::Video);
 	const auto data = decoder.getVideoData();
 	QCOMPARE(data.senderSession, 42u);
@@ -122,16 +123,19 @@ template< mumble::Protocol::Role role > void do_test_video() {
 	QCOMPARE(data.fragmentCount, 2u);
 	QVERIFY(data.isKeyFrame);
 	QCOMPARE(std::string(reinterpret_cast< const char * >(data.payload.data()), data.payload.size()), "fragment");
-	QVERIFY(!decoder.decode(encode(), true)); // Unauthenticated UDP probing only permits pings.
+	QVERIFY(!decoder.decode(packet, true)); // Unauthenticated UDP probing only permits pings.
 
 	msg.set_fragment_index(2);
-	QVERIFY(!decoder.decode(encode()));
+	QVERIFY(encode());
+	QVERIFY(!decoder.decode(packet));
 	msg.set_fragment_index(1);
 	msg.set_width(0);
-	QVERIFY(!decoder.decode(encode()));
+	QVERIFY(encode());
+	QVERIFY(!decoder.decode(packet));
 	msg.set_width(1280);
 	msg.clear_video_data();
-	QVERIFY(!decoder.decode(encode()));
+	QVERIFY(encode());
+	QVERIFY(!decoder.decode(packet));
 }
 
 template< mumble::Protocol::Role encoderRole, mumble::Protocol::Role decoderRole > void do_test_ping() {
