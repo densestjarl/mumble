@@ -1562,6 +1562,7 @@ void TestChatWebM::pauseResumeKeepsFrameSchedule() {
 	document.toggleChatVideo(url);
 	QVERIFY(player->isPlaying());
 	QCOMPARE(player->m_loopAccumMs, loopAtPause);
+	QVERIFY(player->currentClockMs() >= clockAtPause);
 	const QImage frameAtResume = document.resource(QTextDocument::ImageResource, url).value< QImage >();
 
 	// Device resume latency does not count toward media time. A shifted
