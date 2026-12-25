@@ -1117,10 +1117,12 @@ void TestChatWebM::audioPlaybackAdvancesClockAndResumes() {
 	// The player can briefly coast on the wall clock while the sink drains.
 	// Pause on the audio clock so suspension can freeze the time source.
 	QTRY_VERIFY_WITH_TIMEOUT(!player->m_wallPaced, 3000);
+	const qint64 clockBeforePause = player->currentClockMs();
 	document.toggleChatVideo(url);
 	QCOMPARE(player->isPlaying(), false);
 	const qint64 frozenClock  = player->currentClockMs();
 	const qint64 clockAtPause = player->m_clockBaseMs;
+	QVERIFY(clockAtPause >= clockBeforePause);
 	QTest::qWait(300);
 	QCOMPARE(player->currentClockMs(), frozenClock);
 
@@ -1128,6 +1130,7 @@ void TestChatWebM::audioPlaybackAdvancesClockAndResumes() {
 	// to catch up or the loop has to restart first)
 	document.toggleChatVideo(url);
 	QCOMPARE(player->isPlaying(), true);
+	QVERIFY(player->currentClockMs() >= clockAtPause);
 	QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() > clockAtPause, 5000);
 	const qint64 clockAfterResume = player->currentClockMs();
 	// A sink restart can also occur at the loop boundary after resuming.
@@ -1547,12 +1550,15 @@ void TestChatWebM::pauseResumeKeepsFrameSchedule() {
 	QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() >= 500, 3500);
 	QTRY_VERIFY_WITH_TIMEOUT(player->currentClockMs() - player->m_loopAccumMs > 1200 && player->queuedVideoFrames() > 0,
 							 3000);
+	const qint64 clockBeforePause = player->currentClockMs();
+	const qint64 loopAtPause      = player->m_loopAccumMs;
 	document.toggleChatVideo(url);
 	QCOMPARE(player->isPlaying(), false);
-
+	QCOMPARE(player->m_loopAccumMs, loopAtPause);
 	QVERIFY(player->queuedVideoFrames() > 0);
 	const qint64 clockAtPause = player->m_clockBaseMs;
-	const qint64 loopAtPause  = player->m_loopAccumMs;
+	QVERIFY(clockAtPause >= clockBeforePause);
+
 	document.toggleChatVideo(url);
 	QVERIFY(player->isPlaying());
 	QCOMPARE(player->m_loopAccumMs, loopAtPause);
