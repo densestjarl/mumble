@@ -176,8 +176,14 @@ public:
 
 private:
 	template< typename Msg > bool sendMessage(mumble::Protocol::TCPMessageType type, const Msg &msg) {
-		QByteArray payload(static_cast< int >(msg.ByteSizeLong()), Qt::Uninitialized);
-		msg.SerializeWithCachedSizesToArray(reinterpret_cast< unsigned char * >(payload.data()));
+		const auto size = msg.ByteSizeLong();
+		// Match the TCP payload limit in Connection::messageToNetwork.
+		if (size > 0x7fffffU)
+			return false;
+
+		QByteArray payload(static_cast< int >(size), Qt::Uninitialized);
+		if (!msg.SerializeToArray(payload.data(), static_cast< int >(size)))
+			return false;
 		return sendMessage(type, payload);
 	}
 
