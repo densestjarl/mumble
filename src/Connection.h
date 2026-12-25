@@ -44,7 +44,7 @@ private:
 	Q_DISABLE_COPY(Connection)
 	qint64 m_maxPendingSendBytes = 0;
 	bool m_sendQueueBlocked      = false;
-	std::function< ReadAdmission(Mumble::Protocol::TCPMessageType, qint64) > m_readAdmission;
+	std::function< ReadAdmission(mumble::Protocol::TCPMessageType, qint64) > m_readAdmission;
 	QTimer m_readRetry;
 	QElapsedTimer m_readPauseClock;
 	QElapsedTimer m_lastReadDeferral;
@@ -53,7 +53,7 @@ private:
 
 protected:
 	QSslSocket *qtsSocket;
-	Mumble::Protocol::TCPMessageType m_type;
+	mumble::Protocol::TCPMessageType m_type;
 	int iPacketLength;
 #ifdef Q_OS_WIN
 	static HANDLE hQoS;
@@ -70,8 +70,8 @@ signals:
 	void encrypted();
 	void outputProgress(qint64 pendingBytes);
 	void connectionClosed(QAbstractSocket::SocketError, const QString &reason);
-	void message(Mumble::Protocol::TCPMessageType type, const QByteArray &);
-	void messageRejected(Mumble::Protocol::TCPMessageType type, const QByteArray &);
+	void message(mumble::Protocol::TCPMessageType type, const QByteArray &);
+	void messageRejected(mumble::Protocol::TCPMessageType type, const QByteArray &);
 	void handleSslErrors(const QList< QSslError > &);
 
 public:
@@ -83,7 +83,7 @@ public:
 						  spdlog::fmt_lib::format(fmt, std::forward< Args >(args)...));
 	}
 
-	static bool messageToNetwork(const ::google::protobuf::Message &msg, Mumble::Protocol::TCPMessageType msgType,
+	static bool messageToNetwork(const ::google::protobuf::Message &msg, mumble::Protocol::TCPMessageType msgType,
 								 QByteArray &cache);
 	void sendMessage(const QByteArray &qbaMsg);
 	/// Limit pending plaintext and encrypted output together. Zero leaves output unlimited.
@@ -93,7 +93,7 @@ public:
 	/// Retain an unadmitted frame in the bounded socket buffer and retry when queues drain.
 	/// Reject stalled frames after one brief pause per congestion episode.
 	/// Bypass frames preserve the episode deadline; Ready ends the episode.
-	void setReadAdmission(std::function< ReadAdmission(Mumble::Protocol::TCPMessageType, qint64) > admission,
+	void setReadAdmission(std::function< ReadAdmission(mumble::Protocol::TCPMessageType, qint64) > admission,
 						  int timeoutMSecs = 2000);
 	bool readPaused() const { return m_readRetry.isActive(); }
 	void disconnectSocket(bool force = false);

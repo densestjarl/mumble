@@ -1,0 +1,16 @@
+d6a6f5e72 Merge PR #7543: REFAC: "namespace Mumble" -> "namespace mumble"
+a10f3d8e8 REFAC: "namespace Mumble" -> "namespace mumble"
+45960b9ee Merge PR #7564: CI: Bump vcpkg build environment to 2026-12
+14f577235 CI: Raise macOS image to 26
+03e21ad80 FIX(test): Discard nodiscard return values in TestMumbleProtocol
+f10cdb23a CI: Bump vcpkg build environment to 2026-12
+75ae70d34 Merge PR #7535: Translations update from Hosted Weblate
+30553343f TRANSLATION: Update Chinese (Simplified Han script) translation
+b19446166 TRANSLATION: Update Swedish translation
+c206d3c9c TRANSLATION: Update French translation
+6327701fc TRANSLATION: Update Polish translation
+9bf93ec58 TRANSLATION: Update Portuguese (Brazil) translation
+e5fbd8f58 Merge PR #7552: FIX(client): Don't load a plugin before the user agrees to install it
+37f0a7112 Merge PR #7556: FIX(client): Add all unicode alphas to plain link detection
+5876706f5 FIX(client): Don't load a plugin before the user agrees to install it
+58fe25498 FIX(client): Add all unicode alphas to plain link detection

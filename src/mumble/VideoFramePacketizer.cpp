@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <string>
 
-namespace Mumble::Video {
+namespace mumble::Video {
 
 std::vector< std::vector< unsigned char > > packetizeFrame(quint32 senderSession, const QByteArray &encodedData,
 														   quint64 frameNumber, quint32 width, quint32 height,
@@ -49,7 +49,7 @@ std::vector< std::vector< unsigned char > > packetizeFrame(quint32 senderSession
 
 		const int msgSize = static_cast< int >(videoMsg.ByteSizeLong());
 		std::vector< unsigned char > packet(static_cast< std::size_t >(msgSize + 1));
-		packet[0] = static_cast< unsigned char >(Mumble::Protocol::UDPMessageType::Video);
+		packet[0] = static_cast< unsigned char >(mumble::Protocol::UDPMessageType::Video);
 		if (!videoMsg.SerializeToArray(packet.data() + 1, msgSize))
 			return {};
 
@@ -59,4 +59,4 @@ std::vector< std::vector< unsigned char > > packetizeFrame(quint32 senderSession
 	return packets;
 }
 
-} // namespace Mumble::Video
+} // namespace mumble::Video

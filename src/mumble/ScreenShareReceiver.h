@@ -48,7 +48,7 @@ public:
 	~ScreenShareReceiver() override;
 
 	/// Called (potentially from the ServerHandler thread) for every incoming Video UDP message.
-	void handleVideoPacket(const Mumble::Protocol::VideoData &videoData);
+	void handleVideoPacket(const mumble::Protocol::VideoData &videoData);
 
 	/// Tear down decoder state for a sender who stopped sharing.
 	void resetSender(quint32 senderSession);

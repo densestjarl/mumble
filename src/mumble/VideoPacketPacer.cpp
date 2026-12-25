@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace Mumble::Video {
+namespace mumble::Video {
 
 PacketQueue::PacketQueue(std::uint64_t bitsPerSecond) : m_bitsPerSecond(bitsPerSecond) {
 	if (bitsPerSecond == 0 || bitsPerSecond > 100'000'000)
@@ -178,4 +178,4 @@ void PacketPacer::reportState() {
 	}
 }
 
-} // namespace Mumble::Video
+} // namespace mumble::Video

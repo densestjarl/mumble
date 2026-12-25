@@ -3,8 +3,8 @@
 #include <cstdint>
 #include <cstring>
 
-using Mumble::Video::PacketQueue;
-using Mumble::Video::VideoPackets;
+using mumble::Video::PacketQueue;
+using mumble::Video::VideoPackets;
 
 extern "C" {
 void *mumble_pilot_pacer_new(std::uint64_t rate) noexcept {

@@ -14,7 +14,7 @@
 #include <optional>
 #include <vector>
 
-namespace Mumble::Video {
+namespace mumble::Video {
 
 using VideoPacket  = std::vector< unsigned char >;
 using VideoPackets = std::vector< VideoPacket >;
@@ -84,6 +84,6 @@ private:
 	void reportState();
 };
 
-} // namespace Mumble::Video
+} // namespace mumble::Video
 
 #endif
