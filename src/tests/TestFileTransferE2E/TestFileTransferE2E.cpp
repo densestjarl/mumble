@@ -360,7 +360,8 @@ bool TestFileTransferE2E::startMurmur() {
 								 "port=%2\n"
 								 "autobanAttempts=0\n"
 								 "autobanTimeframe=0\n"
-								 "filebandwidthaggregate=8000000\n"
+								 "filebandwidth=80000000\n"
+								 "filebandwidthaggregate=80000000\n"
 								 "bonjour=false\n")
 					  .arg(m_serverDir.absolutePath())
 					  .arg(MurmurPort)
@@ -402,12 +403,14 @@ bool TestFileTransferE2E::startMurmur() {
 bool TestFileTransferE2E::waitFor(const std::function< bool() > &predicate, int timeoutMSecs) {
 	QElapsedTimer timer;
 	timer.start();
+	QTimer wake;
+	wake.setInterval(20);
+	wake.start();
 	while (!predicate()) {
 		if (timer.elapsed() > timeoutMSecs) {
 			return false;
 		}
-		QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
-		QThread::msleep(20);
+		QCoreApplication::processEvents(QEventLoop::AllEvents | QEventLoop::WaitForMoreEvents);
 	}
 	return true;
 }
@@ -667,8 +670,8 @@ void TestFileTransferE2E::concurrentTargetedLargeDelivery() {
 	for (E2EClient *client : { &sender, &first, &second })
 		client->installEngine();
 	PQFT::FileTransferEngine::Config config;
-	config.sendRateBytesPerSecond = 900000;
-	config.aggregateSendRate      = 900000;
+	config.sendRateBytesPerSecond = 9000000;
+	config.aggregateSendRate      = 9000000;
 	config.chunkSize              = 128 * 1024;
 	sender.engine().setConfig(config);
 	QSignalSpy sent(&sender.engine(), &PQFT::FileTransferEngine::transferUpdated);
@@ -749,8 +752,8 @@ void TestFileTransferE2E::competingSendersRetryAggregateBudget() {
 	for (E2EClient *client : { &first, &second, &recipient })
 		client->installEngine();
 	PQFT::FileTransferEngine::Config config;
-	config.sendRateBytesPerSecond = 900000;
-	config.aggregateSendRate      = 900000;
+	config.sendRateBytesPerSecond = 9000000;
+	config.aggregateSendRate      = 9000000;
 	config.chunkSize              = 128 * 1024;
 	first.engine().setConfig(config);
 	second.engine().setConfig(config);
