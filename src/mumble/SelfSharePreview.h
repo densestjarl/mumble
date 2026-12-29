@@ -10,7 +10,6 @@
 #include <QtWidgets/QDialog>
 
 class QLabel;
-class QResizeEvent;
 
 /// Small always-on-top window showing what the local user is currently sharing (webcam or
 /// screen), fed from ScreenCapture's previewFrame() signal before encoding. Its whole point
@@ -36,15 +35,11 @@ signals:
 public slots:
 	void updateFrame(QImage frame);
 
-protected:
-	void resizeEvent(QResizeEvent *event) override;
-
 private:
-	void updateImageDisplay();
+	class PreviewFrameWidget;
 
-	QLabel *m_imageLabel = nullptr;
-	QLabel *m_status     = nullptr;
-	QImage m_currentFrame;
+	PreviewFrameWidget *m_preview = nullptr;
+	QLabel *m_status              = nullptr;
 };
 
 #endif // MUMBLE_MUMBLE_SELFSHAREPREVIEW_H_
