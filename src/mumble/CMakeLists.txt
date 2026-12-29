@@ -1203,6 +1203,13 @@ if(file-sharing)
 		)
 		target_include_directories(argon2 PUBLIC "${3RDPARTY_DIR}/argon2/include")
 		target_disable_warnings(argon2)
+		# Argon2id's 256 MiB KDF runs ~6x slower when this vendored C library is
+		# compiled at -O0 in Debug builds, stalling password unlocks and tests.
+		# Optimize only this third-party target under GCC/Clang Debug configs
+		# (MSVC Debug enables /RTC1, which is incompatible with /O2).
+		target_compile_options(argon2 PRIVATE
+			$<$<AND:$<CONFIG:Debug>,$<C_COMPILER_ID:GNU,Clang,AppleClang>>:-O2>
+		)
 		# Static Qt builds pull in libb2 (a Qt6Core dependency) whose blake2b
 		# implementation exports the same symbol names as argon2's bundled
 		# one, which the linker rejects ("multiple definition of `blake2b'")
