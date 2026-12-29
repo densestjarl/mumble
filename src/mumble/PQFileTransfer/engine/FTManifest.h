@@ -85,11 +85,21 @@ bool encryptChunk(QByteArray &out, const QByteArray &fileKey, const QByteArray &
 				  const QByteArray &transferDigest, quint64 index, quint64 total,
 				  const QByteArray &chunk);
 
+/// Encrypt one chunk using a pre-derived 4-byte chunkNoncePrefix(fileKey, transferId).
+bool encryptChunkWithPrefix(QByteArray &out, const QByteArray &fileKey, const QByteArray &noncePrefix,
+							const QByteArray &transferId, const QByteArray &transferDigest, quint64 index,
+							quint64 total, const QByteArray &chunk);
+
 /// Verify + decrypt one chunk (duplicate/out-of-range handling is the
 /// caller's job; any AEAD failure here is fatal).
 bool decryptChunk(QByteArray &out, const QByteArray &fileKey, const QByteArray &transferId,
 				  const QByteArray &transferDigest, quint64 index, quint64 total,
 				  const QByteArray &ciphertextAndTag);
+
+/// Verify + decrypt one chunk using a pre-derived 4-byte chunkNoncePrefix(fileKey, transferId).
+bool decryptChunkWithPrefix(QByteArray &out, const QByteArray &fileKey, const QByteArray &noncePrefix,
+							const QByteArray &transferId, const QByteArray &transferDigest, quint64 index,
+							quint64 total, const QByteArray &ciphertextAndTag);
 
 // --- File-key wrapping (§10) ------------------------------------------------------
 

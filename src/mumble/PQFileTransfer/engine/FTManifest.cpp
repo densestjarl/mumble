@@ -257,26 +257,37 @@ QByteArray chunkAAD(const QByteArray &transferId, const QByteArray &transferDige
 	return encodeCanonicalMap(aadEntries(transferId, transferDigest, index, total, length));
 }
 
+bool encryptChunkWithPrefix(QByteArray &out, const QByteArray &fileKey, const QByteArray &noncePrefix,
+							const QByteArray &transferId, const QByteArray &transferDigest, quint64 index,
+							quint64 total, const QByteArray &chunk) {
+	if (noncePrefix.size() != 4)
+		return false;
+	return aesGcmEncrypt(out, fileKey, noncePrefix + uint64be(index), chunk,
+						 chunkAAD(transferId, transferDigest, index, total, static_cast< quint32 >(chunk.size())));
+}
+
 bool encryptChunk(QByteArray &out, const QByteArray &fileKey, const QByteArray &transferId,
 				  const QByteArray &transferDigest, quint64 index, quint64 total,
 				  const QByteArray &chunk) {
 	const QByteArray prefix = chunkNoncePrefix(fileKey, transferId);
-	if (prefix.isEmpty())
+	return encryptChunkWithPrefix(out, fileKey, prefix, transferId, transferDigest, index, total, chunk);
+}
+
+bool decryptChunkWithPrefix(QByteArray &out, const QByteArray &fileKey, const QByteArray &noncePrefix,
+							const QByteArray &transferId, const QByteArray &transferDigest, quint64 index,
+							quint64 total, const QByteArray &ciphertextAndTag) {
+	if (noncePrefix.size() != 4 || ciphertextAndTag.size() < TagSize)
 		return false;
-	return aesGcmEncrypt(out, fileKey, prefix + uint64be(index), chunk,
-						chunkAAD(transferId, transferDigest, index, total,
-								 static_cast< quint32 >(chunk.size())));
+	const quint32 length = static_cast< quint32 >(ciphertextAndTag.size() - TagSize);
+	return aesGcmDecrypt(out, fileKey, noncePrefix + uint64be(index), ciphertextAndTag,
+						 chunkAAD(transferId, transferDigest, index, total, length));
 }
 
 bool decryptChunk(QByteArray &out, const QByteArray &fileKey, const QByteArray &transferId,
 				  const QByteArray &transferDigest, quint64 index, quint64 total,
 				  const QByteArray &ciphertextAndTag) {
 	const QByteArray prefix = chunkNoncePrefix(fileKey, transferId);
-	if (prefix.isEmpty() || ciphertextAndTag.size() < TagSize)
-		return false;
-	const quint32 length = static_cast< quint32 >(ciphertextAndTag.size() - TagSize);
-	return aesGcmDecrypt(out, fileKey, prefix + uint64be(index), ciphertextAndTag,
-						chunkAAD(transferId, transferDigest, index, total, length));
+	return decryptChunkWithPrefix(out, fileKey, prefix, transferId, transferDigest, index, total, ciphertextAndTag);
 }
 
 // --- File-key wrapping ----------------------------------------------------------------
