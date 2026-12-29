@@ -3,11 +3,14 @@
 // that can be found in the LICENSE file at the root of the
 // Mumble source tree or at <https://www.mumble.info/LICENSE>.
 
+#include "SelfSharePreview.h"
 #include "VideoViewUi.h"
 
+#include <QtGui/QImage>
 #include <QtTest/QtTest>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QPushButton>
 #include <QtWidgets/QVBoxLayout>
 
 class TestVideoViewUi : public QObject {
@@ -73,6 +76,56 @@ private slots:
 		QCOMPARE(window.palette().color(QPalette::Window), QColor("#111111"));
 		QCOMPARE(heading->palette().color(QPalette::WindowText), QColor("#ffff00"));
 		QCOMPARE(heading->font().pixelSize(), 32);
+	}
+
+	void selfSharePreviewPaintsAndUpdatesFrames() {
+		SelfSharePreview preview;
+		QSignalSpy stopSpy(&preview, &SelfSharePreview::stopSharingRequested);
+
+		preview.startSharing(false);
+		QCOMPARE(preview.windowTitle(), QStringLiteral("Your screen"));
+		QCoreApplication::processEvents();
+
+		QImage redFrame(320, 180, QImage::Format_RGBA8888);
+		redFrame.fill(QColor(220, 20, 20));
+		preview.updateFrame(redFrame);
+		QCoreApplication::processEvents();
+
+		QImage rendered          = preview.grab().toImage();
+		const QColor firstCenter = rendered.pixelColor(rendered.width() / 2, rendered.height() / 3);
+		QVERIFY(firstCenter.red() > 200);
+		QVERIFY(firstCenter.green() < 40);
+
+		// Null frames must not erase the active preview frame.
+		preview.updateFrame(QImage());
+		QCoreApplication::processEvents();
+		rendered = preview.grab().toImage();
+		QVERIFY(rendered.pixelColor(rendered.width() / 2, rendered.height() / 3).red() > 200);
+
+		// Hidden previews still retain the latest frame for showAndRefresh().
+		preview.hide();
+		QImage blueFrame(320, 180, QImage::Format_RGB32);
+		blueFrame.fill(QColor(20, 40, 220));
+		preview.updateFrame(blueFrame);
+		preview.showAndRefresh();
+		QCoreApplication::processEvents();
+		rendered                  = preview.grab().toImage();
+		const QColor secondCenter = rendered.pixelColor(rendered.width() / 2, rendered.height() / 3);
+		QVERIFY(secondCenter.blue() > 200);
+		QVERIFY(secondCenter.red() < 40);
+
+		// Starting a new share clears stale pixels and updates the title.
+		preview.startSharing(true);
+		QCOMPARE(preview.windowTitle(), QStringLiteral("Your camera"));
+		QCoreApplication::processEvents();
+		rendered = preview.grab().toImage();
+		const QColor clearedCenter = rendered.pixelColor(rendered.width() / 2, rendered.height() / 3);
+		QVERIFY(clearedCenter.blue() - clearedCenter.red() < 40);
+
+		auto *stopButton = preview.findChild< QPushButton * >(QStringLiteral("stopSharing"));
+		QVERIFY(stopButton != nullptr);
+		stopButton->click();
+		QCOMPARE(stopSpy.count(), 1);
 	}
 
 	void cleanup() { qApp->setStyleSheet(QString()); }
