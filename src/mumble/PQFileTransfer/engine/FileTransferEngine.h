@@ -193,6 +193,7 @@ private:
 		QByteArray password;   // zeroized once the wrap is done
 		QList< SendPeer > peers;
 		QByteArray fileKey;
+		QByteArray chunkNoncePrefix;
 		::QFile *file = nullptr;           // kept open until the send finishes
 		QByteArray merkleRoot;
 		quint64 fileSize		= 0;
@@ -228,12 +229,15 @@ private:
 		quint64 lastProgressBytes = 0;
 		bool passwordMode		= false;
 		QByteArray fileKey;   // recovered (possibly after password)
+		QByteArray chunkNoncePrefix;
+		QByteArray transferDigest;
 		bool waitingPassword   = false;
 		int passwordAttempts   = 0;
 		// Own a random, private receive directory; destruction removes unsaved data.
 		std::unique_ptr< QTemporaryDir > tempDirectory;
 		QString tempDir;
 		QString tempFile;
+		std::unique_ptr< ::QFile > tempHandle; // kept open while receiving chunks, closed before Ready
 		/// Ciphertext spool while the password is pending: the sender keeps
 		/// streaming (no readiness acknowledgement exists), so every chunk
 		/// must survive on disk until the key can be unwrapped.
