@@ -14,7 +14,9 @@
 Mumble is an Open Source, low-latency and high-quality voice-chat program
 written on top of Qt and Opus.
 
-There are two modules in Mumble; the client (mumble) and the server (mumble-server formerly known as murmur).
+The [Noble Chat iPhone and iPad client](mobile/ios/README.md) is built separately with Swift and Xcode.
+
+The Qt build includes the desktop client (mumble) and server (mumble-server, formerly murmur).
 The client works on Windows, Linux, FreeBSD, OpenBSD, and macOS,
 while the server should work on anything Qt can be installed on.
 
