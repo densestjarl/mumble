@@ -236,6 +236,16 @@ or replay control messages, or truncate undetected.
   written only after verification. Any fingerprint change ⇒ hard block with a loud
   warning until explicitly re-verified. Pins are keyed by (server certificate digest,
   username). During the handshake, received identity keys MUST match the pin.
+- The desktop recipient normally holds M1 while strict verification is pending.
+  **Let sender compare** explicitly shares the signed M2 for this request so that
+  the sender can display a read-only safety number. The recipient holds at most
+  one bounded M3 until approval. Decline, expiry and disconnect discard the
+  pending comparison. The recipient requires both approval and successful M3
+  verification before sending M4 or accepting any file data.
+  On the sender, a comparison after signed M2 grants no trust or permission to
+  send. Authorization still follows M4. In first-use mode the desktop recipient
+  can also display the number after M3 verification while waiting for a signed
+  manifest. Displaying a number never creates or verifies a pin.
 - Missing/unreadable trust storage fails closed. Sender authorization retains the
   shown name/key/user/server/channel/connection and separate send/receive request
   tokens. Incoming events retain their connection ID, and cache/name observations

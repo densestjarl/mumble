@@ -86,6 +86,9 @@ public struct FileTransfer: Identifiable, Equatable, Sendable {
     public enum Phase: Equatable, Sendable {
         case preparing
         case handshaking
+        /// The recipient has signed M2 but has not completed the handshake.
+        /// This comparison has no approval token.
+        case comparing(FileSafetyNumber)
         case verify(ContactVerification)
         case password(attemptsRemaining: Int)
         case transferring
@@ -101,7 +104,7 @@ public struct FileTransfer: Identifiable, Equatable, Sendable {
 
         public var needsAction: Bool {
             switch self {
-            case .verify, .password, .ready: true
+            case .comparing, .verify, .password, .ready: true
             default: false
             }
         }

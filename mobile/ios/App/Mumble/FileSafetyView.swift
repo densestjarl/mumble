@@ -10,36 +10,15 @@ struct FileSafetyView: View {
     let verification: ContactVerification
     var transfer: FileTransfer?
     var approve: (() -> Void)?
-    @State private var code: CGImage?
     @State private var confirming = false
-    @State private var showCode = false
 
     var body: some View {
         Section {
             if approve != nil {
                 Text("Compare every group with \(verification.peer.name) in person or over another trusted connection. Cancel if anything differs.")
+                Text("On desktop, your contact can right-click your name and choose “Show file safety number” or “Verify file identity”.")
             }
-            Text(verbatim: verification.number.digits)
-                .font(.body.monospaced().weight(.medium))
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .environment(\.layoutDirection, .leftToRight)
-                .speechSpellsOutCharacters()
-            DisclosureGroup("Show QR code", isExpanded: $showCode) {
-                if showCode {
-                    if let code {
-                        Image(decorative: code, scale: 1)
-                            .resizable().interpolation(.none).scaledToFit()
-                            .frame(maxWidth: 260).padding(20).background(.white)
-                            .frame(maxWidth: .infinity)
-                    } else {
-                        Text("QR code unavailable. Compare the numbers above.")
-                    }
-                }
-            }
-            .onChange(of: showCode) {
-                if showCode && code == nil { code = Self.qrImage(verification.number.qrPayload) }
-            }
+            FileSafetyCode(number: verification.number)
             if let approve, let transfer {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     let seconds = transfer.verificationSeconds() ?? 0
@@ -71,5 +50,35 @@ struct FileSafetyView: View {
         filter.correctionLevel = "M"
         guard let output = filter.outputImage else { return nil }
         return CIContext().createCGImage(output, from: output.extent)
+    }
+}
+
+struct FileSafetyCode: View {
+    let number: FileSafetyNumber
+    @State private var code: CGImage?
+    @State private var showCode = false
+
+    var body: some View {
+        Text(verbatim: number.digits)
+            .font(.body.monospaced().weight(.medium))
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .environment(\.layoutDirection, .leftToRight)
+            .speechSpellsOutCharacters()
+        DisclosureGroup("Show QR code", isExpanded: $showCode) {
+            if showCode {
+                if let code {
+                    Image(decorative: code, scale: 1)
+                        .resizable().interpolation(.none).scaledToFit()
+                        .frame(maxWidth: 260).padding(20).background(.white)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    Text("QR code unavailable. Compare the numbers above.")
+                }
+            }
+        }
+        .onChange(of: showCode) {
+            if showCode && code == nil { code = FileSafetyView.qrImage(number.qrPayload) }
+        }
     }
 }
