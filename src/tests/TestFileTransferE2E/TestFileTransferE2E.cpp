@@ -37,6 +37,7 @@
 #include <QSignalSpy>
 #include <QSqlDatabase>
 #include <QSslSocket>
+#include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -48,8 +49,6 @@ using PQFT::FileTransferIdentity;
 using PQFT::PeerTrustStore;
 
 namespace {
-constexpr quint16 MurmurPort = 52187;
-
 /// One full client: TLS connection, own scratch DB, identity, trust store
 /// and engine — everything the shipped client runs below the dialogs.
 class E2EClient {
@@ -98,9 +97,9 @@ public:
 		m_db.close();
 	}
 
-	bool connectToServer() {
+	bool connectToServer(quint16 port) {
 		m_socket->setPeerVerifyMode(QSslSocket::VerifyNone);
-		m_socket->connectToHostEncrypted("127.0.0.1", MurmurPort);
+		m_socket->connectToHostEncrypted("127.0.0.1", port);
 		if (!m_socket->waitForEncrypted(15000)) {
 			return false;
 		}
@@ -321,13 +320,14 @@ private:
 	QTemporaryDir m_tempDir;
 	QDir m_serverDir;
 	QProcess m_murmur;
+	quint16 m_serverPort = 0;
 };
 
 void TestFileTransferE2E::missingChunkIndexIsRefused() {
 	E2EClient sender("index-sender", m_tempDir.filePath("index-sender.sqlite"), this);
 	E2EClient receiver("index-receiver", m_tempDir.filePath("index-receiver.sqlite"), this);
-	QVERIFY(sender.connectToServer());
-	QVERIFY(receiver.connectToServer());
+	QVERIFY(sender.connectToServer(m_serverPort));
+	QVERIFY(receiver.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return sender.ownSession() && receiver.ownSession(); }, 10000));
 	sender.announceCapability();
 	receiver.announceCapability();
@@ -352,6 +352,11 @@ void TestFileTransferE2E::initTestCase() {
 	QVERIFY(m_tempDir.isValid());
 	m_serverDir = QDir(m_tempDir.filePath("server"));
 	QVERIFY(m_serverDir.mkpath("."));
+	// A fixed port can make a parallel test run connect to another fixture's server.
+	QTcpServer reservation;
+	QVERIFY2(reservation.listen(QHostAddress::LocalHost, 0), qPrintable(reservation.errorString()));
+	m_serverPort = reservation.serverPort();
+	reservation.close();
 	QVERIFY(startMurmur());
 }
 
@@ -363,6 +368,7 @@ bool TestFileTransferE2E::startMurmur() {
 			return false;
 		}
 		ini.write(QStringLiteral("database=%1/murmur.sqlite\n"
+								 "host=127.0.0.1\n"
 								 "port=%2\n"
 								 "autobanAttempts=0\n"
 								 "autobanTimeframe=0\n"
@@ -370,7 +376,7 @@ bool TestFileTransferE2E::startMurmur() {
 								 "filebandwidthaggregate=80000000\n"
 								 "bonjour=false\n")
 					  .arg(m_serverDir.absolutePath())
-					  .arg(MurmurPort)
+					  .arg(m_serverPort)
 					  .toUtf8());
 	}
 
@@ -397,7 +403,7 @@ bool TestFileTransferE2E::startMurmur() {
 				return true;
 			}
 			QTcpSocket probe;
-			probe.connectToHost(QHostAddress::LocalHost, MurmurPort);
+			probe.connectToHost(QHostAddress::LocalHost, m_serverPort);
 			probe.waitForConnected(200);
 			ready = probe.state() == QAbstractSocket::ConnectedState;
 			return ready;
@@ -440,11 +446,11 @@ void TestFileTransferE2E::endToEndTransfer() {
 	E2EClient alice("alice", m_tempDir.filePath("alice.sqlite"), this);
 	E2EClient bob("bob", m_tempDir.filePath("bob.sqlite"), this);
 
-	QVERIFY(alice.connectToServer());
+	QVERIFY(alice.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return alice.ownSession() != 0; }, 15000));
 	alice.announceCapability();
 
-	QVERIFY(bob.connectToServer());
+	QVERIFY(bob.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return bob.ownSession() != 0; }, 15000));
 	bob.announceCapability();
 
@@ -506,11 +512,11 @@ void TestFileTransferE2E::endToEndPasswordTransfer() {
 	E2EClient alice("carol", m_tempDir.filePath("carol.sqlite"), this);
 	E2EClient bob("dave", m_tempDir.filePath("dave.sqlite"), this);
 
-	QVERIFY(alice.connectToServer());
+	QVERIFY(alice.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return alice.ownSession() != 0; }, 15000));
 	alice.announceCapability();
 
-	QVERIFY(bob.connectToServer());
+	QVERIFY(bob.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return bob.ownSession() != 0; }, 15000));
 	bob.announceCapability();
 
@@ -588,15 +594,15 @@ void TestFileTransferE2E::capabilityGating() {
 	E2EClient bob("frank", m_tempDir.filePath("frank.sqlite"), this);
 	E2EClient eve("eve", m_tempDir.filePath("eve.sqlite"), this);   // plain client
 
-	QVERIFY(alice.connectToServer());
+	QVERIFY(alice.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return alice.ownSession() != 0; }, 15000));
 	alice.announceCapability();
 
-	QVERIFY(bob.connectToServer());
+	QVERIFY(bob.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return bob.ownSession() != 0; }, 15000));
 	bob.announceCapability();
 
-	QVERIFY(eve.connectToServer());
+	QVERIFY(eve.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return eve.ownSession() != 0; }, 15000));
 	eve.announceCapability(); // Capable but deliberately unselected.
 
@@ -651,7 +657,7 @@ void TestFileTransferE2E::concurrentTargetedLargeDelivery() {
 	E2EClient second("large-second", m_tempDir.filePath("large-second.sqlite"), this);
 	E2EClient other("large-other", m_tempDir.filePath("large-other.sqlite"), this);
 	for (E2EClient *client : { &sender, &first, &second, &other }) {
-		QVERIFY(client->connectToServer());
+		QVERIFY(client->connectToServer(m_serverPort));
 		QVERIFY(waitFor([&]() { return client->ownSession() != 0; }, 15000));
 		client->announceCapability();
 	}
@@ -735,7 +741,7 @@ void TestFileTransferE2E::competingSendersRetryAggregateBudget() {
 	E2EClient second("competing-second", m_tempDir.filePath("competing-second.sqlite"), this);
 	E2EClient recipient("competing-recipient", m_tempDir.filePath("competing-recipient.sqlite"), this);
 	for (E2EClient *client : { &first, &second, &recipient }) {
-		QVERIFY(client->connectToServer());
+		QVERIFY(client->connectToServer(m_serverPort));
 		QVERIFY(waitFor([&]() { return client->ownSession() != 0; }, 15000));
 		client->announceCapability();
 		QVERIFY(client->identity()->createDeviceIdentity());
