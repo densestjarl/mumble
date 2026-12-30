@@ -47,13 +47,14 @@ jobs:
         run: swift test --force-resolved-versions --no-parallel
       - name: Generate the project
         run: Scripts/generate-project.sh
-      - name: Build unsigned for iPhone and iPad
+      - name: Build the app and device tests unsigned for iPhone and iPad
         run: |
           xcodebuild -project App/NobleChat.xcodeproj -scheme NobleChat \
             -destination 'generic/platform=iOS' -configuration Debug \
             -derivedDataPath "$RUNNER_TEMP/ios" \
-            -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO build
+            -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO build-for-testing
           app="$RUNNER_TEMP/ios/Build/Products/Debug-iphoneos/NobleChat.app"
+          test -d "$app/PlugIns/NobleChatDeviceTests.xctest"
           grep -q 'liboqs' "$app/Acknowledgements.txt"
           grep -q 'Argon2' "$app/Acknowledgements.txt"
           grep -q 'BoringSSL' "$app/Acknowledgements.txt"

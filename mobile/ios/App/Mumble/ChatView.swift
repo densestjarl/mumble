@@ -82,6 +82,7 @@ struct ConversationsView: View {
             }
         }
         .navigationTitle("Messages")
+        .encryptedFiles()
         .navigationDestination(for: Conversation.self) { ChatView(conversation: $0) }
         .safeAreaInset(edge: .bottom) { ChatVoiceBar() }
     }
@@ -168,6 +169,7 @@ struct ChatView: View {
         }
         .navigationTitle(conversation.title(in: model))
         .navigationBarTitleDisplayMode(.inline)
+        .encryptedFiles(conversation: conversation)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 let title = conversation.title(in: model)

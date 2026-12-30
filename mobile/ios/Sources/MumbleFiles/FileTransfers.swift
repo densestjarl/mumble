@@ -186,6 +186,8 @@ public actor FileTransfers {
         } else if phase == .ready || phase == .saving || phase.isFinished {
             job.deadline = nil
         }
+        if case .verify = phase { job.info.verificationDeadline = job.deadline }
+        else { job.info.verificationDeadline = nil }
         publish(job.info)
     }
 
