@@ -2766,7 +2766,7 @@ void Server::msgFileTransferControl(ServerUser *uSource, MumbleProto::FileTransf
 			continue;
 		}
 
-		receiver->sendMessage(msg, Mumble::Protocol::TCPMessageType::FileTransferControl, cache);
+		receiver->sendMessage(msg, mumble::Protocol::TCPMessageType::FileTransferControl, cache);
 	}
 }
 
@@ -2867,7 +2867,7 @@ void Server::msgFileData(ServerUser *uSource, MumbleProto::FileData &msg) {
 	msg.clear_target_session();
 	QByteArray cache;
 	for (ServerUser *receiver : recipients)
-		receiver->sendMessage(msg, Mumble::Protocol::TCPMessageType::FileData, cache);
+		receiver->sendMessage(msg, mumble::Protocol::TCPMessageType::FileData, cache);
 	MumbleProto::FileData accepted;
 	accepted.set_actor(uSource->uiSession);
 	accepted.set_transfer_id(msg.transfer_id());
