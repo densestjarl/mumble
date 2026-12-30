@@ -1865,7 +1865,8 @@ void TestFileTransferEngine::compareBeforeFirstContactApproval_data() {
 void TestFileTransferEngine::compareBeforeFirstContactApproval() {
 	QFETCH(QString, outcome);
 	EnginePair pair(m_alice, m_bob, m_aliceFp, m_bobFp);
-	pair.bob.setPeerLookup([](unsigned int) { return PQFT::FileTransferEngine::PeerSnapshot{ "Alice", {}, true }; });
+	pair.bob.setPeerNameLookup([](unsigned int) { return QStringLiteral("Alice"); });
+	pair.bob.setPinLookup([](unsigned int) { return QByteArray(); });
 	QSignalSpy receiverPrompts(&pair.bob, &PQFT::FileTransferEngine::firstContact);
 	QSignalSpy retired(&pair.bob, &PQFT::FileTransferEngine::firstContactRetired);
 	QSignalSpy senderPrompts(&pair.alice, &PQFT::FileTransferEngine::firstContact);
