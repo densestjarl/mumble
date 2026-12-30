@@ -12,6 +12,15 @@ public struct ReceivedTextMessage: Sendable, Equatable {
     public var targetChannels: [UInt32]
     public var targetTrees: [UInt32]
     public var message: String
+    public internal(set) var senderName: String?
+    public internal(set) var destination: ChatDestination?
+
+    var replyTarget: TextMessageTarget? {
+        if !targetSessions.isEmpty { return actor.map { .users([$0]) } }
+        if let channel = targetChannels.first { return .channel(channel) }
+        if let tree = targetTrees.first { return .tree(tree) }
+        return actor.map { .users([$0]) }
+    }
 }
 
 /// Change of the server state, triggered by a control message.

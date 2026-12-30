@@ -56,6 +56,26 @@ struct TextMessageClientTests {
         return result
     }
 
+    @Test func draftRechecksRecipientImmediatelyBeforeSending() async throws {
+        let (client, transport) = try await connectedClient()
+        let snapshot = await client.session.state
+        let peer = try #require(ChatDestination(.users([2]), in: snapshot))
+        let thread = Conversation(connection: client.connectionID, destination: peer)
+        var history = ConversationHistory()
+        history.setDraft("for one person", in: thread)
+        let pending = history.begin(thread, in: snapshot, connection: client.connectionID)
+        let request = try #require(pending)
+        var leave = MumbleProto_UserRemove()
+        leave.session = 2
+        _ = await client.session.handle(.userRemove(leave))
+        let before = await transport.sentBytes
+        await #expect(throws: ClientError.recipientUnavailable) {
+            try await client.sendTextMessage(request)
+        }
+        #expect(await transport.sentBytes == before)
+        await client.disconnect()
+    }
+
     @Test func sendsEscapedChannelAndPrivateMessages() async throws {
         let (client, transport) = try await connectedClient()
         let chat = try await client.sendTextMessage("73 & <gute> Nacht\nbis morgen", to: .channel(0))

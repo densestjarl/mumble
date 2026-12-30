@@ -9,7 +9,7 @@ struct ServerView: View {
     @Environment(AppModel.self) private var model
     @State private var showSettings = false
     @State private var showChat = false
-    @State private var chatTarget: TextMessageTarget?
+    @State private var selectedChat: Conversation?
     @State private var infoChannel: ChannelSelection?
 
     var body: some View {
@@ -81,11 +81,11 @@ struct ServerView: View {
                 Button("Disconnect", role: .destructive) { model.disconnect() }
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { openChat(nil) } label: {
+                Button { showChat = true } label: {
                     Image(systemName: "bubble.left.and.bubble.right")
                         .overlay(alignment: .topTrailing) {
-                            if model.unreadCount > 0 {
-                                Text(verbatim: "\(min(model.unreadCount, 99))")
+                            if model.chat.unreadCount > 0 {
+                                Text(verbatim: "\(min(model.chat.unreadCount, 99))")
                                     .font(.caption2.bold())
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 4)
@@ -95,19 +95,19 @@ struct ServerView: View {
                         }
                 }
                 .accessibilityLabel("Messages")
-                .accessibilityValue(model.unreadCount > 0 ? Text("\(model.unreadCount) unread") : Text(verbatim: ""))
+                .accessibilityValue(model.chat.unreadCount > 0 ? Text("\(model.chat.unreadCount) unread") : Text(verbatim: ""))
                 Button { showSettings = true } label: { Image(systemName: "gearshape") }
                     .accessibilityLabel("Settings")
             }
         }
-        .navigationDestination(isPresented: $showChat) { ChatView(target: chatTarget) }
+        .navigationDestination(isPresented: $showChat) { ConversationsView() }
+        .navigationDestination(item: $selectedChat) { ChatView(conversation: $0) }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(item: $infoChannel) { selection in ChannelInfoView(channelID: selection.id) }
     }
 
-    private func openChat(_ target: TextMessageTarget?) {
-        chatTarget = target
-        showChat = true
+    private func openChat(_ target: TextMessageTarget) {
+        selectedChat = model.conversation(for: target)
     }
 
     /// Channel for the info sheet.
@@ -141,9 +141,10 @@ struct ServerView: View {
 /// Connection and voice status.
 private struct StatusRow: View {
     @Environment(AppModel.self) private var model
+    @State private var details = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Label(stateText, systemImage: stateIcon)
                 .font(.headline)
             if let reconnect = model.reconnectStatus {
@@ -159,13 +160,6 @@ private struct StatusRow: View {
                 }
                 .font(.subheadline)
             }
-            if let status = model.voiceStatus {
-                Text(voiceText(status))
-                    .font(.subheadline)
-                Text(packetText(status))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
             let talking = model.server.talkingUsers.map(\.name)
             if !talking.isEmpty {
                 Label(talking.joined(separator: ", "), systemImage: "waveform")
@@ -176,6 +170,22 @@ private struct StatusRow: View {
                 Text("Audio: \(error)")
                     .font(.caption)
                     .foregroundStyle(.red)
+            }
+            if model.voiceStatus != nil || model.certificateFingerprint != nil {
+                DisclosureGroup("Connection details", isExpanded: $details) {
+                    diagnostics
+                }
+                .font(.subheadline)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var diagnostics: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let status = model.voiceStatus {
+                Text(voiceText(status)).font(.subheadline)
+                Text(packetText(status)).font(.caption).foregroundStyle(.secondary)
             }
             if let own = model.server.ownUser {
                 Text(identityText(own))

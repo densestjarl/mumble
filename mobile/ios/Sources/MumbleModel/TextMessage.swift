@@ -65,7 +65,7 @@ public struct ChatMessage: Sendable, Equatable, Identifiable {
         } else {
             kind = .server
         }
-        let senderName = message.actor.map { state.users[$0]?.name ?? String(localized: "Session \(String($0))", bundle: .module) } ?? "Server"
+        let senderName = message.senderName ?? message.actor.map { state.users[$0]?.name ?? String(localized: "Session \(String($0))", bundle: .module) } ?? "Server"
         self.init(date: date, senderSession: message.actor, senderName: senderName,
                   text: TextMessageFormatter.plainText(fromHTML: message.message), html: message.message,
                   kind: kind, isOwn: false, targetName: Self.targetName(of: kind, state: state))

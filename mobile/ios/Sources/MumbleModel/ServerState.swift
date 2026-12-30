@@ -21,6 +21,11 @@ public struct ServerState: Sendable, Equatable {
     public private(set) var serverVersion: MumbleVersion?
     public private(set) var configuration = ServerConfiguration()
 
+    // A new membership gets a new generation even when an ID and name are reused.
+    private var nextGeneration: UInt64 = 0
+    private(set) var userGenerations: [UInt32: UInt64] = [:]
+    private(set) var channelGenerations: [UInt32: UInt64] = [:]
+
     public init() {}
 
     // MARK: - Queries
@@ -133,13 +138,19 @@ public struct ServerState: Sendable, Equatable {
         case .userRemove(let m): return applyUserRemove(m)
         case .permissionQuery(let m): return applyPermissionQuery(m)
         case .textMessage(let m):
-            return [.textMessage(ReceivedTextMessage(
+            var received = ReceivedTextMessage(
                 actor: m.hasActor ? m.actor : nil,
                 targetSessions: m.session,
                 targetChannels: m.channelID,
                 targetTrees: m.treeID,
                 message: m.message
-            ))]
+            )
+            // Freeze the address before delivering an event to slower UI subscribers.
+            received.senderName = received.actor.flatMap { users[$0]?.name }
+            if let reply = received.replyTarget {
+                received.destination = ChatDestination(reply, in: self)
+            }
+            return [.textMessage(received)]
         case .permissionDenied(let m): return [.permissionDenied(m)]
         default: return []
         }
@@ -195,6 +206,8 @@ public struct ServerState: Sendable, Equatable {
             // New channels need a parent channel, except the root.
             guard id == Channel.rootID || m.hasParent else { return [] }
             channels[id] = Channel(id: id, parentID: id == Channel.rootID ? nil : m.parent)
+            nextGeneration += 1
+            channelGenerations[id] = nextGeneration
             events.append(.channelAdded(id))
         } else if m.hasParent, id != Channel.rootID, channels[id]?.parentID != m.parent {
             // Move, but do not allow cycles.
@@ -270,6 +283,7 @@ public struct ServerState: Sendable, Equatable {
         for other in channel.links { unlink(id, other) }
         for session in users.keys { users[session]?.listeningChannels.remove(id) }
         channels[id] = nil
+        channelGenerations[id] = nil
         events.append(.channelRemoved(id))
         return events
     }
@@ -342,6 +356,10 @@ public struct ServerState: Sendable, Equatable {
 
         users[session] = user
         let isNew = events.contains(.userJoined(session))
+        if isNew || user.name != before.name || user.certificateHash != before.certificateHash || user.userID != before.userID {
+            nextGeneration += 1
+            userGenerations[session] = nextGeneration
+        }
         if let moved, !isNew {
             events.append(.userMoved(session, from: moved.from, to: moved.to, actor: actor))
         }
@@ -356,6 +374,7 @@ public struct ServerState: Sendable, Equatable {
     private mutating func applyUserRemove(_ m: MumbleProto_UserRemove) -> [ServerEvent] {
         let session = m.session
         guard users.removeValue(forKey: session) != nil else { return [] }
+        userGenerations[session] = nil
         let actor = m.hasActor ? m.actor : nil
         let reason = m.hasReason && !m.reason.isEmpty ? m.reason : nil
         let banned = m.hasBan && m.ban

@@ -1,12 +1,28 @@
 // Copyright (C) 2026 Stephan Eichmeier, DL4STE
 // SPDX-License-Identifier: BSD-3-Clause
 
+import Foundation
 import Testing
 @testable import MumbleClient
 
 @Suite("Push-to-talk from several sources")
 struct PushToTalkLatchTests {
     private let t0 = ContinuousClock.now
+
+    @Test func outgoingViewCannotReleaseAnotherButtonsHold() {
+        var latch = PushToTalkLatch()
+        let first = UUID(), second = UUID()
+        latch.setScreenPressed(true, owner: first)
+        latch.setScreenPressed(true, owner: second)
+        latch.setScreenPressed(false, owner: first)
+        #expect(latch.isActive)
+        latch.setScreenPressed(false, owner: second)
+        #expect(!latch.isActive)
+        latch.setScreenPressed(true, owner: first)
+        latch.releaseAll()
+        latch.setScreenPressed(false, owner: first)
+        #expect(!latch.isActive)
+    }
 
     @Test func screenButtonIsHeld() {
         var latch = PushToTalkLatch()

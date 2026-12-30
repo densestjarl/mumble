@@ -122,6 +122,7 @@ public enum DisconnectCause: Sendable, Equatable {
 /// client.setTransmitting(true)                   // push-to-talk
 /// ```
 public actor MumbleClient {
+    public nonisolated let connectionID = UUID()
     public let session = ServerSession()
     public let receiver: VoiceReceiver
     public let voice: VoiceChannel
@@ -258,6 +259,17 @@ public actor MumbleClient {
     public func sendTextMessage(_ text: String, to target: TextMessageTarget) async throws -> ChatMessage {
         let state = await session.state
         guard state.isSynchronized else { throw ClientError.notSynchronized }
+        return try await sendText(text, to: target, state: state)
+    }
+
+    public func sendTextMessage(_ request: PendingText) async throws -> ChatMessage {
+        let state = await session.state
+        guard connectionState == .connected, request.conversation.canSend(in: state, connection: connectionID),
+              let target = request.conversation.destination?.target else { throw ClientError.recipientUnavailable }
+        return try await sendText(request.text, to: target, state: state)
+    }
+
+    private func sendText(_ text: String, to target: TextMessageTarget, state: ServerState) async throws -> ChatMessage {
         let html = TextMessageFormatter.html(fromPlainText: text)
         guard !html.isEmpty else { throw ClientError.emptyMessage }
         if let limit = state.configuration.messageLength, limit > 0, html.utf8.count > limit {
@@ -553,6 +565,7 @@ public enum ClientError: Error, Sendable, Equatable {
     case timeout
     case disconnected(String?)
     case emptyMessage
+    case recipientUnavailable
     /// Message longer than the server allows (bytes).
     case messageTooLong(limit: Int)
 }
