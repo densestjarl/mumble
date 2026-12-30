@@ -605,20 +605,24 @@ void Log::clearIgnore() {
 
 /// Embeds the given payload as a base64-encoded data-URL in an HTML image tag
 static QString embedDataUrl(const QString &mimeType, const QByteArray &payload) {
-	QByteArray rawbase = payload.toBase64();
-	QByteArray encoded;
-	int i     = 0;
-	int begin = 0, end = 0;
-	do {
-		begin = i * 72;
-		end   = begin + 72;
-
-		encoded.append(QUrl::toPercentEncoding(QLatin1String(rawbase.mid(begin, 72))));
-		if (end < rawbase.length())
-			encoded.append('\n');
-
-		++i;
-	} while (end < rawbase.length());
+	QByteArray wrapped;
+	{
+		const QByteArray base64    = payload.toBase64();
+		const qsizetype lineBreaks = base64.isEmpty() ? 0 : (base64.size() - 1) / 72;
+		wrapped.resize(base64.size() + lineBreaks);
+		char *next = wrapped.data();
+		for (qsizetype offset = 0; offset < base64.size(); offset += 72) {
+			const qsizetype length = qMin(qsizetype(72), base64.size() - offset);
+			std::memcpy(next, base64.constData() + offset, static_cast< size_t >(length));
+			next += length;
+			if (offset + length < base64.size()) {
+				*next++ = '\n';
+			}
+		}
+	} // Release the unwrapped buffer before allocating the escaped representation.
+	// Base64 is ASCII. Escape it in one batch, retaining the historical line breaks
+	// without allocating substrings and UTF-16 temporaries for every 72 characters.
+	const QByteArray encoded = wrapped.toPercentEncoding("\n");
 
 	return QString::fromLatin1("<img src=\"data:%1;base64,%2\" />").arg(mimeType).arg(QLatin1String(encoded));
 }

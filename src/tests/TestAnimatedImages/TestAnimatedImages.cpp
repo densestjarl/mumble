@@ -66,6 +66,10 @@ class TestAnimatedImages : public QObject {
 private slots:
 	void initTestCase();
 	void cleanupTestCase();
+	void dataUrlCompatibility_data();
+	void dataUrlCompatibility();
+	void mediaEmbeddingBenchmark_data();
+	void mediaEmbeddingBenchmark();
 	void acceptsRawGifMimeData();
 	void pastesRawGifMimeDataWithStaticFallback();
 	void rawGifHasStaticFallback();
@@ -90,6 +94,68 @@ void TestAnimatedImages::cleanupTestCase() {
 	m_global.reset();
 	Global::g_global_struct = nullptr;
 	m_configDir.reset();
+}
+
+// Keep the historical wire representation: escaped base64, wrapped at 72 input
+// characters, no trailing newline, and a strict final-HTML size budget.
+void TestAnimatedImages::dataUrlCompatibility_data() {
+	QTest::addColumn< QByteArray >("payload");
+	for (int size : { 0, 1, 2, 3, 52, 53, 54, 55, 107, 108, 109, 256, 4096 }) {
+		QByteArray payload(size, Qt::Uninitialized);
+		for (int i = 0; i < size; ++i) {
+			payload[i] = static_cast< char >(i % 256);
+		}
+		QTest::newRow(qPrintable(QString::number(size))) << payload;
+	}
+	QTest::newRow("escapes") << QByteArray::fromHex("fbfffffbff");
+}
+
+void TestAnimatedImages::dataUrlCompatibility() {
+	QFETCH(QByteArray, payload);
+	const QByteArray base64 = payload.toBase64();
+	QByteArray escaped;
+	for (qsizetype offset = 0; offset < base64.size(); offset += 72) {
+		if (offset != 0) {
+			escaped += '\n';
+		}
+		escaped += QUrl::toPercentEncoding(QString::fromLatin1(base64.mid(offset, 72)));
+	}
+	const QString expected =
+		QStringLiteral("<img src=\"data:image/gif;base64,%1\" />").arg(QString::fromLatin1(escaped));
+	QCOMPARE(Log::imageToImg(QByteArray("gif"), payload), expected);
+	QByteArray format;
+	QCOMPARE(Log::imageDataFromDataUrl(QUrl(expected.mid(10, expected.size() - 14)), format), payload);
+	QCOMPARE(format, QByteArray("gif"));
+
+	payload.prepend(QByteArray::fromHex("1a45dfa3"));
+	const QString video = Log::videoToImg(payload, 0);
+	QVERIFY(!video.isEmpty());
+	QVERIFY(Log::videoToImg(payload, static_cast< int >(video.size())).isEmpty());
+	QCOMPARE(Log::videoToImg(payload, static_cast< int >(video.size()) + 1), video);
+}
+
+void TestAnimatedImages::mediaEmbeddingBenchmark_data() {
+	QTest::addColumn< int >("size");
+	QTest::newRow("32B") << 32;
+	QTest::newRow("64KiB") << 64 * 1024;
+	QTest::newRow("1MiB") << 1024 * 1024;
+}
+
+void TestAnimatedImages::mediaEmbeddingBenchmark() {
+	if (!qEnvironmentVariableIsSet("MUMBLE_BENCHMARK_MEDIA")) {
+		QSKIP("Set MUMBLE_BENCHMARK_MEDIA=1 to measure chat media embedding");
+	}
+	QFETCH(int, size);
+	QByteArray payload(size, Qt::Uninitialized);
+	for (int i = 0; i < size; ++i) {
+		payload[i] = static_cast< char >(i % 256);
+	}
+	payload.replace(0, 4, QByteArray::fromHex("1a45dfa3"));
+	QString html;
+	QBENCHMARK {
+		html = Log::videoToImg(payload, 0);
+	}
+	QVERIFY(!html.isEmpty());
 }
 
 void TestAnimatedImages::acceptsRawGifMimeData() {
