@@ -1,0 +1,17 @@
+{
+  "origin_master": "a694a159b9f913784716a121b28e11209c9442d5",
+  "upstream_master": "d559a302daa21c3ad8f33097c7ba38861a69cc68",
+  "previous_pr_head": "d6aba8da0ed88355b118b619a3cd9c2d208f9c3b",
+  "tested_head": "661b66c4308742091af59fe83ae295710cf68eaa",
+  "stable_tag": "v1.5.939",
+  "stable_sha": "dfbac8d3d9c967003e74b4ffc5610f7d45e8f666",
+  "initial_ahead": 184,
+  "initial_behind": 143,
+  "new_upstream_commits": 10,
+  "ctest_head": "9267c27d7d8648dcc00f9572809bc36acbd89b78",
+  "original_ctest_head": "13b145ffae380629ed571e2aae27c44bb8c792c1",
+  "ctest_source_tree": "a217f79fe14f787e6b07d7e46df6aa6405576fb4",
+  "original_tested_head": "5eae6e97cee4c5e822ff61e677be3bbbbc35ed24",
+  "tested_source_tree": "46823a9ba041a26505e590642acf8975cc09c173",
+  "merge_head": "9267c27d7d8648dcc00f9572809bc36acbd89b78"
+}

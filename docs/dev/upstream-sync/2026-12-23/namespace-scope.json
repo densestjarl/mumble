@@ -1,0 +1,28 @@
+{
+  "fork_only_files": [
+    "scripts/hosting/pacer_bridge.cpp",
+    "scripts/performance/BenchmarkVideoPipeline.cpp",
+    "src/benchmarks/AudioReceiverBuffer/AudioReceiverBuffer_benchmark.cpp",
+    "src/benchmarks/protocol/protocol_benchmark.cpp",
+    "src/mumble/MainWindow.h",
+    "src/mumble/ScreenCapture.cpp",
+    "src/mumble/ScreenCapture.h",
+    "src/mumble/ScreenShareReceiver.cpp",
+    "src/mumble/ScreenShareReceiver.h",
+    "src/mumble/VideoFramePacketizer.cpp",
+    "src/mumble/VideoFramePacketizer.h",
+    "src/mumble/VideoPacketPacer.cpp",
+    "src/mumble/VideoPacketPacer.h",
+    "src/mumble/VideoQualityProfile.cpp",
+    "src/mumble/VideoQualityProfile.h",
+    "src/tests/TestConnectionOutputQueue/TestConnectionOutputQueue.cpp",
+    "src/tests/TestFileTransferE2E/TestFileTransferE2E.cpp",
+    "src/tests/TestIPCUtils/TestIPCUtils.cpp",
+    "src/tests/TestScreenShareReceiver/TestScreenShareReceiver.cpp",
+    "src/tests/TestServerHandlerCrypt/TestServerHandlerCrypt.cpp",
+    "src/tests/TestVideoFramePacketizer/TestVideoFramePacketizer.cpp",
+    "src/tests/TestVideoPacketPacer/TestVideoPacketPacer.cpp",
+    "src/tests/TestVideoQualityProfile/TestVideoQualityProfile.cpp"
+  ],
+  "fork_only_nonmechanical_changes": []
+}

@@ -1,0 +1,11 @@
+{
+  "sha": "d559a302daa21c3ad8f33097c7ba38861a69cc68",
+  "label": "official master",
+  "source_clean": true,
+  "configuration": "Linux Debug Qt6 non-unity client/server, plugins/tests off, warnings-as-errors",
+  "binaries": {
+    "mumble": "52ea48f9ee16f90c4b66a25b1331f1b401012c311d94c170ce582c5d9b39bd7b",
+    "mumble-server": "638d0c841a4f9a120cda44f383d1bba9c0e7bd991a62394a7fd4b0ac1b3f4236"
+  },
+  "cache_reused": false
+}

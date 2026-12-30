@@ -1,0 +1,11 @@
+{
+  "sha": "dfbac8d3d9c967003e74b4ffc5610f7d45e8f666",
+  "source_clean": true,
+  "configuration": "Linux Debug Qt5 non-unity client/server, plugins/tests off, warnings-as-errors",
+  "binaries": {
+    "mumble": "ff7d32487738a8946c6a048733708bb1d6b01497e799343d71f98a2d810eb80b",
+    "mumble-server": "7340b046da595a46f165187ac3c1b72241d4722826b310c28c72e5c12750b05c"
+  },
+  "cache_reused": false,
+  "rebuilt_missing_binaries": true
+}

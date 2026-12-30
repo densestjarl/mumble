@@ -1,0 +1,22 @@
+{
+  "baseline_date": "2026-12-23",
+  "baseline_failed_functions": [
+    "TestChatWebM::audioPlaybackAdvancesClockAndResumes",
+    "TestChatWebM::loopsAfterEnd",
+    "TestChatWebM::pauseResumeKeepsFrameSchedule",
+    "TestChatWebM::resumeAtClipEndRestartsImmediately",
+    "TestFileTransferEngine::selectedPinSurvivesCacheRemoval",
+    "TestServerResolver::simpleSrv",
+    "TestServerResolver::srvCustomPort"
+  ],
+  "current_failed_functions": [
+    "TestChatWebM::audioPlaybackAdvancesClockAndResumes",
+    "TestChatWebM::loopsAfterEnd",
+    "TestChatWebM::pauseResumeKeepsFrameSchedule",
+    "TestChatWebM::resumeAtClipEndRestartsImmediately",
+    "TestFileTransferEngine::selectedPinSurvivesCacheRemoval",
+    "TestServerResolver::simpleSrv",
+    "TestServerResolver::srvCustomPort"
+  ],
+  "new_failed_functions": []
+}

@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <cassert>
 #include <climits>
+#include <cmath>
 #include <set>
 #include <tuple>
 #include <unordered_map>
@@ -95,6 +96,8 @@
 			mppd.set_session(user->uiSession);                                    \
 		sendMessage(uSource, mppd);                                               \
 	}
+
+using namespace mumble;
 
 /// A helper class for managing temporary access tokens.
 /// It will add the tokens in the comstructor and remove them again in the destructor effectively
@@ -1178,22 +1181,39 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 			additionalVolumeAdjustedChannels.insert(c->iId);
 		}
 	}
-	for (int i = 0; i < msg.listening_volume_adjustment_size(); i++) {
-		const MumbleProto::UserState::VolumeAdjustment &adjustment = msg.listening_volume_adjustment(i);
 
+	int kept = 0;
+	for (int i = 0; i < msg.listening_volume_adjustment_size(); ++i) {
+		const auto &adjustment = msg.listening_volume_adjustment(i);
 		const Channel *channel = qhChannels.value(adjustment.listening_channel());
 
-		if (channel) {
-			setChannelListenerVolume(*pDstServerUser, *channel, adjustment.volume_adjustment());
-
-			// If the message contains a new volume adjustment for this channel anyway, we don't have to
-			// add this adjustment again
-			additionalVolumeAdjustedChannels.erase(channel->iId);
-		} else {
+		if (!channel) {
 			log(uSource, QString::fromLatin1("Invalid channel ID \"%1\" in volume adjustment")
 							 .arg(adjustment.listening_channel()));
+			continue;
 		}
+
+		if (!std::isfinite(adjustment.volume_adjustment())) {
+			continue;
+		}
+
+		if (i != kept) {
+			msg.mutable_listening_volume_adjustment()->SwapElements(i, kept);
+		}
+
+		++kept;
 	}
+	if (kept < msg.listening_volume_adjustment_size()) {
+		msg.mutable_listening_volume_adjustment()->DeleteSubrange(kept, msg.listening_volume_adjustment_size() - kept);
+	}
+
+	for (int i = 0; i < msg.listening_volume_adjustment_size(); ++i) {
+		const auto &adjustment = msg.listening_volume_adjustment(i);
+		const Channel *channel = qhChannels.value(adjustment.listening_channel());
+		setChannelListenerVolume(*pDstServerUser, *channel, adjustment.volume_adjustment());
+		additionalVolumeAdjustedChannels.erase(channel->iId);
+	}
+
 	for (int i = 0; i < msg.listening_channel_remove_size(); i++) {
 		Channel *c = qhChannels.value(msg.listening_channel_remove(i));
 
@@ -2276,7 +2296,11 @@ void Server::msgVersion(ServerUser *uSource, MumbleProto::Version &msg) {
 
 	RATELIMIT(uSource);
 
-	uSource->m_version = MumbleProto::getVersion(msg);
+	{
+		QWriteLocker wl(&qrwlVoiceThread);
+		uSource->m_version = MumbleProto::getVersion(msg);
+	}
+
 	if (msg.has_release()) {
 		uSource->qsRelease = convertWithSizeRestriction(msg.release(), 100);
 	}
@@ -2312,7 +2336,7 @@ void Server::msgUserList(ServerUser *uSource, MumbleProto::UserList &msg) {
 		std::vector< UserInfo > users = getAllRegisteredUserProperties();
 		for (const UserInfo &info : users) {
 			// Skip the SuperUser
-			if (info.user_id > 0 && static_cast< unsigned int >(info.user_id) != Mumble::SUPERUSER_ID) {
+			if (info.user_id > 0 && static_cast< unsigned int >(info.user_id) != SUPERUSER_ID) {
 				::MumbleProto::UserList_User *user = msg.add_users();
 				user->set_user_id(static_cast< unsigned int >(info.user_id));
 				user->set_name(u8(info.name));
@@ -2626,12 +2650,12 @@ void Server::msgPluginDataTransmission(ServerUser *uSource, MumbleProto::PluginD
 		return;
 	}
 
-	if (msg.data().size() > Mumble::Plugins::PluginMessage::MAX_DATA_LENGTH) {
+	if (msg.data().size() > Plugins::PluginMessage::MAX_DATA_LENGTH) {
 		qWarning("Dropping plugin message sent from \"%s\" (%u) - data too large", qUtf8Printable(uSource->qsName),
 				 uSource->uiSession);
 		return;
 	}
-	if (msg.dataid().size() > Mumble::Plugins::PluginMessage::MAX_DATA_ID_LENGTH) {
+	if (msg.dataid().size() > Plugins::PluginMessage::MAX_DATA_ID_LENGTH) {
 		qWarning("Dropping plugin message sent from \"%s\" (%u) - data ID too long", qUtf8Printable(uSource->qsName),
 				 uSource->uiSession);
 		return;

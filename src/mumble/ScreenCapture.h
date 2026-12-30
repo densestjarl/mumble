@@ -99,7 +99,7 @@ private slots:
 
 private:
 #ifdef USE_SCREEN_SHARING
-	bool initEncoder(int width, int height, const Mumble::VideoQuality::Profile &profile);
+	bool initEncoder(int width, int height, const mumble::VideoQuality::Profile &profile);
 	void destroyEncoder();
 	void scheduleCaptureAbort();
 	void encodeImage(const QImage &srcImage); ///< Shared encode path used by both capture modes.

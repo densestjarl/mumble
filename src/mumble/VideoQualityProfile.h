@@ -9,7 +9,7 @@
 #include <QtCore/QSize>
 #include <cstdint>
 
-namespace Mumble::VideoQuality {
+namespace mumble::VideoQuality {
 
 struct Profile {
 	QSize maximumFrameSize;
@@ -35,6 +35,6 @@ std::uint64_t wireBitRate(const Profile &profile);
 /// An invalid size is returned when the source cannot produce a YUV420-compatible frame.
 QSize constrainedFrameSize(const QSize &sourceSize, const Profile &profile);
 
-} // namespace Mumble::VideoQuality
+} // namespace mumble::VideoQuality
 
 #endif // MUMBLE_MUMBLE_VIDEOQUALITYPROFILE_H_

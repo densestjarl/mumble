@@ -75,19 +75,18 @@ void TestConnectionOutputQueue::pausedReadRetainsFrameAndResumes() {
 	QVERIFY(peer);
 	Connection connection(nullptr, socket);
 	bool admitted = false;
-	connection.setReadAdmission([&](Mumble::Protocol::TCPMessageType, qint64) {
+	connection.setReadAdmission([&](mumble::Protocol::TCPMessageType, qint64) {
 		return admitted ? Connection::ReadAdmission::Ready : Connection::ReadAdmission::Defer;
 	});
 	QList< QByteArray > received;
-	connect(&connection, &Connection::message, this, [&](Mumble::Protocol::TCPMessageType, const QByteArray &data) {
-		received.append(data);
-	});
+	connect(&connection, &Connection::message, this,
+			[&](mumble::Protocol::TCPMessageType, const QByteArray &data) { received.append(data); });
 	MumbleProto::FileData message;
 	message.set_transfer_id(std::string(16, 't'));
 	message.set_chunk_index(0);
 	message.set_data(std::string(1024 * 1024, 'x'));
 	QByteArray wire;
-	QVERIFY(Connection::messageToNetwork(message, Mumble::Protocol::TCPMessageType::FileData, wire));
+	QVERIFY(Connection::messageToNetwork(message, mumble::Protocol::TCPMessageType::FileData, wire));
 	QCOMPARE(peer->write(wire + wire), qint64(wire.size() * 2));
 	peer->flush();
 	QTest::qWait(100);
@@ -110,17 +109,17 @@ void TestConnectionOutputQueue::pausedReadTimesOutOnce() {
 	QVERIFY(peer);
 	Connection connection(nullptr, socket);
 	connection.setReadAdmission(
-		[](Mumble::Protocol::TCPMessageType, qint64) { return Connection::ReadAdmission::Defer; }, 50);
+		[](mumble::Protocol::TCPMessageType, qint64) { return Connection::ReadAdmission::Defer; }, 50);
 	int timeouts = 0;
 	connect(
 		&connection, &Connection::messageRejected, this,
-		[&](Mumble::Protocol::TCPMessageType, const QByteArray &) { ++timeouts; }, Qt::QueuedConnection);
+		[&](mumble::Protocol::TCPMessageType, const QByteArray &) { ++timeouts; }, Qt::QueuedConnection);
 	MumbleProto::FileData message;
 	message.set_transfer_id(std::string(16, 't'));
 	message.set_chunk_index(0);
 	message.set_data("timeout");
 	QByteArray wire;
-	QVERIFY(Connection::messageToNetwork(message, Mumble::Protocol::TCPMessageType::FileData, wire));
+	QVERIFY(Connection::messageToNetwork(message, mumble::Protocol::TCPMessageType::FileData, wire));
 	QCOMPARE(peer->write(wire), qint64(wire.size()));
 	peer->flush();
 	QTRY_COMPARE_WITH_TIMEOUT(timeouts, 1, 5000);
@@ -137,17 +136,17 @@ void TestConnectionOutputQueue::congestedReadsShareDeadlineAndDeliverPing() {
 	auto *peer = server.nextPendingConnection();
 	Connection connection(nullptr, socket);
 	connection.setReadAdmission(
-		[](Mumble::Protocol::TCPMessageType type, qint64) {
-			return type == Mumble::Protocol::TCPMessageType::FileData ? Connection::ReadAdmission::Defer
+		[](mumble::Protocol::TCPMessageType type, qint64) {
+			return type == mumble::Protocol::TCPMessageType::FileData ? Connection::ReadAdmission::Defer
 																	  : Connection::ReadAdmission::Bypass;
 		},
 		200);
 	int rejected = 0, pings = 0;
 	connect(
 		&connection, &Connection::messageRejected, this,
-		[&](Mumble::Protocol::TCPMessageType, const QByteArray &) { ++rejected; }, Qt::QueuedConnection);
-	connect(&connection, &Connection::message, this, [&](Mumble::Protocol::TCPMessageType type, const QByteArray &) {
-		QCOMPARE(type, Mumble::Protocol::TCPMessageType::Ping);
+		[&](mumble::Protocol::TCPMessageType, const QByteArray &) { ++rejected; }, Qt::QueuedConnection);
+	connect(&connection, &Connection::message, this, [&](mumble::Protocol::TCPMessageType type, const QByteArray &) {
+		QCOMPARE(type, mumble::Protocol::TCPMessageType::Ping);
 		++pings;
 	});
 	MumbleProto::FileData data;
@@ -155,8 +154,8 @@ void TestConnectionOutputQueue::congestedReadsShareDeadlineAndDeliverPing() {
 	data.set_chunk_index(0);
 	data.set_data("congested");
 	QByteArray file, ping;
-	QVERIFY(Connection::messageToNetwork(data, Mumble::Protocol::TCPMessageType::FileData, file));
-	QVERIFY(Connection::messageToNetwork(MumbleProto::Ping(), Mumble::Protocol::TCPMessageType::Ping, ping));
+	QVERIFY(Connection::messageToNetwork(data, mumble::Protocol::TCPMessageType::FileData, file));
+	QVERIFY(Connection::messageToNetwork(MumbleProto::Ping(), mumble::Protocol::TCPMessageType::Ping, ping));
 	QByteArray stream;
 	for (int i = 0; i < 8; ++i)
 		stream += file + ping;
@@ -178,21 +177,21 @@ void TestConnectionOutputQueue::congestionDeadlineRecoversAfterIdle() {
 	Connection connection(nullptr, socket);
 	bool ready = false;
 	connection.setReadAdmission(
-		[&](Mumble::Protocol::TCPMessageType, qint64) {
+		[&](mumble::Protocol::TCPMessageType, qint64) {
 			return ready ? Connection::ReadAdmission::Ready : Connection::ReadAdmission::Defer;
 		},
 		100);
 	int rejected = 0, received = 0;
 	connect(&connection, &Connection::messageRejected, this,
-			[&](Mumble::Protocol::TCPMessageType, const QByteArray &) { ++rejected; });
+			[&](mumble::Protocol::TCPMessageType, const QByteArray &) { ++rejected; });
 	connect(&connection, &Connection::message, this,
-			[&](Mumble::Protocol::TCPMessageType, const QByteArray &) { ++received; });
+			[&](mumble::Protocol::TCPMessageType, const QByteArray &) { ++received; });
 	MumbleProto::FileData data;
 	data.set_transfer_id(std::string(16, 't'));
 	data.set_chunk_index(0);
 	data.set_data("small final chunk");
 	QByteArray wire;
-	QVERIFY(Connection::messageToNetwork(data, Mumble::Protocol::TCPMessageType::FileData, wire));
+	QVERIFY(Connection::messageToNetwork(data, mumble::Protocol::TCPMessageType::FileData, wire));
 	QCOMPARE(peer->write(wire), qint64(wire.size()));
 	peer->flush();
 	QTRY_VERIFY_WITH_TIMEOUT(connection.readPaused(), 100);
@@ -233,9 +232,9 @@ void TestConnectionOutputQueue::oversizedReadHeaderClosesBeforeBody() {
 	QVERIFY(peer);
 	Connection connection(nullptr, socket);
 	connection.setReadAdmission(
-		[](Mumble::Protocol::TCPMessageType, qint64) { return Connection::ReadAdmission::Defer; });
+		[](mumble::Protocol::TCPMessageType, qint64) { return Connection::ReadAdmission::Defer; });
 	QByteArray header(6, '\0');
-	qToBigEndian< quint16 >(static_cast< quint16 >(Mumble::Protocol::TCPMessageType::FileData), header.data());
+	qToBigEndian< quint16 >(static_cast< quint16 >(mumble::Protocol::TCPMessageType::FileData), header.data());
 	QFETCH(quint32, length);
 	qToBigEndian< quint32 >(length, header.data() + 2);
 	QCOMPARE(peer->write(header), qint64(6));

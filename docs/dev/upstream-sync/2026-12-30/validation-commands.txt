@@ -1,0 +1,10 @@
+Fetch origin/master first, then git fetch https://github.com/mumble-voip/mumble master:refs/remotes/upstream/master --tags.
+PR discovery: gh pr list -R densestjarl/mumble --state open --base master --limit 1000 --json number,title,headRefName,url. T3 thread list and process list: no other active sync run.
+Fresh source: git worktree add /tmp/mumble-sync-20261230 sync/upstream-2026-12-16; fast-forward to origin/sync/upstream-2026-12-16; git submodule update --init --recursive.
+Merge origin/master (already ancestor), merge upstream/master; resolve two conflicts and incoming translation whitespace; git diff --check; commit MAINT: Merge upstream master d559a302d.
+Reuse fork cache ~/.cache/mumble-sync-build/2026-12-09 via temporary source-path symlink ~/.cache/mumble-sync-worktrees/2026-12-09 → /tmp/mumble-sync-20261230 (path absent before run).
+Fork configure: CMake 3.28.3, Ninja, Debug, non-unity, client/server/tests/plugins ON, warnings-as-errors ON, sqlite-tests/online-tests ON, mysql/postgresql-tests/overlay-xcompile/LTO OFF, mumble_dependency_provider and Boost_NO_BOOST_CMAKE ON, ccache launchers. Build -j4.
+CTest: QT_QPA_PLATFORM=offscreen ctest --test-dir ~/.cache/mumble-sync-build/2026-12-09 -j2 --output-on-failure --output-junit <evidence>/ctest.xml.
+Official sources: fresh detached worktrees under ~/.cache/mumble-upstream-ref/<sha>/source; recursive submodules. Master: same Debug non-unity client/server/warnings-as-errors build, tests/plugins OFF, -j2. Stable: rebuild missing v1.5.939 cached binaries in its existing Qt5 Debug cache. Sources remain unmodified.
+Protocol: /usr/bin/python3 scripts/compatibility/check_protocol.py <official-source> against master and stable.
+Interop/database: /usr/bin/python3 <evidence>/run_checks.py; five dbus-run-session/xvfb GUI fixtures, 125+ seconds each, two concurrent; five isolated database/config copy fixtures.

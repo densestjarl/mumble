@@ -236,10 +236,10 @@ void ScreenCapture::encodeImage(const QImage &srcImage) {
 	if (previewFrameDue())
 		emit previewFrame(srcImage);
 
-	const Mumble::VideoQuality::Profile &profile = m_source.type == CaptureSource::Type::Webcam
-														 ? Mumble::VideoQuality::webcamProfile()
-														 : Mumble::VideoQuality::screenShareProfile();
-	const QSize encodedSize                      = Mumble::VideoQuality::constrainedFrameSize(srcImage.size(), profile);
+	const mumble::VideoQuality::Profile &profile = m_source.type == CaptureSource::Type::Webcam
+													   ? mumble::VideoQuality::webcamProfile()
+													   : mumble::VideoQuality::screenShareProfile();
+	const QSize encodedSize                      = mumble::VideoQuality::constrainedFrameSize(srcImage.size(), profile);
 	if (!encodedSize.isValid()) {
 		scheduleCaptureAbort();
 		return;
@@ -309,8 +309,8 @@ void ScreenCapture::encodeYuvFrame(int width, int height, const uint8_t *const d
 		return;
 	}
 
-	const Mumble::VideoQuality::Profile &profile = Mumble::VideoQuality::webcamProfile();
-	const QSize encodedSize = Mumble::VideoQuality::constrainedFrameSize(QSize(width, height), profile);
+	const mumble::VideoQuality::Profile &profile = mumble::VideoQuality::webcamProfile();
+	const QSize encodedSize = mumble::VideoQuality::constrainedFrameSize(QSize(width, height), profile);
 	if (!encodedSize.isValid()) {
 		scheduleCaptureAbort();
 		return;
@@ -449,7 +449,7 @@ void ScreenCapture::abortCapture() {
 	emit captureAborted();
 }
 
-bool ScreenCapture::initEncoder(int width, int height, const Mumble::VideoQuality::Profile &profile) {
+bool ScreenCapture::initEncoder(int width, int height, const mumble::VideoQuality::Profile &profile) {
 	// To use hardware-accelerated encoding (e.g. h264_videotoolbox on macOS,
 	// h264_nvenc on NVIDIA), replace "libx264" with the appropriate encoder name
 	// and add any codec-specific option calls below.
@@ -471,7 +471,7 @@ bool ScreenCapture::initEncoder(int width, int height, const Mumble::VideoQualit
 	m_codecCtx->height         = height;
 	m_codecCtx->time_base      = { 1, profile.framesPerSecond };
 	m_codecCtx->pix_fmt        = AV_PIX_FMT_YUV420P;
-	const int bitRate          = Mumble::VideoQuality::encoderBitRate(profile);
+	const int bitRate          = mumble::VideoQuality::encoderBitRate(profile);
 	if (bitRate != profile.bitRate)
 		qWarning("Video profile bitrate limited to %d bps by the default server budget", bitRate);
 	m_codecCtx->bit_rate       = bitRate;
