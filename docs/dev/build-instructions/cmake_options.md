@@ -315,7 +315,10 @@ Allow using compile-time timestamps
 
 ### video-pipeline-benchmark
 
-Build the Linux headless video pipeline benchmark
+Build the opt-in Linux/glibc screen-streaming measurement tools. Requires
+`client`, `tests` and `screen-sharing`; running the loopback harness also needs
+a server executable and Xvfb. See the
+[measurement instructions](../../../scripts/performance/README.md).
 (Default: OFF)
 
 ### warnings-as-errors

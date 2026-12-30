@@ -245,8 +245,24 @@ void ScreenCapture::encodeImage(const QImage &srcImage) {
 	QImage image = srcImage;
 	if (image.size() != encodedSize)
 		image = image.scaled(encodedSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-	// Convert to RGBA for mapping to AV_PIX_FMT_RGBA.
-	image            = image.convertToFormat(QImage::Format_RGBA8888);
+	// Map the native capture format directly where possible. RGB32/ARGB32 store
+	// 0xAARRGGBB words, matching FFmpeg's endian-dependent RGB32 alias. Premultiplied
+	// and other formats still go through Qt's RGBA conversion.
+	AVPixelFormat pixelFormat = AV_PIX_FMT_RGBA;
+	switch (image.format()) {
+		case QImage::Format_RGB32:
+		case QImage::Format_ARGB32:
+			pixelFormat = AV_PIX_FMT_RGB32;
+			break;
+		case QImage::Format_RGB888:
+			pixelFormat = AV_PIX_FMT_RGB24;
+			break;
+		case QImage::Format_RGBA8888:
+			break;
+		default:
+			image = image.convertToFormat(QImage::Format_RGBA8888);
+			break;
+	}
 	const int width  = image.width();
 	const int height = image.height();
 
@@ -259,8 +275,8 @@ void ScreenCapture::encodeImage(const QImage &srcImage) {
 		}
 	}
 
-	// Colour-space conversion: RGBA to YUV420P.
-	m_swsCtx = sws_getCachedContext(m_swsCtx, width, height, AV_PIX_FMT_RGBA, width, height, AV_PIX_FMT_YUV420P,
+	// Colour-space conversion from the captured pixels to YUV420P.
+	m_swsCtx = sws_getCachedContext(m_swsCtx, width, height, pixelFormat, width, height, AV_PIX_FMT_YUV420P,
 									SWS_BICUBIC, nullptr, nullptr, nullptr);
 	if (!m_swsCtx) {
 		scheduleCaptureAbort();
@@ -412,6 +428,7 @@ void ScreenCapture::captureFrame() {
 		return;
 	}
 
+	// Keep the capture's native format; encodeImage handles scaling and any required conversion.
 	encodeImage(image);
 #endif
 }

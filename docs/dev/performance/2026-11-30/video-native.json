@@ -1,0 +1,338 @@
+{
+  "baseline": {
+    "sender": {
+      "frame_ms_mean": {
+        "median": 13.27786792,
+        "min": 13.23134296,
+        "max": 14.93957646
+      },
+      "codec_ms_mean": {
+        "median": 2.129588446666667,
+        "min": 2.1161557733333334,
+        "max": 2.15973734
+      },
+      "frame_ms_p95": {
+        "median": 14.355262,
+        "min": 14.060915,
+        "max": 15.880151
+      },
+      "cpu_percent": {
+        "median": 40.067222211502326,
+        "min": 39.54945162464739,
+        "max": 40.5405279627802
+      },
+      "peak_rss_mib": {
+        "median": 181.03125,
+        "min": 180.9140625,
+        "max": 188.33203125
+      },
+      "event_loop_gap_ms_p99": {
+        "median": 20.155152,
+        "min": 20.131658,
+        "max": 21.54423
+      },
+      "allocation_calls_per_frame": {
+        "median": 143.10666666666665,
+        "min": 143.09333333333333,
+        "max": 143.14666666666668
+      },
+      "allocation_bytes_per_frame": {
+        "median": 31147854.36,
+        "min": 31147816.24,
+        "max": 31147953.586666666
+      },
+      "large_allocations_per_frame": {
+        "median": 4,
+        "min": 4,
+        "max": 4
+      },
+      "large_allocation_bytes_per_frame": {
+        "median": 31104000,
+        "min": 31104000,
+        "max": 31104000
+      },
+      "packetize_ms_mean": {
+        "median": 0.040940566666666664,
+        "min": 0.03958192,
+        "max": 0.04240980666666667
+      },
+      "packetize_allocation_calls_per_frame": {
+        "median": 78.29333333333334,
+        "min": 78.24,
+        "max": 78.41333333333333
+      },
+      "packetize_allocation_bytes_per_frame": {
+        "median": 52311.49333333333,
+        "min": 52294.52,
+        "max": 52341.53333333333
+      },
+      "encoded_bytes_per_frame": {
+        "median": 16947.013333333332,
+        "min": 16941.22,
+        "max": 16956.433333333334
+      },
+      "tunnel_bytes_per_frame": {
+        "median": 17413.386666666665,
+        "min": 17407.546666666665,
+        "max": 17423.226666666666
+      },
+      "encoded_sha256": [
+        "d493ac03e8194689bf4b5d9374d82cd62805c2828608906a1338760900a4a45c",
+        "6a0d19e2136845a4f6e278a02318acc39ab4a33e8e081c55a246f8003923eae5",
+        "f4827ccc46151ce0db36dcf21b0c807027114ce05aefb17f530c5d924a3ebb3d",
+        "c99811261089ff68081146cca4d5df69e76424436eb1f89351374fabec543381",
+        "b37e1f79da8fb472bc14a21be16a7b400ec4e5d77c1eb9a0a682591bd85408fe"
+      ],
+      "input_rgb_sha256": [
+        "14234984a522488cad62b8f911be727d2ca3d035d7b99cc55fcad5721b675053",
+        "14234984a522488cad62b8f911be727d2ca3d035d7b99cc55fcad5721b675053",
+        "14234984a522488cad62b8f911be727d2ca3d035d7b99cc55fcad5721b675053",
+        "14234984a522488cad62b8f911be727d2ca3d035d7b99cc55fcad5721b675053",
+        "14234984a522488cad62b8f911be727d2ca3d035d7b99cc55fcad5721b675053"
+      ]
+    },
+    "receiver": {
+      "frame_ms_mean": {
+        "median": 2.80009148,
+        "min": 2.7576492133333335,
+        "max": 2.8248895066666666
+      },
+      "codec_ms_mean": {
+        "median": 2.1932535,
+        "min": 2.1691747466666667,
+        "max": 2.2287019133333335
+      },
+      "frame_ms_p95": {
+        "median": 5.700469,
+        "min": 5.609178,
+        "max": 5.979258
+      },
+      "cpu_percent": {
+        "median": 6.506479860720958,
+        "min": 6.444324195081001,
+        "max": 6.57760810416997
+      },
+      "peak_rss_mib": {
+        "median": 97.6875,
+        "min": 97.52734375,
+        "max": 98.03125
+      },
+      "event_loop_gap_ms_p99": {
+        "median": 6.579306,
+        "min": 6.416374,
+        "max": 7.26055
+      },
+      "allocation_calls_per_frame": {
+        "median": 69.74,
+        "min": 69.72666666666667,
+        "max": 69.77333333333333
+      },
+      "allocation_bytes_per_frame": {
+        "median": 9086597.486666666,
+        "min": 9086077.62,
+        "max": 9086684.886666667
+      },
+      "large_allocations_per_frame": {
+        "median": 1,
+        "min": 1,
+        "max": 1
+      },
+      "large_allocation_bytes_per_frame": {
+        "median": 8294464,
+        "min": 8294464,
+        "max": 8294464
+      },
+      "decoded_sha256": [
+        "8575545ddeafc7bd2f11113502299fe383d811d49534d96e7c35013749c3f5b8",
+        "beebc6b606127e815404d17f7a004c76cb37d563a2a4bd13e31fa5cc4efaaa0a",
+        "49f286892734b302dfe683fa9629c64144c13a5d7e4417ccdd77db9cd13dcbd3",
+        "509d5f00bd578742b04cd67d86b6d7aa6e24d2dd0914f420947e0071f44de04b",
+        "e79bc4a5a207c3e22b955a0febfc92def21894fc725100aa2661bf26b753589a"
+      ]
+    },
+    "server": {
+      "cpu_percent": [
+        0.7210190320824986,
+        0.6303554663799372,
+        0.6319844038489517,
+        0.7210397478832306,
+        0.6320542763440975
+      ],
+      "rss_mib": [
+        41.32421875,
+        41.23828125,
+        41.2734375,
+        41.24609375,
+        41.375
+      ]
+    }
+  },
+  "candidate": {
+    "sender": {
+      "frame_ms_mean": {
+        "median": 13.040120566666667,
+        "min": 11.36296878,
+        "max": 13.078743406666666
+      },
+      "codec_ms_mean": {
+        "median": 2.1782306533333333,
+        "min": 2.17037534,
+        "max": 2.198020593333333
+      },
+      "frame_ms_p95": {
+        "median": 13.91761,
+        "min": 12.044694,
+        "max": 14.161762
+      },
+      "cpu_percent": {
+        "median": 29.687533715092798,
+        "min": 28.819218499147222,
+        "max": 30.049182985654923
+      },
+      "peak_rss_mib": {
+        "median": 167.15234375,
+        "min": 166.98046875,
+        "max": 167.40625
+      },
+      "event_loop_gap_ms_p99": {
+        "median": 19.901808,
+        "min": 16.183182,
+        "max": 19.975327
+      },
+      "allocation_calls_per_frame": {
+        "median": 11,
+        "min": 11,
+        "max": 11
+      },
+      "allocation_bytes_per_frame": {
+        "median": 8328965.986666666,
+        "min": 8328947.28,
+        "max": 8328980.773333333
+      },
+      "large_allocations_per_frame": {
+        "median": 1,
+        "min": 1,
+        "max": 1
+      },
+      "large_allocation_bytes_per_frame": {
+        "median": 8294400,
+        "min": 8294400,
+        "max": 8294400
+      },
+      "packetize_ms_mean": {
+        "median": 0.04129502,
+        "min": 0.041055713333333334,
+        "max": 0.041913653333333335
+      },
+      "packetize_allocation_calls_per_frame": {
+        "median": 78.34666666666666,
+        "min": 78.21333333333334,
+        "max": 78.36
+      },
+      "packetize_allocation_bytes_per_frame": {
+        "median": 52322.67333333333,
+        "min": 52294.573333333334,
+        "max": 52344.8
+      },
+      "encoded_bytes_per_frame": {
+        "median": 16949.993333333332,
+        "min": 16940.64,
+        "max": 16957.386666666665
+      },
+      "tunnel_bytes_per_frame": {
+        "median": 17416.926666666666,
+        "min": 17407.626666666667,
+        "max": 17424.4
+      },
+      "encoded_sha256": [
+        "33cc7f5849d28edb35c84ecef445c315eda461384fd641a9c2a4dcd207f713f9",
+        "a32362e60ab1c897b5c38883158387fd4a8f0b9f5e527b1de8d02a807b032c29",
+        "3e6b73d168e05ebe74e6efebe0b1cdbd7d227280941eee4af4139901e0c2b602",
+        "a33d3afb49a3161b6018842d7b677cf5bb2630f2db6af625e6d982e67083ab73",
+        "c3d4ca1fec8e5e09d8c293c6f398ba8bd8e9edf0d35abf2432d5d0b4d38522d5"
+      ],
+      "input_rgb_sha256": [
+        "14234984a522488cad62b8f911be727d2ca3d035d7b99cc55fcad5721b675053",
+        "14234984a522488cad62b8f911be727d2ca3d035d7b99cc55fcad5721b675053",
+        "14234984a522488cad62b8f911be727d2ca3d035d7b99cc55fcad5721b675053",
+        "14234984a522488cad62b8f911be727d2ca3d035d7b99cc55fcad5721b675053",
+        "14234984a522488cad62b8f911be727d2ca3d035d7b99cc55fcad5721b675053"
+      ]
+    },
+    "receiver": {
+      "frame_ms_mean": {
+        "median": 2.81719242,
+        "min": 2.7569298,
+        "max": 2.844609906666667
+      },
+      "codec_ms_mean": {
+        "median": 2.2080921266666667,
+        "min": 2.1742146266666666,
+        "max": 2.2361413866666666
+      },
+      "frame_ms_p95": {
+        "median": 5.964163,
+        "min": 5.402169,
+        "max": 6.062245
+      },
+      "cpu_percent": {
+        "median": 6.515945779269526,
+        "min": 6.389491438596132,
+        "max": 6.6629570889692955
+      },
+      "peak_rss_mib": {
+        "median": 97.92578125,
+        "min": 97.2109375,
+        "max": 98.2109375
+      },
+      "event_loop_gap_ms_p99": {
+        "median": 6.592011,
+        "min": 6.468569,
+        "max": 7.414104
+      },
+      "allocation_calls_per_frame": {
+        "median": 69.75333333333333,
+        "min": 69.71333333333334,
+        "max": 69.75333333333333
+      },
+      "allocation_bytes_per_frame": {
+        "median": 9086513.473333333,
+        "min": 9085904.833333334,
+        "max": 9086738.82
+      },
+      "large_allocations_per_frame": {
+        "median": 1,
+        "min": 1,
+        "max": 1
+      },
+      "large_allocation_bytes_per_frame": {
+        "median": 8294464,
+        "min": 8294464,
+        "max": 8294464
+      },
+      "decoded_sha256": [
+        "98799b0a99c785b11731110bf1790f896be335c8d2a0531bb0b77a2524e9dcb5",
+        "72fc3affabf69b76def6b77c441fc9b38fe42e75bc338a98ce2a2c5838ef86ef",
+        "d43c8545c1d300e4a5d6144609168fd3e4c6045295d65cff62b7f8d66668edd8",
+        "f5d57fd0dc72f9e418c5e34ac4e4fc76610953b54bfdc58d1d02122fc26f0f19",
+        "dd23dade354a53181e46f68de1ec70610fadcce67abdbfd74409cd525f3f21df"
+      ]
+    },
+    "server": {
+      "cpu_percent": [
+        0.8127575670603508,
+        0.7203384646740741,
+        0.6316891994622883,
+        0.632263300739891,
+        0.7220410977583057
+      ],
+      "rss_mib": [
+        41.3515625,
+        41.25390625,
+        41.0390625,
+        41.2890625,
+        41.359375
+      ]
+    }
+  }
+}

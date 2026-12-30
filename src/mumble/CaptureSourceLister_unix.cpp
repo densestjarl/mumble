@@ -182,7 +182,7 @@ QImage grabCaptureSource(const CaptureSource &source) {
 		if (px.isNull()) {
 			return {};
 		}
-		return px.toImage().convertToFormat(QImage::Format_RGBA8888);
+		return px.toImage();
 	}
 
 	// Window capture on X11: QScreen::grabWindow(XID) works.
@@ -192,7 +192,7 @@ QImage grabCaptureSource(const CaptureSource &source) {
 	QPixmap px = screen->grabWindow(static_cast< WId >(source.nativeWindowId));
 	if (px.isNull())
 		return {};
-	return px.toImage().convertToFormat(QImage::Format_RGBA8888);
+	return px.toImage();
 }
 
 #endif // USE_SCREEN_SHARING

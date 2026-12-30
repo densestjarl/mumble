@@ -146,6 +146,18 @@ int main(int argc, char **argv) {
 		decodeMS += static_cast< double >(operation.nsecsElapsed()) / 1e6;
 		std::array< std::uint64_t, 6 > counts{};
 		allocationEnd(counts.data());
+		if (image.size() != QSize(1920, 1080)) {
+			qFatal("Decoded frame has unexpected dimensions");
+		}
+		const auto checkColor = [&](int x, int y, const QColor &expected) {
+			const QColor actual = image.pixelColor(x, y);
+			if (qAbs(actual.red() - expected.red()) > 8 || qAbs(actual.green() - expected.green()) > 8
+				|| qAbs(actual.blue() - expected.blue()) > 8) {
+				qFatal("Decoded frame colors differ from the source scene");
+			}
+		};
+		checkColor(1900, 1000, QColor(25, 30, 40));
+		checkColor((frames * 13) % (1920 - 120) + 60, 360, QColor(210, 90, 60));
 		for (std::size_t i = 0; i < counts.size(); ++i) {
 			counts[i] += pendingAllocations[i];
 		}

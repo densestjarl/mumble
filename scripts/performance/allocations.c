@@ -1,3 +1,8 @@
+// Copyright The Mumble Developers. All rights reserved.
+// Use of this source code is governed by a BSD-style license
+// that can be found in the LICENSE file at the root of the
+// Mumble source tree or at <https://www.mumble.info/LICENSE>.
+
 /* Linux/glibc-only measurement helper. Enable only around a measured operation
  * on the calling thread, so event-loop/reporting work is not counted. */
 #define _GNU_SOURCE
@@ -6,6 +11,8 @@
 #include <libavcodec/avcodec.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 /* The application hides symbols by default; interposition and dlsym require
@@ -45,19 +52,24 @@ static uint64_t now(void) {
 
 /* Time the actual production codec calls, without changing capture/receiver
  * interfaces or including screen grabs, conversions, packetization or hashing. */
-#define WRAP_CODEC(name, data_type, counter)                                           \
-	int name(AVCodecContext *context, data_type data) {                                \
-		static int (*original)(AVCodecContext *, data_type);                           \
-		if (!original) {                                                               \
-			original = (int (*)(AVCodecContext *, data_type)) dlsym(RTLD_NEXT, #name); \
-		}                                                                              \
-		if (!measuring) {                                                              \
-			return original(context, data);                                            \
-		}                                                                              \
-		const uint64_t started = now();                                                \
-		const int result       = original(context, data);                              \
-		counter += now() - started;                                                    \
-		return result;                                                                 \
+#define WRAP_CODEC(name, data_type, counter)                                                   \
+	int name(AVCodecContext *context, data_type data) {                                        \
+		static int (*original)(AVCodecContext *, data_type);                                   \
+		if (!original) {                                                                       \
+			void *symbol = dlsym(RTLD_NEXT, #name);                                            \
+			_Static_assert(sizeof(original) == sizeof(symbol), "POSIX function pointer size"); \
+			if (!symbol) {                                                                     \
+				abort();                                                                       \
+			}                                                                                  \
+			memcpy(&original, &symbol, sizeof(original));                                      \
+		}                                                                                      \
+		if (!measuring) {                                                                      \
+			return original(context, data);                                                    \
+		}                                                                                      \
+		const uint64_t started = now();                                                        \
+		const int result       = original(context, data);                                      \
+		counter += now() - started;                                                            \
+		return result;                                                                         \
 	}
 
 WRAP_CODEC(avcodec_send_frame, const AVFrame *, encode_ns)

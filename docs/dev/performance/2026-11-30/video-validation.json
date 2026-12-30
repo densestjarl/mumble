@@ -1,0 +1,39 @@
+{
+  "baseline_clean_build_seconds": 317.8,
+  "baseline_single_Log_cpp_edit_seconds": 125.02,
+  "copy_only_build_seconds": 125.85,
+  "native_build_seconds": 128.31,
+  "final_validation_build_seconds": 141.13,
+  "baseline_ctest": {
+    "seconds": 240.6,
+    "passed": 42,
+    "failed": [
+      "TestChatWebM",
+      "TestFileTransferEngine"
+    ],
+    "disabled": [
+      "OverlayTest"
+    ]
+  },
+  "candidate_ctest": {
+    "seconds": 249.33,
+    "passed": 43,
+    "failed": [
+      "TestChatWebM",
+      "TestFileTransferEngine"
+    ],
+    "disabled": [
+      "OverlayTest"
+    ]
+  },
+  "baseline_noop_seconds": [
+    0.58,
+    0.1,
+    0.1
+  ],
+  "candidate_noop_seconds": [
+    0.11,
+    0.09,
+    0.09
+  ]
+}
