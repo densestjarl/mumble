@@ -6,7 +6,6 @@
 #include "AudioOutputCache.h"
 
 #include <cassert>
-#include <cstring>
 #include <span>
 
 using namespace mumble;
@@ -47,9 +46,7 @@ void AudioOutputCache::setCapacity(std::size_t capacity) {
 
 void AudioOutputCache::loadFrom(const Protocol::AudioData &audioData) {
 	// First copy audio data
-	m_audioData.clear();
-	m_audioData.resize(audioData.payload.size());
-	std::memcpy(m_audioData.data(), audioData.payload.data(), audioData.payload.size());
+	m_audioData.assign(audioData.payload.begin(), audioData.payload.end());
 
 	// Then copy remaining fields (that we care about)
 	m_isLastFrame      = audioData.isLastFrame;
