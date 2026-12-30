@@ -7,7 +7,9 @@ The iOS app connects to Mumble servers. Its Swift package builds independently o
 Run these commands from this directory.
 
 ```sh
-brew install xcodegen
+git -C ../.. submodule update --init -- 3rdparty/liboqs 3rdparty/argon2
+brew install xcodegen cmake ninja
+Scripts/prepare-file-crypto.sh
 swift test --force-resolved-versions --no-parallel
 Scripts/generate-project.sh
 open App/NobleChat.xcodeproj
@@ -24,6 +26,8 @@ xcodebuild -project App/NobleChat.xcodeproj -scheme NobleChat \
 Change [project.yml](App/project.yml) and regenerate the project after adding source files. The generation script copies the SwiftPM lockfile into the generated workspace and assembles the notices shown in Settings. The default build includes in-app push to talk. To enable the optional system control, provision the Push to Talk capability and run `MUMBLE_PUSH_TO_TALK=YES Scripts/generate-project.sh`. See [pushtotalk.yml](App/pushtotalk.yml).
 
 ## Verification
+
+Build the pinned file libraries first with `Scripts/prepare-file-crypto.sh` (CMake 3.28+, Ninja and the two submodules above). Linux also needs the OpenSSL development package. On macOS the script packages host and arm64 iPhoneOS libraries as a local XCFramework. XcodeGen runs it automatically. To include the SDK for SwiftUI Previews, run `NOBLE_BUILD_PREVIEWS=1 Scripts/generate-project.sh`. The default build targets physical iPhones and iPads. Native artifacts are kept outside SwiftPM’s build directory.
 
 On Ubuntu with Swift 6.4, `swift test --force-resolved-versions --no-parallel` also runs loopback integration tests when the Ubuntu `mumble-server` package and OpenSSL are installed. Each test uses a temporary database. The macOS tests exercise the portable package. Neither test suite exercises the microphone or Bluetooth routing on a phone.
 
@@ -64,3 +68,17 @@ Tap **Watch** beside a live screen or camera in your channel. Pinch and pan to i
 The [protocol sources](Proto/README.md) are shared with the server. On Linux, run the loopback tests with a built fork server to enable both video transport cases.
 
     MUMBLE_FORK_SERVER=/absolute/path/to/mumble-server swift test --force-resolved-versions --no-parallel
+
+## Encrypted file protocol
+
+The MumbleFiles package implements the [desktop protocol](../../PROTOCOL.md) with the fork's pinned liboqs and Argon2 libraries. Apple builds use CryptoKit. Linux builds use Swift Crypto. The file includes a signed manifest and a separate key envelope for each recipient. Both identities must match the authenticated session. Password mode requires the session and a password of at least eight UTF-8 bytes. The app limits each file to 256 MiB or the server limit, whichever is smaller. It accepts Argon2 memory costs from 64 through 256 MiB and sends with the desktop default of 256 MiB.
+
+To run the cross-client tests on Linux or macOS, configure the [desktop build](../../docs/dev/build-instructions/README.md) in the repository's `build` directory with client and tests enabled. From this directory run the following commands.
+
+```sh
+cmake --build ../../build --target NobleFilePeer
+MUMBLE_FILE_PEER="$(realpath ../../build/tests/NobleFilePeer)" \
+    swift test --force-resolved-versions --no-parallel --filter MumbleFilesTests
+```
+
+The test peer uses anonymous pipes in place of the relay. It compares both representations of the safety number and runs the Qt file engine in both directions, with and without a password. A passing run requires identical file bytes and an authenticated delivery receipt. These tests skip the desktop peer when the environment variable is absent.
