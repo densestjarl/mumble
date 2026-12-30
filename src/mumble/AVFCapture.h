@@ -6,6 +6,8 @@
 #ifndef MUMBLE_MUMBLE_AVFCAPTURE_H_
 #define MUMBLE_MUMBLE_AVFCAPTURE_H_
 
+#include <QtCore/QtGlobal>
+
 #if defined(Q_OS_MACOS) && defined(USE_SCREEN_SHARING)
 
 #	include <QtCore/QString>
