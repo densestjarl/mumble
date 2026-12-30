@@ -129,7 +129,8 @@ let package = Package(
         ),
         .testTarget(
             name: "MumbleModelTests",
-            dependencies: ["MumbleModel", "MumbleProtocol", "MumbleProto"]
+            dependencies: ["MumbleModel", "MumbleProtocol", "MumbleProto"],
+            resources: [.copy("Fixtures")]
         ),
         .testTarget(
             name: "MumbleTransportTests",

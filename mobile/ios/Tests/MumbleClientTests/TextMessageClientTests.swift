@@ -1,6 +1,7 @@
 // Copyright (C) 2026 Stephan Eichmeier, DL4STE
 // SPDX-License-Identifier: BSD-3-Clause
 
+import Foundation
 import MumbleModel
 import MumbleProto
 import MumbleProtocol
@@ -73,6 +74,39 @@ struct TextMessageClientTests {
             try await client.sendTextMessage(request)
         }
         #expect(await transport.sentBytes == before)
+        await client.disconnect()
+    }
+
+    @Test func mediaRechecksTheLiveRecipientAndServerPolicy() async throws {
+        let (client, transport) = try await connectedClient()
+        let snapshot = await client.session.state
+        let peer = try #require(ChatDestination(.users([2]), in: snapshot))
+        let thread = Conversation(connection: client.connectionID, destination: peer)
+        let media = try ChatMedia(kind: .gif, data: Data("GIF89a".utf8) + Data(repeating: 1, count: 32))
+        let before = await transport.sentBytes
+        await #expect(throws: ChatMediaError.disabled) { try await client.sendMedia(media, in: thread) }
+        var policy = MumbleProto_ServerConfig()
+        policy.allowHtml = true
+        policy.imageMessageLength = 40
+        _ = await client.session.handle(.serverConfig(policy))
+        await #expect(throws: ChatMediaError.tooLarge) { try await client.sendMedia(media, in: thread) }
+        #expect(await transport.sentBytes == before)
+        policy.imageMessageLength = 4096
+        _ = await client.session.handle(.serverConfig(policy))
+        let sentMedia = try await client.sendMedia(media, in: thread)
+        #expect(sentMedia.media == [media])
+        let messages = try await sent(transport) { message -> MumbleProto_TextMessage? in
+            if case .textMessage(let m) = message { return m }
+            return nil
+        }
+        #expect(messages.first?.session == [2])
+        #expect(messages.first?.channelID.isEmpty == true)
+        var leave = MumbleProto_UserRemove()
+        leave.session = 2
+        _ = await client.session.handle(.userRemove(leave))
+        let after = await transport.sentBytes
+        await #expect(throws: ClientError.recipientUnavailable) { try await client.sendMedia(media, in: thread) }
+        #expect(await transport.sentBytes == after)
         await client.disconnect()
     }
 
