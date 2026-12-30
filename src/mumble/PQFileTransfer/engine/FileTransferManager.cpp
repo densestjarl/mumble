@@ -680,6 +680,47 @@ void FileTransferManager::providePassword(const QByteArray &transferId, const QB
 		m_engine, [this, transferId, pw]() { m_engine->providePassword(transferId, pw); }, Qt::QueuedConnection);
 }
 
+bool FileTransferManager::beginFirstContactComparison(unsigned int peerSession, const QByteArray &shownFingerprint,
+													  quint64 promptToken) {
+	if (!hasUsableIdentity() || !contactRequestCurrent(peerSession, shownFingerprint, promptToken))
+		return false;
+	const auto pending = m_contactRequests.value(promptToken);
+	const auto current = sendRecipient(peerSession);
+	if (pending.sending || !current || current->trust != PQFT::TrustState::NewPeer || current->user != pending.user
+		|| current->name != pending.username || current->serverDigest != pending.serverDigest
+		|| current->channelId != pending.channelId)
+		return false;
+
+	return QMetaObject::invokeMethod(
+		m_engine,
+		[this, peerSession, token = pending.workerToken]() {
+			m_engine->beginFirstContactComparison(peerSession, token);
+		},
+		Qt::QueuedConnection);
+}
+
+void FileTransferManager::requestSafetyNumber(const SendRecipient &shown) {
+	if (!hasUsableIdentity() || !sendRecipientStillCurrent(shown))
+		return;
+	if (!shown.fingerprint.isEmpty()) {
+		emit safetyNumberRequested(shown.name, shown.fingerprint);
+		return;
+	}
+
+	// Query the live session on the worker. Never turn a candidate into a
+	// saved contact merely because the user asked to compare numbers.
+	QMetaObject::invokeMethod(
+		m_engine,
+		[this, shown]() {
+			const auto fingerprint = m_engine->comparisonFingerprint(shown.session, shown.name);
+			forwardEngineEvent([this, shown, fingerprint]() {
+				if (hasUsableIdentity() && sendRecipientStillCurrent(shown))
+					emit safetyNumberRequested(shown.name, fingerprint);
+			});
+		},
+		Qt::QueuedConnection);
+}
+
 bool FileTransferManager::resolveFirstContact(unsigned int peerSession, const QByteArray &shownFingerprint,
 											  quint64 promptToken, bool verified) {
 	const auto request = m_contactRequests.constFind(promptToken);

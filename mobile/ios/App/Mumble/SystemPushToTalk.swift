@@ -26,6 +26,7 @@ final class SystemPushToTalk: NSObject {
     private var manager: PTChannelManager?
     private var isSystemTransmitting = false
     private var pendingJoinName: String?
+    private var isLeaving = false
     /// Fixed identifier of the one channel of this app.
     private let channelUUID: UUID = {
         let key = "systemPushToTalkChannel"
@@ -47,6 +48,7 @@ final class SystemPushToTalk: NSObject {
                 let manager = try await PTChannelManager.channelManager(delegate: self, restorationDelegate: self)
                 self.manager = manager
                 if manager.activeChannelUUID != nil, !model.isSessionActive {
+                    isLeaving = true
                     manager.leaveChannel(channelUUID: channelUUID)
                 }
                 if let name = pendingJoinName {
@@ -62,7 +64,7 @@ final class SystemPushToTalk: NSObject {
     /// The session starts (in the foreground): join the channel.
     func sessionStarted(name: String) {
         UserDefaults.standard.set(name, forKey: Self.nameKey)
-        guard let manager else {
+        guard let manager, !isLeaving else {
             pendingJoinName = name
             return
         }
@@ -72,7 +74,8 @@ final class SystemPushToTalk: NSObject {
     /// The session ends: leave the channel.
     func sessionEnded() {
         pendingJoinName = nil
-        guard let manager, manager.activeChannelUUID != nil else { return }
+        guard let manager, manager.activeChannelUUID != nil, !isLeaving else { return }
+        isLeaving = true
         manager.leaveChannel(channelUUID: channelUUID)
     }
 
@@ -94,11 +97,18 @@ final class SystemPushToTalk: NSObject {
         model.setPushToTalk(false, source: .system)
     }
 
-    fileprivate func left() {
+    fileprivate func left(byUser: Bool) {
+        let requested = isLeaving
+        isLeaving = false
         isSystemTransmitting = false
         model.setPushToTalk(false, source: .system)
-        // Left via the system display: end the session.
-        if model.isSessionActive { model.disconnect() }
+        // A delayed programmatic leave belongs to the previous server.
+        if let name = pendingJoinName, model.isSessionActive {
+            pendingJoinName = nil
+            sessionStarted(name: name)
+        } else if byUser && !requested && model.isSessionActive {
+            model.disconnect()
+        }
     }
 }
 
@@ -112,7 +122,7 @@ extension SystemPushToTalk: PTChannelManagerDelegate {
                                     reason: PTChannelLeaveReason) {
         Task { @MainActor in
             self.model.log.add("System push-to-talk: channel left")
-            self.left()
+            self.left(byUser: reason == .userRequest)
         }
     }
 
@@ -147,6 +157,15 @@ extension SystemPushToTalk: PTChannelManagerDelegate {
             // it again after transmitting via the system button and rebuild
             // the engine.
             if self.model.isSessionActive { self.model.resumeAudio() }
+        }
+    }
+
+    nonisolated func channelManager(_ channelManager: PTChannelManager, failedToLeaveChannel channelUUID: UUID,
+                                    error: any Error) {
+        Task { @MainActor in
+            self.isLeaving = false
+            self.pendingJoinName = nil
+            self.model.log.add("System push-to-talk: leaving failed")
         }
     }
 

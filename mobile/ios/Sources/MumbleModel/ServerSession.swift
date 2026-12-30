@@ -14,6 +14,7 @@ public actor ServerSession {
     private var eventContinuations: [Int: AsyncStream<ServerEvent>.Continuation] = [:]
     private var snapshotContinuations: [Int: AsyncStream<ServerState>.Continuation] = [:]
     private var nextSubscriberID = 0
+    private var ended = false
 
     public init(state: ServerState = ServerState()) {
         self.state = state
@@ -48,8 +49,19 @@ public actor ServerSession {
         return events
     }
 
+    /// Wake operations waiting for confirmation when a transport closes,
+    /// even if the caller still owns this session and its last snapshot.
+    public func finish() {
+        ended = true
+        for continuation in eventContinuations.values { continuation.finish() }
+        for continuation in snapshotContinuations.values { continuation.finish() }
+        eventContinuations.removeAll()
+        snapshotContinuations.removeAll()
+    }
+
     /// Resets the state, e.g. before a new connection attempt.
     public func reset() {
+        ended = false
         state = ServerState()
         for continuation in snapshotContinuations.values { continuation.yield(state) }
     }
@@ -59,6 +71,10 @@ public actor ServerSession {
         -> AsyncStream<ServerEvent>
     {
         let (stream, continuation) = AsyncStream.makeStream(of: ServerEvent.self, bufferingPolicy: bufferingPolicy)
+        guard !ended else {
+            continuation.finish()
+            return stream
+        }
         let id = makeSubscriberID()
         eventContinuations[id] = continuation
         continuation.onTermination = { [weak self] _ in
@@ -71,6 +87,10 @@ public actor ServerSession {
     /// newest one for slow readers.
     public func snapshots() -> AsyncStream<ServerState> {
         let (stream, continuation) = AsyncStream.makeStream(of: ServerState.self, bufferingPolicy: .bufferingNewest(1))
+        guard !ended else {
+            continuation.finish()
+            return stream
+        }
         let id = makeSubscriberID()
         snapshotContinuations[id] = continuation
         continuation.yield(state)

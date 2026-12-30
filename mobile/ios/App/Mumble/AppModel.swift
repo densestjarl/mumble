@@ -43,8 +43,17 @@ final class AppModel {
     /// Open question about an unknown or changed server certificate.
     private(set) var trustRequest: TrustRequest?
     private(set) var audioError: String?
-    /// Opened `mumble://` link that the server list offers as a new entry.
-    var incomingLink: MumbleURL?
+    struct InviteRequest: Identifiable {
+        let id = UUID()
+        let link: MumbleURL
+    }
+    var inviteRequest: InviteRequest?
+    private(set) var pendingChannel: [String]?
+    private(set) var channelJoinError: String?
+    private var channelJoinTask: Task<Void, Never>?
+    var connectedAddress: ServerAddress? { isSessionActive ? sessionFavorite?.address : nil }
+    var currentUserName: String? { isSessionActive ? sessionFavorite?.username : nil }
+
     /// Error while reading an opened link, for display.
     var linkError: String?
     let log = AppLog()
@@ -52,12 +61,18 @@ final class AppModel {
     // MARK: Chat
 
     var chat = ConversationHistory()
+    private(set) var fileCenter: FileTransferCenter?
     var chatConnectionID: UUID? { client?.connectionID }
 
     func conversation(for target: TextMessageTarget) -> Conversation? {
         guard connectionState == .connected, let client,
               let destination = ChatDestination(target, in: server) else { return nil }
         return Conversation(connection: client.connectionID, destination: destination)
+    }
+
+    func videoClient(for share: VideoShare) -> MumbleClient? {
+        guard connectionState == .connected, share.isCurrent(in: server) else { return nil }
+        return client
     }
 
     func canSend(in conversation: Conversation) -> Bool {
@@ -113,6 +128,7 @@ final class AppModel {
     private var sessionTasks: [Task<Void, Never>] = []
     /// Start of the audio engine; source changes wait for it.
     private var audioStart: Task<Void, Never>?
+    private var audioStop: Task<Void, Never>?
     private var retryTask: Task<Void, Never>?
     private var connectTimeoutTask: Task<Void, Never>?
     /// App in the foreground (after `scenePhaseChanged`).
@@ -124,6 +140,7 @@ final class AppModel {
     private var pathMonitor: NetworkPathMonitor?
     /// Network path when the current connection was established.
     private var connectionPath: NetworkPathSnapshot?
+    private var trustAttempt: UUID?
     private var trustContinuation: CheckedContinuation<Bool, Never>?
     let trustStore = UserDefaultsCertificateStore()
     /// Recording delivers here; points to the current client.
@@ -135,7 +152,7 @@ final class AppModel {
     private var sessionIdentity: StoredIdentity?
     /// Channel and mute/deafen before the connection loss, restored after
     /// reconnecting.
-    private var restoreState: (channelID: UInt32, muted: Bool, deafened: Bool)?
+    private var restoreState: (muted: Bool, deafened: Bool)?
 
     /// Once when the app starts: wire up the headset button, prepare the
     /// system push-to-talk button.
@@ -165,12 +182,82 @@ final class AppModel {
         isAudioSuspended = false
         serverName = favorite.displayName
         sessionFavorite = favorite
+        pendingChannel = favorite.channelPath
+        channelJoinError = nil
         sessionPassword = (password?.isEmpty ?? true) ? nil : password
         sessionIdentity = resolveIdentity(hash: favorite.certificateHash ?? AppSettings.defaultCertificateHash)
         clientCertificateName = sessionIdentity?.info.displayName
         log.add("Connecting to \(favorite.address) as \(favorite.username)")
         startSessionServices()
         perform(supervisor.handle(.start))
+    }
+
+    /// Keep the current transport and credentials when following a link
+    /// within the active server. Changing servers requires UI confirmation.
+    func acceptInvite(_ favorite: ServerFavorite, password: String?) {
+        guard favorite.isValid else { return }
+        if connectionState == .connected, let client, favorite.address == connectedAddress,
+           favorite.username == currentUserName {
+            pendingChannel = favorite.channelPath ?? []
+            startChannelJoin(client)
+            return
+        }
+        if isSessionActive { disconnect() }
+        connect(to: favorite, password: password)
+    }
+
+    func shareInvite(to channel: Channel) -> URL? {
+        guard let address = connectedAddress else { return nil }
+        let path = server.path(to: channel.id)
+        guard path.first?.isRoot == true else { return nil }
+        return MumbleURL.shareURL(for: address, title: serverName ?? address.host,
+                                  path: path.dropFirst().map(\.name))
+    }
+
+    private func startChannelJoin(_ client: MumbleClient) {
+        guard let path = pendingChannel else { return }
+        channelJoinTask?.cancel()
+        channelJoinError = nil
+        microphone.client = nil
+        stopPushToTalk()
+        client.endTransmission()
+        channelJoinTask = Task {
+            do {
+                if let restore = self.restoreState {
+                    if restore.deafened {
+                        try await client.setSelfDeaf(true)
+                    } else if restore.muted {
+                        try await client.setSelfMute(true)
+                    }
+                }
+                try Task.checkCancellation()
+                try await client.joinInvite(path: path)
+                let snapshot = await client.session.state
+                guard !Task.isCancelled, self.client === client else { return }
+                guard let actual = snapshot.ownUser?.channelID,
+                      try snapshot.invitedChannel(path: path).id == actual else {
+                    throw ChannelInviteError.unavailable
+                }
+                self.server = snapshot
+                self.pendingChannel = nil
+                self.restoreState = nil
+                self.microphone.client = client
+            } catch {
+                guard !Task.isCancelled, self.client === client else { return }
+                switch error as? ChannelInviteError {
+                case .denied:
+                    self.channelJoinError = String(localized: "Channel access denied. Your microphone is off.")
+                case .unavailable, .ambiguous:
+                    self.channelJoinError = String(localized: "Channel not found or ambiguous. Your microphone is off.")
+                default:
+                    self.channelJoinError = String(localized: "Couldn’t join the invited channel. Your microphone is off.")
+                }
+            }
+        }
+    }
+
+    func retryChannelJoin() {
+        if let client, connectionState == .connected { startChannelJoin(client) }
     }
 
     /// Disconnects and ends the session (no reconnecting).
@@ -320,9 +407,15 @@ final class AppModel {
         // and activated once and the engine runs with input and output until
         // the session ends. Push-to-talk and voice activity only gate
         // sending; the running input keeps the app alive in the background.
+        // A confirmed server switch can start a new session immediately.
+        // The old engine must release the shared AVAudioSession first.
+        let previousStop = audioStop
         let start = Task {
+            await previousStop?.value
+            guard self.output === output else { return }
             let options = AppSettings.audioOptions
             let permitted = await VoiceAudioEngine.requestRecordPermission()
+            guard self.output === output else { return }
             if !permitted {
                 self.log.add("No microphone permission: receive only (Settings > Privacy > Microphone)")
                 self.audioError = String(localized: "No microphone permission")
@@ -342,6 +435,7 @@ final class AppModel {
                     try await output.start(playing: silence)
                 }
                 let recording = await output.isCapturing
+                guard self.output === output else { return }
                 self.microphoneAvailable = recording
                 if recording {
                     self.log.add("Audio started with recording (voice processing "
@@ -352,6 +446,7 @@ final class AppModel {
                     if permitted, let message = await output.lastError { self.audioError = message }
                 }
             } catch {
+                guard self.output === output else { return }
                 self.audioError = error.localizedDescription
                 self.log.add("Audio failed to start: \(error.localizedDescription)")
             }
@@ -384,13 +479,20 @@ final class AppModel {
         sessionPassword = nil
         sessionIdentity = nil
         restoreState = nil
+        pendingChannel = nil
+        channelJoinError = nil
         isAudioSuspended = false
         hardwareButtons.update(enabled: false, title: "", subtitle: nil)
         systemPushToTalk.sessionEnded()
+        let starting = audioStart
         audioStart = nil
+        microphoneAvailable = false
         if let output {
             self.output = nil
-            Task { await output.stop() }
+            audioStop = Task {
+                await starting?.value
+                await output.stop()
+            }
         }
         if cause == .requested {
             connectionState = .disconnected(reason: nil)
@@ -429,14 +531,19 @@ final class AppModel {
 
         // Like desktop Mumble: certificates confirmed by the system right
         // away, otherwise ask once and remember the decision per host:port.
+        let attemptID = UUID()
+        trustAttempt = attemptID
         let trust = ServerTrustPolicy.trustOnFirstUse(store: trustStore) { [weak self] chain, previous in
-            await self?.requestTrust(for: chain, previousFingerprint: previous) ?? false
+            await self?.requestTrust(for: chain, previousFingerprint: previous, attempt: attemptID) ?? false
         }
         let client = MumbleClient.network(host: favorite.host, port: favorite.port, configuration: configuration,
                                           identity: sessionIdentity?.identity, trustPolicy: trust)
         self.client = client
+        fileCenter = FileTransferCenter(client: client)
         client.transmitSettings = AppSettings.transmitSettings
-        microphone.client = client
+        // Never feed continuous or voice-activated audio into a temporary
+        // login channel. Hold capture until the requested move is confirmed.
+        microphone.client = pendingChannel == nil ? client : nil
         latch.releaseAll()
         applyLatch()
         isTransmitting = false
@@ -446,6 +553,7 @@ final class AppModel {
             let started = audioStart
             Task {
                 await started?.value
+                guard self.output === output, self.client === client else { return }
                 await output.replacePlayback(with: client.voiceFrames)
             }
         }
@@ -469,7 +577,7 @@ final class AppModel {
         tasks.append(Task {
             for await event in await client.session.events() {
                 guard self.client === client else { return }
-                self.handle(event)
+                await self.handle(event, from: client)
             }
         })
         tasks.append(Task {
@@ -579,6 +687,7 @@ final class AppModel {
     @discardableResult
     func togglePushToTalk(source: PushToTalkLatch.Source) -> String {
         guard connectionState == .connected else { return String(localized: "Not connected") }
+        guard pendingChannel == nil else { return String(localized: "Microphone off until the channel is confirmed") }
         guard AppSettings.transmitMode == .pushToTalk else {
             return String(localized: "Transmit mode is not “Push to Talk”")
         }
@@ -600,7 +709,7 @@ final class AppModel {
     }
 
     private func canTransmitWithButton(source: PushToTalkLatch.Source) -> Bool {
-        connectionState == .connected && microphoneAvailable && !isSelfMuted
+        connectionState == .connected && pendingChannel == nil && microphoneAvailable && !isSelfMuted
             && AppSettings.transmitMode == .pushToTalk
     }
 
@@ -734,6 +843,13 @@ final class AppModel {
 
     // MARK: Chat and actions
 
+    func sendMedia(_ media: ChatMedia, in conversation: Conversation) async throws {
+        guard let client, canSend(in: conversation) else { throw ClientError.recipientUnavailable }
+        let sent = try await client.sendMedia(media, in: conversation)
+        guard self.client === client else { return }
+        chat.append(sent, to: conversation)
+    }
+
     func sendDraft(in conversation: Conversation) {
         guard let client, connectionState == .connected,
               let request = chat.begin(conversation, in: server, connection: client.connectionID) else { return }
@@ -771,7 +887,7 @@ final class AppModel {
     }
 
     func join(_ channel: Channel) {
-        guard let client, channel.id != server.ownUser?.channelID else { return }
+        guard let client, pendingChannel == nil, channel.id != server.ownUser?.channelID else { return }
         log.add("Moving to channel \(channel.name) (\(channel.id))")
         Task {
             do {
@@ -804,7 +920,10 @@ final class AppModel {
     }
 
     /// Shows the dialog and waits for "Trust" or "Cancel".
-    private func requestTrust(for chain: ServerCertificateChain, previousFingerprint: String?) async -> Bool {
+    private func requestTrust(for chain: ServerCertificateChain, previousFingerprint: String?, attempt: UUID) async -> Bool {
+        // A late callback from a previous server cannot replace this
+        // connection's trust decision.
+        guard trustAttempt == attempt else { return false }
         log.add("Server certificate not confirmed by the system (\(chain.systemTrustError ?? "?")), SHA-256 \(chain.sha256Fingerprint ?? "?")")
         answerTrust(false)
         // The time until the decision does not count towards the connection setup.
@@ -839,11 +958,17 @@ final class AppModel {
     /// Ends the tasks of the current connection and disconnects the client.
     /// Audio engine and network observation keep running.
     private func closeConnection() {
+        trustAttempt = nil
         answerTrust(false)
+        channelJoinTask?.cancel()
+        channelJoinTask = nil
+        channelJoinError = nil
         let client = self.client
         for task in tasks { task.cancel() }
         tasks.removeAll()
         self.client = nil
+        fileCenter?.retire()
+        fileCenter = nil
         chat.cancelPending()
         microphone.client = nil
         if latch.releaseAll() { latchExpiryTask?.cancel() }
@@ -877,12 +1002,12 @@ final class AppModel {
             log.add((reconnected ? "Reconnected" : "Connected") + ", server \(server.serverVersion?.description ?? "?")")
             if reconnected {
                 append(notice(String(localized: "Connection restored")))
-                restoreAfterReconnect(client)
             } else if let welcome = server.configuration.welcomeText, !welcome.isEmpty {
                 append(ChatMessage(senderSession: nil, senderName: serverName ?? "Server",
                                    text: TextMessageFormatter.plainText(fromHTML: welcome), html: welcome,
                                    kind: .server, isOwn: false))
             }
+            if pendingChannel != nil { startChannelJoin(client) }
             hardwareButtons.update(enabled: AppSettings.headsetButtonPushToTalk, title: currentChannelTitle,
                                    subtitle: serverName)
         default:
@@ -905,29 +1030,12 @@ final class AppModel {
     /// Remember channel and mute/deafen to restore them after
     /// reconnecting.
     private func rememberRestoreState() {
-        guard let own = server.ownUser else { return }
-        restoreState = (own.channelID, own.isSelfMuted, own.isSelfDeafened)
-    }
-
-    private func restoreAfterReconnect(_ client: MumbleClient) {
-        guard let restore = restoreState else { return }
-        restoreState = nil
-        Task {
-            let state = await client.session.state
-            do {
-                if restore.deafened {
-                    try await client.setSelfDeaf(true)
-                } else if restore.muted {
-                    try await client.setSelfMute(true)
-                }
-                if let own = state.ownUser, own.channelID != restore.channelID,
-                   state.channels[restore.channelID] != nil {
-                    try await client.joinChannel(restore.channelID)
-                    self.log.add("Back in channel \(state.channels[restore.channelID]?.name ?? "\(restore.channelID)")")
-                }
-            } catch {
-                self.log.add("State not restored after reconnecting: \(error)")
-            }
+        guard restoreState == nil, let own = server.ownUser else { return }
+        restoreState = (own.isSelfMuted, own.isSelfDeafened)
+        // Never overwrite an unconfirmed invite with the login channel.
+        // Resolve names again after sync because numeric IDs can be reused.
+        if pendingChannel == nil {
+            pendingChannel = server.path(to: own.channelID).dropFirst().map(\.name)
         }
     }
 
@@ -937,7 +1045,7 @@ final class AppModel {
         return serverName ?? "Noble Chat"
     }
 
-    private func handle(_ event: ServerEvent) {
+    private func handle(_ event: ServerEvent, from client: MumbleClient) async {
         switch event {
         case .rejected(let type, let reason):
             log.add("Rejected: \(reason ?? "") \(type.map { "\($0)" } ?? "")")
@@ -958,13 +1066,20 @@ final class AppModel {
             log.add("Not allowed: \(reason)")
             append(notice(String(localized: "Not allowed: \(reason)")))
         case .textMessage(let received):
-            let message = ChatMessage(received: received, state: server)
+            // Keep the ordered event loop, but parse embedded data away
+            // from the main actor so the voice controls stay responsive.
+            let message = await parseChat(received, in: server)
+            guard !Task.isCancelled, self.client === client else { return }
             log.add("Message from \(message.senderName)")
             append(message, destination: received.destination)
             playSound(.message)
         default:
             break
         }
+    }
+
+    private nonisolated func parseChat(_ message: ReceivedTextMessage, in state: ServerState) async -> ChatMessage {
+        ChatMessage(received: message, state: state)
     }
 
     // MARK: Notification sounds

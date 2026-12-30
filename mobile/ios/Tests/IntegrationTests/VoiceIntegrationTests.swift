@@ -30,6 +30,76 @@ struct VoiceIntegrationTests {
         throw CancellationError()
     }
 
+    private func waitForState(_ client: MumbleClient, _ ready: @Sendable (ServerState) -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < deadline {
+            if ready(await client.session.state) { return }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        Issue.record("Timed out waiting for a video state update")
+        throw CancellationError()
+    }
+
+    @Test(.enabled(if: LocalMumbleServer.forkBinary != nil), arguments: [true, false])
+    func selectedVideoOverBothPaths(udp: Bool) async throws {
+        let server = try LocalMumbleServer()
+        defer { server.stop() }
+        try await server.waitUntilReady()
+        let (sender, _) = makeClient(server: server, name: "Desktop", udp: false)
+        let (listener, _) = makeClient(server: server, name: "Phone", udp: udp)
+        try await sender.connect()
+        try await sender.waitUntilSynchronized()
+        try await listener.connect()
+        try await listener.waitUntilSynchronized()
+        let path: VoicePath = udp ? .udp : .tunnel
+        try await waitForPath(listener, path)
+        let source = try #require(await sender.session.state.ownSession)
+        let viewer = try #require(await listener.session.state.ownSession)
+        var state = MumbleProto_UserState()
+        state.session = source
+        state.screenSharing = true
+        try await sender.send(.userState(state))
+        try await waitForState(listener) { $0.videoShares.first?.session == source }
+        let share = try #require(await listener.session.state.videoShares.first)
+        let subscription = try await listener.watch(share)
+        // Seeing a later public update proves the relay processed the
+        // private selection first without relying on a fixed delay.
+        try await listener.setSelfMute(true)
+        try await waitForState(sender) { $0.users[viewer]?.isSelfMuted == true }
+        let bytes = try #require(Data(base64Encoded: "AAAAAWdCwAraewEQAAADABAAAAMAIPEiagAAAAFozg/IAAABZYiEOhGKAAIY8cAAQPY4AAh5YA=="))
+        for index: UInt32 in [1, 0] {
+            var video = MumbleUDP_Video()
+            video.width = 16
+            video.height = 16
+            video.frameNumber = 8
+            video.fragmentIndex = index
+            video.fragmentCount = 2
+            video.isKeyframe = true
+            video.videoData = index == 0 ? bytes.prefix(10) : bytes.dropFirst(10)
+            try await sender.send(.udpTunnel([2] + (try video.serializedBytes())))
+        }
+        let result = await withTaskGroup(of: VideoFrame?.self) { group in
+            group.addTask {
+                for await frame in subscription.frames { return frame }
+                return nil
+            }
+            group.addTask { try? await Task.sleep(for: .seconds(4)); return nil }
+            defer { group.cancelAll() }
+            return await group.next() ?? nil
+        }
+        let frame = try #require(result)
+        #expect(frame.number == 8)
+        #expect(frame.path == path)
+        #expect(frame.data == bytes)
+        #expect(await H264Stream().convert(frame)?.isIDR == true)
+        await listener.stopWatching(subscription.token)
+        state.screenSharing = false
+        try await sender.send(.userState(state))
+        try await waitForState(listener) { $0.videoShares.isEmpty }
+        await sender.disconnect()
+        await listener.disconnect()
+    }
+
     /// The sender speaks a sine tone for 1 s (50 Opus packets of 20 ms); the
     /// receiver decodes it. Result: samples and RMS.
     private func transmit(from sender: MumbleClient, to receiver: MumbleClient,
