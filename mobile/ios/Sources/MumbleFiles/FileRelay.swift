@@ -10,13 +10,16 @@ public struct FilePeer: Identifiable, Sendable, Equatable {
     public let channel: UInt32
     public let name: String
     public let id: UUID
+    let localChannelGeneration: UInt64
 
-    package init(connection: UUID, session: UInt32, channel: UInt32, name: String, membership: UUID) {
+    package init(connection: UUID, session: UInt32, channel: UInt32, name: String, membership: UUID,
+                 localChannelGeneration: UInt64 = 0) {
         self.connection = connection
         self.session = session
         self.channel = channel
         self.name = name
         id = membership
+        self.localChannelGeneration = localChannelGeneration
     }
 }
 
