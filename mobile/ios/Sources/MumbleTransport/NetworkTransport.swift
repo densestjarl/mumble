@@ -21,7 +21,18 @@ public struct TLSClientIdentity: @unchecked Sendable {
 public final class NetworkTransport: ByteStreamTransport, @unchecked Sendable {
     public static let defaultPort: UInt16 = 64738
 
-    public let incoming: AsyncThrowingStream<[UInt8], any Error>
+    private let received: AsyncThrowingStream<[UInt8], any Error>
+
+    /// Pull one TLS read per request. A slow disk or control handler
+    /// applies TCP backpressure instead of accumulating file data in RAM.
+    public var incoming: AsyncThrowingStream<[UInt8], any Error> {
+        AsyncThrowingStream(unfolding: { [weak self] in
+            guard let self, !Task.isCancelled else { return nil }
+            var iterator = received.makeAsyncIterator()
+            receiveNext()
+            return try await iterator.next()
+        })
+    }
 
     /// Chain presented by the server, once the handshake has delivered it.
     public var serverCertificate: ServerCertificateChain? { trustState.chain }
@@ -43,7 +54,7 @@ public final class NetworkTransport: ByteStreamTransport, @unchecked Sendable {
         trustPolicy: ServerTrustPolicy = .system,
         connectionTimeout: Int = 15
     ) {
-        (incoming, incomingContinuation) = AsyncThrowingStream.makeStream(of: [UInt8].self)
+        (received, incomingContinuation) = AsyncThrowingStream.makeStream(of: [UInt8].self)
         let queue = DispatchQueue(label: "MumbleTransport.NetworkTransport")
         let trustState = TrustState()
         self.queue = queue
@@ -137,7 +148,6 @@ public final class NetworkTransport: ByteStreamTransport, @unchecked Sendable {
         switch state {
         case .ready:
             resumeConnect(with: .success(()))
-            receiveNext()
         case .waiting(let error):
             // Do not wait forever without a network or when the connection is
             // refused: the app decides about a new attempt.
@@ -169,9 +179,11 @@ public final class NetworkTransport: ByteStreamTransport, @unchecked Sendable {
             }
             if isComplete {
                 self.incomingContinuation.finish()
-                return
+            } else if data?.isEmpty != false {
+                // A content boundary without application bytes has not
+                // satisfied the reader's outstanding request.
+                self.receiveNext()
             }
-            self.receiveNext()
         }
     }
 

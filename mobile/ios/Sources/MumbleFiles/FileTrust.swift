@@ -122,10 +122,16 @@ final class FileTrust: Sendable {
 }
 
 #if canImport(Security)
-private struct DeviceSecrets: FileSecretStorage {
+struct DeviceSecrets: FileSecretStorage {
+    private let service: String
+
+    init(service: String = "NobleChat.FileTransfers.v1") {
+        self.service = service
+    }
+
     private func query(_ account: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "NobleChat.FileTransfers.v1",
+         kSecAttrService as String: service,
          kSecAttrAccount as String: account,
          kSecUseDataProtectionKeychain as String: true]
     }
