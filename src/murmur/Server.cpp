@@ -1643,8 +1643,7 @@ void Server::newClient() {
 		}
 
 		connect(u, &ServerUser::connectionClosed, this, &Server::connectionClosed);
-		connect(u, SIGNAL(message(mumble::Protocol::TCPMessageType, const QByteArray &)), this,
-				SLOT(message(mumble::Protocol::TCPMessageType, const QByteArray &)));
+		connect(u, &ServerUser::message, this, &Server::message);
 		connect(u, &ServerUser::handleSslErrors, this, &Server::sslError);
 		connect(u, &ServerUser::encrypted, this, &Server::encrypted);
 
@@ -1881,11 +1880,12 @@ void Server::connectionClosed(QAbstractSocket::SocketError err, const QString &r
 		stopThread();
 }
 
-void Server::message(Protocol::TCPMessageType type, const QByteArray &qbaMsg, ServerUser *u) {
+void Server::message(Protocol::TCPMessageType type, const QByteArray &qbaMsg) {
 	ZoneScopedN(TracyConstants::TCP_PACKET_PROCESSING_ZONE);
 
+	auto u = qobject_cast< ServerUser * >(sender());
 	if (!u) {
-		u = static_cast< ServerUser * >(sender());
+		return;
 	}
 
 	switch (u->sState) {
