@@ -15,6 +15,15 @@ extension ServerState {
                         name: user.name, membership: membership, localChannelGeneration: localChannelGeneration)
     }
 
+    /// A private conversation can offer only the original peer. Even if
+    /// a session number is reused, never fall back to a channel recipient.
+    public func fileRecipient(in conversation: Conversation, connection: UUID) -> FilePeer? {
+        guard conversation.canSend(in: self, connection: connection),
+              case .users(let users) = conversation.destination?.target, users.count == 1,
+              let session = users.first else { return nil }
+        return filePeer(session, connection: connection)
+    }
+
     var fileLimits: FileLimits {
         FileLimits(maximum: configuration.maxFileTransferSize ?? 0, upload: configuration.fileTransferRate ?? 0,
                    aggregate: configuration.fileTransferAggregateRate ?? 0)

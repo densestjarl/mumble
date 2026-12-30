@@ -31,6 +31,10 @@ Build the pinned file libraries first with `Scripts/prepare-file-crypto.sh` (CMa
 
 On Ubuntu with Swift 6.4, `swift test --force-resolved-versions --no-parallel` also runs loopback integration tests when the Ubuntu `mumble-server` package and OpenSSL are installed. Each test uses a temporary database. The macOS tests exercise the portable package. Neither test suite exercises the microphone or Bluetooth routing on a phone.
 
+### Checks on a physical iPhone or iPad
+
+Select your signing team, an unlocked device and the **NobleChat** scheme. Use **Product → Test** to run NobleChatDeviceTests inside a development build. The suite uses synthetic messages, media, audio packets and files. It checks device-only Keychain storage under an isolated random service, iOS file protection after export, and binary safety-number QR decoding with Vision. It also runs the shared tests for drafts, invites, push to talk, media handling, VideoToolbox and file transfers. No microphone, camera, photo access or live server is required. The password tests share the app’s serial file worker to keep one memory-intensive password operation active at a time. The unsigned CI build compiles this bundle.
+
 Before a device build is distributed, check the icon and name, connect to a private test server, verify push to talk and mute with a second client, and test audio recovery across a lock, interruption and headset change. Review signing, privacy disclosures, third-party notices and export compliance separately for distribution.
 
 ## Source and licenses
@@ -44,6 +48,8 @@ See the [client and Mumble licenses](LICENSE), [libopus notice](Sources/COpus/op
 Open Messages to see your current channel, recent threads and other people on the server. Use a channel's context menu for other channels. Private text and channel messages have separate drafts and unread counts. The voice bar always names the live voice channel, including while writing to one person.
 
 A departed recipient or retired connection leaves a read-only thread. Copy or discard its unsent draft, then explicitly open a new thread to send again. History and drafts stay in memory during reconnects and are cleared when leaving the server. A successful text send means the client wrote the message to its transport. Mumble has no text delivery receipt.
+
+**Echo & Noise Reduction** in Settings uses Apple’s voice processing and is on by default. While connected with the microphone available, **Microphone Mode** opens the iOS picker for Voice Isolation. Use it for fans and similar steady noise, which the Standard mode can amplify; people talking nearby can still get through. iOS remembers the choice for the app and does not let the app make it.
 
 ## Channel invites
 
@@ -68,6 +74,18 @@ Tap **Watch** beside a live screen or camera in your channel. Pinch and pan to i
 The [protocol sources](Proto/README.md) are shared with the server. On Linux, run the loopback tests with a built fork server to enable both video transport cases.
 
     MUMBLE_FORK_SERVER=/absolute/path/to/mumble-server swift test --force-resolved-versions --no-parallel
+
+## Sending and saving encrypted files
+
+1. Join a channel on a server with the file relay. Tap the locked document in the server, chat or video view, then **Enable for this connection**. Both people need file transfers on. Reconnecting starts with transfers off.
+2. Choose a person and then **Choose file**. A private conversation offers only that person. The original bytes and metadata go to the selected recipient. To add a password, share it with the recipient another way.
+3. Check the name and tap **Send**. With a new contact, compare all twelve groups of the safety number in person or over another trusted connection within one minute. Confirm a match on each device that asks for verification. You can also display the desktop-compatible QR code. Cancel if anything differs.
+4. Tap the locked document again to see requests and progress. The badge counts transfers that need attention. Enter the password when prompted. **Delivered** means that the other device verified the file. A verified download stays private until you choose a folder and save it.
+5. Save downloads before leaving the channel, disconnecting or turning the feature off. An existing file blocks a save. Choose another name or folder to retry. Never open an unexpected attachment.
+
+When sending to a desktop for the first time, open the transfer on your phone. If the desktop asks for verification first, the recipient can choose **Let sender compare**. Compare the numbers, confirm on the desktop, then confirm on the phone when prompted. Otherwise the recipient can right-click your name and choose **Show file safety number** or **Verify file identity**. If an older desktop cannot show a number yet, have the desktop user send the first file instead.
+
+An identity change blocks the transfer. Contact the person independently to confirm the change. Only then use **Review saved verification** and **Reset verification**, and compare numbers on the next transfer. A reset cancels this contact’s open transfers, including unsaved downloads.
 
 ## Encrypted file protocol
 
@@ -95,7 +113,7 @@ A delivery receipt means the app verified the complete file, including the signe
 
 Each transfer belongs to one connection, one private recipient and one continuous stay in a channel. A rename, channel change, departure, loss of support or disconnect invalidates the request. The app allows one outbound transfer, up to four open transfers in total and 256 MiB of incoming files across them. The effective outgoing limit accounts for the relay's per-chunk tags. Small server budgets reduce chunk size and pace uploads at 90 percent of the tighter upload or aggregate budget.
 
-A new contact gets 60 seconds to compare the safety numbers. Both parties can display the number once the handshake finishes. A sender releases its manifest only after verification. Incoming chunks may be staged encrypted while approval is pending. The app withholds metadata, decryption and receipts until both approval and a signed manifest are present. If the file requires a password, the sender can wait up to five minutes for a receipt.
+A new contact gets 60 seconds to compare the safety numbers. If the reply to the signed M2 is still awaiting confirmation after a short delay, the sender displays a read-only comparison. This keeps the original handshake deadline and cannot grant approval. The phone asks for verification only after the handshake finishes. A sender releases its manifest only after verification. Incoming chunks may be staged encrypted while approval is pending. The app withholds metadata, decryption and receipts until both approval and a signed manifest are present. If the file requires a password, the sender can wait up to five minutes for a receipt.
 
 One chunk at a time waits for relay admission. Retries reuse its exact ciphertext. The sender can receive the authenticated delivery receipt before or after the final admission. Both must arrive before it shows Delivered. A cancellation or stalled transfer releases its private staging files.
 
