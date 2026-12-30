@@ -1,0 +1,42 @@
+{
+  "interop/fork-positive/server.sqlite": {
+    "schema_version": 11,
+    "integrity_check": "ok"
+  },
+  "interop/master-client/server.sqlite": {
+    "schema_version": 11,
+    "integrity_check": "ok"
+  },
+  "interop/master-server/server.sqlite": {
+    "schema_version": 11,
+    "integrity_check": "ok"
+  },
+  "interop/stable-client/server.sqlite": {
+    "schema_version": 11,
+    "integrity_check": "ok"
+  },
+  "interop/stable-server/server.sqlite": {
+    "schema_version": 9,
+    "integrity_check": "ok"
+  },
+  "database/fork-to-master/server.sqlite": {
+    "schema_version": 11,
+    "integrity_check": "ok"
+  },
+  "database/fork-to-stable/server.sqlite": {
+    "schema_version": 11,
+    "integrity_check": "ok"
+  },
+  "database/master-to-fork/server.sqlite": {
+    "schema_version": 11,
+    "integrity_check": "ok"
+  },
+  "database/master-to-stable/server.sqlite": {
+    "schema_version": 11,
+    "integrity_check": "ok"
+  },
+  "database/stable-to-fork/server.sqlite": {
+    "schema_version": 11,
+    "integrity_check": "ok"
+  }
+}

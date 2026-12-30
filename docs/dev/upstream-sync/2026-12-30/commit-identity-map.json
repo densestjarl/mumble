@@ -1,0 +1,8 @@
+{
+  "reason": "GitHub private-email push rejection; only three unpublished commits recreated with the authenticated account noreply address; source trees unchanged",
+  "mapping": {
+    "13b145ffae380629ed571e2aae27c44bb8c792c1": "9267c27d7d8648dcc00f9572809bc36acbd89b78",
+    "5eae6e97cee4c5e822ff61e677be3bbbbc35ed24": "661b66c4308742091af59fe83ae295710cf68eaa",
+    "370548e09caaefd09e05ed9396272236a4904b08": "e3c1e49cd51015ccdfee9500ad382dccec946efb"
+  }
+}

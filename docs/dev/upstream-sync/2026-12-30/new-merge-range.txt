@@ -1,0 +1,10 @@
+d559a302daa21c3ad8f33097c7ba38861a69cc68 Merge PR #7573: FIX(client, server): Data validation, memory access
+d9cbc9b9f1183a53ce1e16c219fd6c18bf39107c FIX(server): Reject non-finite listener volume adjustments before storing them
+55b0f10632c202ac29c8880cdb1b7ac6500f80fa FIX(server): Validate bans before clearing in Ice
+0c0278d07e9c53959821b45b0d2e52d1abac1ab9 FIX(server): Hold voice lock when writing client version
+56ed30734c714f15157830a3e1bab0d0e84a7f91 FIX(client): Dangling reference in BanEditor
+4acbb870a31e9642dc2f0040caf684c89990d360 Merge PR #7565: Translations update from Hosted Weblate
+e631c50edc2cb5ec3005146404fe555ab82f60e4 TRANSLATION: Update German translation
+8467eba0744c2fe318d23a2cfc48d6975bb9c9eb TRANSLATION: Update Portuguese (Brazil) translation
+445b97d26f64ef16ec36d3f298397d4eb1cc8e3b Merge PR #7567: FIX(server): Client messages not being processed
+4df1d4987338a78dc2b6a307a60fa13412302db7 FIX(server): Client messages not being processed

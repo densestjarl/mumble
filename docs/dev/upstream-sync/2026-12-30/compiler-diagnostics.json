@@ -1,0 +1,18 @@
+{
+  "build": {
+    "warnings": 12,
+    "errors": 0
+  },
+  "build-format": {
+    "warnings": 0,
+    "errors": 0
+  },
+  "ref-master-build": {
+    "warnings": 0,
+    "errors": 0
+  },
+  "ref-stable-build": {
+    "warnings": 0,
+    "errors": 0
+  }
+}

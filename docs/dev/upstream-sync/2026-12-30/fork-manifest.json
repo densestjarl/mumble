@@ -1,0 +1,14 @@
+{
+  "sha": "661b66c4308742091af59fe83ae295710cf68eaa",
+  "source_clean": true,
+  "configuration": "Linux Debug Qt6 non-unity client/server/plugins/tests, warnings-as-errors",
+  "binaries": {
+    "mumble": "25685ee7b5d289faeae445ff8256b137b38b3ddf772b8a2ced1b303f0c1c6da1",
+    "mumble-server": "6be6742504c4b61076ff26ef8049a82f2c48b8dcbc56c5bec090d941daee94d4"
+  },
+  "cache_reused": true,
+  "rebuilt_missing_binaries": false,
+  "original_build_commit": "5eae6e97cee4c5e822ff61e677be3bbbbc35ed24",
+  "source_tree": "46823a9ba041a26505e590642acf8975cc09c173",
+  "commit_metadata_note": "Commit identities updated for GitHub email privacy after validation; source tree unchanged."
+}

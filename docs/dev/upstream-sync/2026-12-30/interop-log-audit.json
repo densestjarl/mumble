@@ -1,0 +1,22 @@
+{
+  "fork-positive": {
+    "unexpected_protocol_or_crash_markers": [],
+    "shutdown_timeout": false
+  },
+  "master-client": {
+    "unexpected_protocol_or_crash_markers": [],
+    "shutdown_timeout": false
+  },
+  "master-server": {
+    "unexpected_protocol_or_crash_markers": [],
+    "shutdown_timeout": false
+  },
+  "stable-client": {
+    "unexpected_protocol_or_crash_markers": [],
+    "shutdown_timeout": false
+  },
+  "stable-server": {
+    "unexpected_protocol_or_crash_markers": [],
+    "shutdown_timeout": false
+  }
+}
