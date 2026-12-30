@@ -20,6 +20,10 @@ public struct User: Sendable, Equatable, Identifiable {
     public var isSelfDeafened: Bool
     public var isPrioritySpeaker: Bool
     public var isRecording: Bool
+    public internal(set) var fileTransferCapable = false
+    public internal(set) var fileTransferDeliveryReceipts = false
+    public internal(set) var fileMembership: UUID?
+    public var supportsFileTransfers: Bool { fileTransferCapable && fileTransferDeliveryReceipts }
     /// Local identity for this continuous share. Session numbers are reusable.
     public internal(set) var videoShareID: UUID?
     public var isScreenSharing: Bool { videoShareID != nil }

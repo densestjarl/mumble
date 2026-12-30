@@ -23,7 +23,7 @@ public struct ServerState: Sendable, Equatable {
 
     // A new membership gets a new generation even when an ID and name are reused.
     private var nextGeneration: UInt64 = 0
-    private(set) var videoChannelGeneration: UInt64 = 0
+    package private(set) var localChannelGeneration: UInt64 = 0
     private(set) var userGenerations: [UInt32: UInt64] = [:]
     private(set) var channelGenerations: [UInt32: UInt64] = [:]
 
@@ -190,6 +190,10 @@ public struct ServerState: Sendable, Equatable {
         if m.hasWelcomeText { configuration.welcomeText = m.welcomeText }
         if m.hasAllowHtml { configuration.allowHTML = m.allowHtml }
         if m.hasVideoRelayVersion { configuration.videoRelayVersion = m.videoRelayVersion }
+        if m.hasFileTransferRelayVersion { configuration.fileTransferRelayVersion = m.fileTransferRelayVersion }
+        if m.hasMaxFileTransferSize { configuration.maxFileTransferSize = m.maxFileTransferSize }
+        if m.hasFileTransferRate { configuration.fileTransferRate = m.fileTransferRate }
+        if m.hasFileTransferAggregateRate { configuration.fileTransferAggregateRate = m.fileTransferAggregateRate }
         if m.hasMessageLength { configuration.messageLength = m.messageLength }
         if m.hasImageMessageLength { configuration.imageMessageLength = m.imageMessageLength }
         if m.hasMaxUsers { configuration.maxUsers = m.maxUsers }
@@ -280,6 +284,8 @@ public struct ServerState: Sendable, Equatable {
         let fallback = channel.parentID ?? Channel.rootID
         for user in users.values where user.channelID == id {
             users[user.session]?.channelID = fallback
+            if user.supportsFileTransfers { users[user.session]?.fileMembership = UUID() }
+            if user.session == ownSession { localChannelGeneration += 1 }
             events.append(.userMoved(user.session, from: id, to: fallback, actor: nil))
         }
         for other in channel.links { unlink(id, other) }
@@ -356,6 +362,15 @@ public struct ServerState: Sendable, Equatable {
             user.channelID = m.channelID
         }
 
+        if m.hasFileTransferCapable { user.fileTransferCapable = m.fileTransferCapable }
+        if m.hasFileTransferDeliveryReceipts { user.fileTransferDeliveryReceipts = m.fileTransferDeliveryReceipts }
+        if !user.supportsFileTransfers {
+            user.fileMembership = nil
+        } else if user.fileMembership == nil || moved != nil || !user.name.utf8.elementsEqual(before.name.utf8)
+                    || user.userID != before.userID || user.certificateHash != before.certificateHash {
+            user.fileMembership = UUID()
+        }
+
         if m.hasScreenSharing && m.screenSharing != user.isScreenSharing {
             user.videoShareID = m.screenSharing ? UUID() : nil
         }
@@ -371,7 +386,7 @@ public struct ServerState: Sendable, Equatable {
         }
         if let moved, !isNew {
             // A delayed Watch tap must not survive a move out and back.
-            if session == ownSession { videoChannelGeneration += 1 }
+            if session == ownSession { localChannelGeneration += 1 }
             events.append(.userMoved(session, from: moved.from, to: moved.to, actor: actor))
         }
         var withoutMove = user
