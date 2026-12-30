@@ -42,8 +42,9 @@ remains in each sample directory. Measurements include:
 - Sender/receiver CPU from `getrusage()` after warmup, and process peak RSS.
   Server CPU and RSS come from `/proc`; its interval includes warmup and client
   startup. CPU percentage uses one logical CPU as 100%.
-- Allocation calls and requested bytes on the capture thread up to
-  `frameEncoded`, including aligned FFmpeg allocations. The glibc interposer
+- Allocation calls and requested bytes on the measured calling thread up to
+  `frameEncoded`/`frameDecoded`, including aligned FFmpeg allocations. Receiver
+  counts accumulate across every fragment of a frame. The glibc interposer
   counts allocation requests, not live heap size or codec worker allocations.
   Requests of at least 1 MiB are also counted separately. Together with the
   source formats, these identify full-frame allocations/copies without sampling

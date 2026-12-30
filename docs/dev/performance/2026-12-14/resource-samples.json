@@ -1,0 +1,194 @@
+[
+  {
+    "pair": 0,
+    "revision": "baseline",
+    "metric": "WalltimeMilliseconds",
+    "tag": "65536-fresh",
+    "value": "0.507812",
+    "iterations": "128"
+  },
+  {
+    "pair": 0,
+    "revision": "baseline",
+    "metric": "WalltimeMilliseconds",
+    "tag": "65536-reload",
+    "value": "0.265625",
+    "iterations": "256"
+  },
+  {
+    "pair": 0,
+    "revision": "baseline",
+    "metric": "WalltimeMilliseconds",
+    "tag": "1048576-fresh",
+    "value": "8.25",
+    "iterations": "8"
+  },
+  {
+    "pair": 0,
+    "revision": "baseline",
+    "metric": "WalltimeMilliseconds",
+    "tag": "1048576-reload",
+    "value": "4.25",
+    "iterations": "16"
+  },
+  {
+    "pair": 0,
+    "revision": "candidate",
+    "metric": "WalltimeMilliseconds",
+    "tag": "65536-fresh",
+    "value": "0.28125",
+    "iterations": "256"
+  },
+  {
+    "pair": 0,
+    "revision": "candidate",
+    "metric": "WalltimeMilliseconds",
+    "tag": "65536-reload",
+    "value": "0.0297852",
+    "iterations": "2048"
+  },
+  {
+    "pair": 0,
+    "revision": "candidate",
+    "metric": "WalltimeMilliseconds",
+    "tag": "1048576-fresh",
+    "value": "4.3125",
+    "iterations": "16"
+  },
+  {
+    "pair": 0,
+    "revision": "candidate",
+    "metric": "WalltimeMilliseconds",
+    "tag": "1048576-reload",
+    "value": "0.46875",
+    "iterations": "128"
+  },
+  {
+    "pair": 1,
+    "revision": "baseline",
+    "metric": "WalltimeMilliseconds",
+    "tag": "65536-fresh",
+    "value": "0.546875",
+    "iterations": "128"
+  },
+  {
+    "pair": 1,
+    "revision": "baseline",
+    "metric": "WalltimeMilliseconds",
+    "tag": "65536-reload",
+    "value": "0.265625",
+    "iterations": "256"
+  },
+  {
+    "pair": 1,
+    "revision": "baseline",
+    "metric": "WalltimeMilliseconds",
+    "tag": "1048576-fresh",
+    "value": "8",
+    "iterations": "8"
+  },
+  {
+    "pair": 1,
+    "revision": "baseline",
+    "metric": "WalltimeMilliseconds",
+    "tag": "1048576-reload",
+    "value": "4.25",
+    "iterations": "16"
+  },
+  {
+    "pair": 1,
+    "revision": "candidate",
+    "metric": "WalltimeMilliseconds",
+    "tag": "65536-fresh",
+    "value": "0.296875",
+    "iterations": "256"
+  },
+  {
+    "pair": 1,
+    "revision": "candidate",
+    "metric": "WalltimeMilliseconds",
+    "tag": "65536-reload",
+    "value": "0.0297852",
+    "iterations": "2048"
+  },
+  {
+    "pair": 1,
+    "revision": "candidate",
+    "metric": "WalltimeMilliseconds",
+    "tag": "1048576-fresh",
+    "value": "4.3125",
+    "iterations": "16"
+  },
+  {
+    "pair": 1,
+    "revision": "candidate",
+    "metric": "WalltimeMilliseconds",
+    "tag": "1048576-reload",
+    "value": "0.46875",
+    "iterations": "128"
+  },
+  {
+    "pair": 2,
+    "revision": "baseline",
+    "metric": "WalltimeMilliseconds",
+    "tag": "65536-fresh",
+    "value": "0.507812",
+    "iterations": "128"
+  },
+  {
+    "pair": 2,
+    "revision": "baseline",
+    "metric": "WalltimeMilliseconds",
+    "tag": "65536-reload",
+    "value": "0.265625",
+    "iterations": "256"
+  },
+  {
+    "pair": 2,
+    "revision": "baseline",
+    "metric": "WalltimeMilliseconds",
+    "tag": "1048576-fresh",
+    "value": "8",
+    "iterations": "8"
+  },
+  {
+    "pair": 2,
+    "revision": "baseline",
+    "metric": "WalltimeMilliseconds",
+    "tag": "1048576-reload",
+    "value": "4.1875",
+    "iterations": "16"
+  },
+  {
+    "pair": 2,
+    "revision": "candidate",
+    "metric": "WalltimeMilliseconds",
+    "tag": "65536-fresh",
+    "value": "0.28125",
+    "iterations": "256"
+  },
+  {
+    "pair": 2,
+    "revision": "candidate",
+    "metric": "WalltimeMilliseconds",
+    "tag": "65536-reload",
+    "value": "0.0297852",
+    "iterations": "2048"
+  },
+  {
+    "pair": 2,
+    "revision": "candidate",
+    "metric": "WalltimeMilliseconds",
+    "tag": "1048576-fresh",
+    "value": "4.3125",
+    "iterations": "16"
+  },
+  {
+    "pair": 2,
+    "revision": "candidate",
+    "metric": "WalltimeMilliseconds",
+    "tag": "1048576-reload",
+    "value": "0.476562",
+    "iterations": "128"
+  }
+]

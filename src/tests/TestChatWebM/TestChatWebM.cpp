@@ -736,6 +736,7 @@ private slots:
 	void pauseResumeKeepsFrameSchedule();
 	void silentVideoPacesOnWallClock();
 	void releasesPlayerOnClear();
+	void reloadsVideoResource();
 	void retainsPlayerUntilLastReferenceIsRemoved();
 	void releasesPlayerOnMaximumBlockEviction();
 	void playingCapPausesOldest();
@@ -1602,6 +1603,21 @@ void TestChatWebM::releasesPlayerOnClear() {
 	document.clear();
 	QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 	QCOMPARE(chatVideoPlayerCount(document), 0);
+}
+
+void TestChatWebM::reloadsVideoResource() {
+	if (TINY_WEBM.isEmpty() || !ChatVideoDecoder::isSupported()) {
+		QSKIP("WebM test fixture not available");
+	}
+	LogDocument document(nullptr, true);
+	const QUrl url     = webmImageUrl(TINY_WEBM);
+	const QImage first = document.loadResource(QTextDocument::ImageResource, url).value< QImage >();
+	QVERIFY(!first.isNull());
+	const QList< ChatVideoPlayer * > players = document.findChildren< ChatVideoPlayer * >();
+	QCOMPARE(players.size(), 1);
+	QCOMPARE(document.loadResource(QTextDocument::ImageResource, url).value< QImage >(), first);
+	QCOMPARE(document.findChildren< ChatVideoPlayer * >(), players);
+	QCOMPARE(document.resource(QTextDocument::ImageResource, url).value< QImage >(), first);
 }
 
 void TestChatWebM::retainsPlayerUntilLastReferenceIsRemoved() {

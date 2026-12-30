@@ -1,0 +1,28 @@
+{
+  "clean_baseline": {
+    "elapsed_seconds": 254.82379694899998,
+    "cpu_seconds": 1483.088485,
+    "cxx_compilations": 557,
+    "ui_generations": 39
+  },
+  "clean_candidate": {
+    "elapsed_seconds": 174.47355125900003,
+    "cpu_seconds": 1307.7908889999999,
+    "cxx_compilations": 557,
+    "ui_generations": 39
+  },
+  "incremental_baseline": {
+    "elapsed_seconds": 11.792065365999974,
+    "cpu_seconds": 22.45205,
+    "cxx_compilations": 1,
+    "ui_generations": 0,
+    "source_compilations": 1
+  },
+  "incremental_candidate": {
+    "elapsed_seconds": 12.278458845999921,
+    "cpu_seconds": 21.974018,
+    "cxx_compilations": 1,
+    "ui_generations": 0,
+    "source_compilations": 1
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "1048576-fresh": {
+    "baseline": {
+      "median": 8.0,
+      "min": 8.0,
+      "max": 8.25
+    },
+    "candidate": {
+      "median": 4.3125,
+      "min": 4.3125,
+      "max": 4.3125
+    }
+  },
+  "1048576-reload": {
+    "baseline": {
+      "median": 4.25,
+      "min": 4.1875,
+      "max": 4.25
+    },
+    "candidate": {
+      "median": 0.46875,
+      "min": 0.46875,
+      "max": 0.476562
+    }
+  },
+  "65536-fresh": {
+    "baseline": {
+      "median": 0.507812,
+      "min": 0.507812,
+      "max": 0.546875
+    },
+    "candidate": {
+      "median": 0.28125,
+      "min": 0.28125,
+      "max": 0.296875
+    }
+  },
+  "65536-reload": {
+    "baseline": {
+      "median": 0.265625,
+      "min": 0.265625,
+      "max": 0.265625
+    },
+    "candidate": {
+      "median": 0.0297852,
+      "min": 0.0297852,
+      "max": 0.0297852
+    }
+  }
+}
