@@ -15,6 +15,13 @@ if [[ "$os" == "" || "$build_type" == "" || "$arch" == "" || "$compiler" == "" |
 	exit 1
 fi
 
+# The static Qt Cocoa plugin references NSAccessibilityLanguageAttribute,
+# which needs the macOS 26 SDK at link time. Keep testing on macOS 15 with
+# its newer installed Xcode and leave the deployment target at 15.
+if [[ "$os" == macos-15 || "$os" == macos-15-intel ]]; then
+	echo "DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer" >> "$GITHUB_ENV"
+fi
+
 # Turn variables into lowercase
 os="${os,,}"
 # only consider name up to the hyphen
