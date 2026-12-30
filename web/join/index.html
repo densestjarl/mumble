@@ -22,6 +22,8 @@ Mumble source tree or at <https://www.mumble.info/LICENSE>.
 		<h1 id="invite-title">You are invited</h1>
 		<p class="address">Server: <code id="invite-address"></code></p>
 
+		<p class="address" id="invite-channel-row" hidden>Channel: <code id="invite-channel"></code></p>
+
 		<ol class="steps">
 			<li id="install-step">
 				<h2>Install Mumble</h2>
@@ -34,13 +36,16 @@ Mumble source tree or at <https://www.mumble.info/LICENSE>.
 			<li>
 				<h2>Join the server</h2>
 				<p><a class="button" id="join" href="#">Join now</a></p>
+				<p id="ios-options" hidden>Already have another client?
+					<a id="other-client" href="#">Open the Mumble link</a>
+				</p>
 				<p class="hint" id="join-hint" hidden>Did nothing happen? Install Mumble first, then press Join again.</p>
 			</li>
 		</ol>
 
 		<details>
 			<summary>Connect by hand</summary>
-			<p>In Mumble, choose <b>Server → Connect → Add New</b> and enter:</p>
+			<p id="manual-intro">In Mumble, choose <b>Server → Connect → Add New</b> and enter:</p>
 			<dl>
 				<dt>Address</dt><dd><code id="manual-host"></code></dd>
 				<dt>Port</dt><dd><code id="manual-port"></code></dd>
@@ -51,8 +56,8 @@ Mumble source tree or at <https://www.mumble.info/LICENSE>.
 	<section id="builder" hidden>
 		<p class="eyebrow">Mumble voice chat</p>
 		<h1>Create an invite link</h1>
-		<p id="builder-error" class="error" hidden>That link has no usable server address. Create a new one below.</p>
-		<p>People who open the link get the right download and a button that joins your server.</p>
+		<p id="builder-error" class="error" hidden>That invite is invalid or too long. Create a new one below.</p>
+		<p>People who open the link can check the destination and choose how to join.</p>
 		<form id="builder-form">
 			<label>Server address <input id="b-host" required autocomplete="off" placeholder="voice.example.com"></label>
 			<label>Port <input id="b-port" inputmode="numeric" autocomplete="off" placeholder="64738"></label>
@@ -64,7 +69,7 @@ Mumble source tree or at <https://www.mumble.info/LICENSE>.
 				<input id="b-password" autocomplete="off"></label>
 			<p class="hint">A password becomes part of the link. Anyone with the link can join.</p>
 		</form>
-		<p class="error" id="b-error" hidden>Enter a valid server address and port.</p>
+		<p class="error" id="b-error" hidden>Check the address, port, channel and name, or shorten the invite.</p>
 		<div id="b-result" hidden>
 			<input id="b-link" readonly aria-label="Invite link">
 			<button class="button" id="b-copy" type="button">Copy link</button>
