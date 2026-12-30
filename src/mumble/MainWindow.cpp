@@ -4648,11 +4648,13 @@ void MainWindow::screenShare() {
 		const CaptureSource source = dlg.selectedSource();
 		sc->setSource(source);
 		waitForCapture(source.type == CaptureSource::Type::Webcam);
+#	ifdef Q_OS_MACOS
 		if (source.type == CaptureSource::Type::NativePicker) {
 			sc->startCaptureNative();
-		} else {
-			sc->startCapture();
+			return;
 		}
+#	endif
+		sc->startCapture();
 #else
 		Global::get().sc->startCapture();
 		qaScreenShare->setChecked(false);
