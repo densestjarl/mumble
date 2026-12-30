@@ -432,7 +432,7 @@ static int tlsChild(const QStringList &arguments) {
 	return mainWindowChild([&](Global &global, MainWindow &window, int &heartbeats) {
 		auto *manager = global.fileTransferManager;
 		checkpoint("creating disposable identity");
-		if (!manager->identity()->createIdentity(QStringLiteral("owned-integration-passphrase")))
+		if (!manager->identity()->createDeviceIdentity())
 			return 11;
 		if (!writeFixtureFile(shared.filePath(role + ".fingerprint"), manager->identity()->fingerprint()))
 			return 12;

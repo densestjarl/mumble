@@ -158,7 +158,7 @@ private slots:
 	void sendLimitUsesActualChunksAndBusyHasOwnError() {
 		FileTransferManager manager;
 		QVERIFY(setupTrustFixture(manager));
-		QVERIFY(manager.m_identity->createIdentity("owned-send-limit-passphrase"));
+		QVERIFY(manager.m_identity->createDeviceIdentity());
 		manager.m_transportSetup = [](PQFT::FileTransferEngine &engine) {
 			engine.setTransport([](unsigned int, const QByteArray &) {}, {});
 		};
@@ -316,7 +316,7 @@ private slots:
 	void peerErrorCannotFailOutgoingTransfer() {
 		FileTransferManager manager;
 		QVERIFY(setupTrustFixture(manager));
-		QVERIFY(manager.m_identity->createIdentity(QStringLiteral("isolated-error-routing-passphrase")));
+		QVERIFY(manager.m_identity->createDeviceIdentity());
 		manager.m_transportSetup = [](PQFT::FileTransferEngine &engine) {
 			engine.setTransport([](unsigned int, const QByteArray &) {}, {});
 		};
@@ -634,7 +634,7 @@ private slots:
 		m_global->s.bFTRequireVerification = !firstUse;
 		FileTransferManager manager;
 		QVERIFY(setupTrustFixture(manager));
-		QVERIFY(manager.m_identity->createIdentity(QStringLiteral("isolated-sender-passphrase")));
+		QVERIFY(manager.m_identity->createDeviceIdentity());
 		PQFT::FileTransferEngine receiver;
 		PQFT::SigMLDSA65 signature;
 		QByteArray receiverPublic;
@@ -775,7 +775,7 @@ private slots:
 		PQFT::FileTransferEngine sender;
 		FileTransferManager receiver;
 		QVERIFY(setupTrustFixture(receiver));
-		QVERIFY(receiver.m_identity->createIdentity(QStringLiteral("owned-manager-roundtrip-passphrase")));
+		QVERIFY(receiver.m_identity->createDeviceIdentity());
 		QVERIFY(receiver.m_identity->isUnlocked());
 		const QByteArray senderFp = PQFT::identityFingerprint(senderPublic);
 		const QString name        = m_peer->qsName;
