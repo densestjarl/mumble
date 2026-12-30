@@ -77,9 +77,11 @@ The [protocol sources](Proto/README.md) are shared with the server. On Linux, ru
 
 1. Join a channel on a server with the file relay. Tap the locked document in the server, chat or video view, then **Enable for this connection**. Both people need file transfers on. Reconnecting starts with transfers off.
 2. Choose a person and then **Choose file**. A private conversation offers only that person. The original bytes and metadata go to the selected recipient. To add a password, share it with the recipient another way.
-3. Check the name and tap **Send**. With a new contact, compare all twelve groups of the safety number in person or over another trusted connection within one minute. Confirm a match on both devices. You can also display the desktop-compatible QR code. Cancel if anything differs.
+3. Check the name and tap **Send**. With a new contact, compare all twelve groups of the safety number in person or over another trusted connection within one minute. Confirm a match on each device that asks for verification. You can also display the desktop-compatible QR code. Cancel if anything differs.
 4. Tap the locked document again to see requests and progress. The badge counts transfers that need attention. Enter the password when prompted. **Delivered** means that the other device verified the file. A verified download stays private until you choose a folder and save it.
 5. Save downloads before leaving the channel, disconnecting or turning the feature off. An existing file blocks a save. Choose another name or folder to retry. Never open an unexpected attachment.
+
+When sending to a desktop for the first time, open the transfer on your phone. If the desktop asks for verification first, the recipient can choose **Let sender compare**. Compare the numbers, confirm on the desktop, then confirm on the phone when prompted. Otherwise the recipient can right-click your name and choose **Show file safety number** or **Verify file identity**. If an older desktop cannot show a number yet, have the desktop user send the first file instead.
 
 An identity change blocks the transfer. Contact the person independently to confirm the change. Only then use **Review saved verification** and **Reset verification**, and compare numbers on the next transfer. A reset cancels this contact’s open transfers, including unsaved downloads.
 
@@ -109,7 +111,7 @@ A delivery receipt means the app verified the complete file, including the signe
 
 Each transfer belongs to one connection, one private recipient and one continuous stay in a channel. A rename, channel change, departure, loss of support or disconnect invalidates the request. The app allows one outbound transfer, up to four open transfers in total and 256 MiB of incoming files across them. The effective outgoing limit accounts for the relay's per-chunk tags. Small server budgets reduce chunk size and pace uploads at 90 percent of the tighter upload or aggregate budget.
 
-A new contact gets 60 seconds to compare the safety numbers. Both parties can display the number once the handshake finishes. A sender releases its manifest only after verification. Incoming chunks may be staged encrypted while approval is pending. The app withholds metadata, decryption and receipts until both approval and a signed manifest are present. If the file requires a password, the sender can wait up to five minutes for a receipt.
+A new contact gets 60 seconds to compare the safety numbers. If the reply to the signed M2 is still awaiting confirmation after a short delay, the sender displays a read-only comparison. This keeps the original handshake deadline and cannot grant approval. The phone asks for verification only after the handshake finishes. A sender releases its manifest only after verification. Incoming chunks may be staged encrypted while approval is pending. The app withholds metadata, decryption and receipts until both approval and a signed manifest are present. If the file requires a password, the sender can wait up to five minutes for a receipt.
 
 One chunk at a time waits for relay admission. Retries reuse its exact ciphertext. The sender can receive the authenticated delivery receipt before or after the final admission. Both must arrive before it shows Delivered. A cancellation or stalled transfer releases its private staging files.
 
