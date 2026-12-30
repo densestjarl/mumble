@@ -91,6 +91,15 @@ final class SendingHandshake {
 
     var offer: Data { Data([FileRecordType.m1.rawValue]) + m1 }
 
+    /// Only populated after verifying the recipient's M2 signature.
+    /// The session still requires an authenticated M4.
+    var comparisonNumber: FileSafetyNumber? {
+        get throws {
+            guard let pending else { return nil }
+            return try FileSafetyNumber(local: identity.fingerprint, peer: TransferIdentity.fingerprint(of: pending.peer))
+        }
+    }
+
     func answer(_ reply: Data) throws -> Data {
         guard let key else { throw TransferError.invalid }
         self.key = nil

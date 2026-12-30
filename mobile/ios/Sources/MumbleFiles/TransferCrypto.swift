@@ -18,6 +18,8 @@ public enum TransferError: Error, Equatable, Sendable {
     case timedOut
     case rejected
     case storage
+    case alreadyExists
+    case sourceChanged
 }
 
 enum Suite {

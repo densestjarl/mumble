@@ -148,7 +148,7 @@ let package = Package(
         .target(
             name: "MumbleKit",
             dependencies: ["MumbleProto", "MumbleProtocol", "MumbleModel", "MumbleTransport",
-                           "MumbleCrypto", "MumbleAudio", "MumbleClient", "MumbleCredentials"]
+                           "MumbleCrypto", "MumbleAudio", "MumbleClient", "MumbleCredentials", "MumbleFiles"]
         ),
         .testTarget(
             name: "MumbleProtocolTests",
@@ -173,7 +173,7 @@ let package = Package(
         ),
         .testTarget(
             name: "MumbleClientTests",
-            dependencies: ["MumbleClient", "MumbleTransport", "MumbleCrypto", "MumbleProtocol", "MumbleModel", "MumbleProto"]
+            dependencies: ["MumbleClient", "MumbleTransport", "MumbleCrypto", "MumbleProtocol", "MumbleModel", "MumbleProto", "MumbleFiles"]
         ),
         .testTarget(
             name: "MumbleCredentialsTests",
@@ -181,7 +181,7 @@ let package = Package(
         ),
         .testTarget(
             name: "IntegrationTests",
-            dependencies: ["MumbleKit"]
+            dependencies: ["MumbleKit", "MumbleFiles"]
         ),
     ],
     swiftLanguageModes: [.v6]

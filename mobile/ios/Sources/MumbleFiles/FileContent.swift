@@ -15,6 +15,7 @@ struct FileLayout: Equatable, Sendable {
     let size: Int
     let chunkSize: Int
     var count: Int { 1 + (size - 1) / chunkSize }
+    var wireSize: Int { size + 16 * count }
 
     /// Preserve signed names exactly on the wire. Suggest a visible, single
     /// component for exports, including desktop dotfiles and timestamps.
@@ -49,7 +50,7 @@ struct FileLayout: Equatable, Sendable {
 
 /// Recipient-independent fields signed by the sender and bound into every chunk.
 /// The local cap bounds the tree to at most 16,384 leaves.
-struct FileContent: Sendable {
+struct FileContent: Equatable, Sendable {
     let id: Data
     let sender: Data
     let layout: FileLayout
