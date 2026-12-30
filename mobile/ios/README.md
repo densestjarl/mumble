@@ -49,6 +49,8 @@ Open Messages to see your current channel, recent threads and other people on th
 
 A departed recipient or retired connection leaves a read-only thread. Copy or discard its unsent draft, then explicitly open a new thread to send again. History and drafts stay in memory during reconnects and are cleared when leaving the server. A successful text send means the client wrote the message to its transport. Mumble has no text delivery receipt.
 
+**Echo & Noise Reduction** in Settings uses Apple’s voice processing and is on by default. While connected with the microphone available, **Microphone Mode** opens the iOS picker for Voice Isolation. Use it for fans and similar steady noise, which the Standard mode can amplify; people talking nearby can still get through. iOS remembers the choice for the app and does not let the app make it.
+
 ## Channel invites
 
 Open a `mumble://` or `noblechat://` link and check the host, port and full channel path before joining. A link without a channel offers the root channel. You can reuse an existing connection, save a new server and its channel, or explicitly update a saved destination without replacing its credentials. A password from the link is used for this session only. The Share action creates a Mumble link without a username, password, certificate or access tokens.
