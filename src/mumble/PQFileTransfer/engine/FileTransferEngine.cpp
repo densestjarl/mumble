@@ -336,13 +336,14 @@ void FileTransferEngine::processControlForReceive(std::shared_ptr< ReceiveJob > 
 			return;
 		}
 
-		job.manifest	  = manifest;
-		job.haveManifest  = true;
-		job.transferId	  = manifest.transferId;
-		job.fileSize	  = manifest.fileSize;
-		job.fileName      = manifest.fileName;
-		job.passwordMode  = manifest.passwordMode;
-		job.bytesDone	  = 0;
+		job.manifest       = manifest;
+		job.haveManifest   = true;
+		job.transferId     = manifest.transferId;
+		job.transferDigest = manifest.transferDigest();
+		job.fileSize       = manifest.fileSize;
+		job.fileName       = manifest.fileName;
+		job.passwordMode   = manifest.passwordMode;
+		job.bytesDone      = 0;
 		// Re-key under the real transfer id
 		m_receiveJobs.insert(job.transferId, jobPtr);
 		m_receiveJobs.remove(preManifestKey(job.peerSession));
@@ -356,17 +357,15 @@ void FileTransferEngine::processControlForReceive(std::shared_ptr< ReceiveJob > 
 			cleanupReceive(jobPtr);
 			return;
 		}
-		job.tempDir  = job.tempDirectory->path();
-		job.tempFile = job.tempDir + "/content.bin";
-		{
-			QFile temp(job.tempFile);
-			if (!temp.open(QIODevice::ReadWrite | QIODevice::Truncate)
-				|| !temp.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
-				|| !temp.resize(static_cast< qint64 >(manifest.fileSize))) {
-				updateReceiveState(job, FTTransferInfo::State::Failed, tr("storage error"));
-				cleanupReceive(jobPtr);
-				return;
-			}
+		job.tempDir    = job.tempDirectory->path();
+		job.tempFile   = job.tempDir + "/content.bin";
+		job.tempHandle = std::make_unique< QFile >(job.tempFile);
+		if (!job.tempHandle->open(QIODevice::ReadWrite | QIODevice::Truncate)
+			|| !job.tempHandle->setPermissions(QFile::ReadOwner | QFile::WriteOwner)
+			|| !job.tempHandle->resize(static_cast< qint64 >(manifest.fileSize))) {
+			updateReceiveState(job, FTTransferInfo::State::Failed, tr("storage error"));
+			cleanupReceive(jobPtr);
+			return;
 		}
 		job.receivedBits = QByteArray(static_cast< qsizetype >((manifest.chunkCount + 7) / 8), '\0');
 		job.spooledBits  = QByteArray(static_cast< qsizetype >((manifest.chunkCount + 7) / 8), '\0');
@@ -395,7 +394,8 @@ void FileTransferEngine::processControlForReceive(std::shared_ptr< ReceiveJob > 
 			cleanupReceive(jobPtr);
 			return;
 		}
-		job.fileKey = fileKey;
+		job.fileKey          = fileKey;
+		job.chunkNoncePrefix = chunkNoncePrefix(job.fileKey, job.manifest.transferId);
 		updateReceiveState(job, FTTransferInfo::State::Transferring);
 		drainEarlyChunks(jobPtr);
 		return;
@@ -700,17 +700,17 @@ void FileTransferEngine::feedReceiveChunk(std::shared_ptr< ReceiveJob > jobPtr, 
 	}
 
 	QByteArray plaintext;
-	if (!decryptChunk(plaintext, job.fileKey, job.manifest.transferId, job.manifest.transferDigest(), index,
-					  job.manifest.chunkCount, ciphertext)) {
+	if (!decryptChunkWithPrefix(plaintext, job.fileKey, job.chunkNoncePrefix, job.manifest.transferId,
+								job.transferDigest, index, job.manifest.chunkCount, ciphertext)) {
 		updateReceiveState(job, FTTransferInfo::State::Failed, genericDecryptionError());
 		cleanupReceive(jobPtr);
 		return;
 	}
 
 	{
-		QFile file(job.tempFile);
 		const qint64 offset = static_cast< qint64 >(index) * job.manifest.chunkSize;
-		if (!file.open(QIODevice::ReadWrite) || !file.seek(offset) || file.write(plaintext) != plaintext.size()) {
+		if (!job.tempHandle || !job.tempHandle->isOpen() || !job.tempHandle->seek(offset)
+			|| job.tempHandle->write(plaintext) != plaintext.size()) {
 			updateReceiveState(job, FTTransferInfo::State::Failed, tr("storage error"));
 			cleanupReceive(jobPtr);
 			return;
@@ -747,7 +747,19 @@ bool FileTransferEngine::tryCompleteReceive(std::shared_ptr< ReceiveJob > jobPtr
 		return false;
 	}
 
+	if (job.tempHandle) {
+		const bool flushed = job.tempHandle->flush();
+		job.tempHandle->close();
+		job.tempHandle.reset();
+		if (!flushed) {
+			updateReceiveState(job, FTTransferInfo::State::Failed, tr("storage error"));
+			cleanupReceive(jobPtr);
+			return false;
+		}
+	}
+
 	zeroize(job.fileKey);
+	zeroize(job.chunkNoncePrefix);
 	// Verified and waiting for the user to save: the idle timeout governs
 	// stalled transfers, not completed ones - a Ready file must not expire
 	// (and delete its verified temp copy) underneath the user.
@@ -819,8 +831,9 @@ quint64 FileTransferEngine::startSend(const QString &filePath, const QString &mi
 		zeroize(password);
 		return 0;
 	}
-	job->chunkCount = chunkCount;
-	job->fileKey	= randomBytes(KeySize);
+	job->chunkCount       = chunkCount;
+	job->fileKey          = randomBytes(KeySize);
+	job->chunkNoncePrefix = chunkNoncePrefix(job->fileKey, job->transferId);
 
 	// transfer digest over the recipient-independent manifest fields
 	// (must match FTManifest::transferDigest() on the receiver exactly)
@@ -1174,8 +1187,8 @@ void FileTransferEngine::sendNextChunk(SendJob &job) {
 				finishSend(job, false, tr("Read error"));
 				return;
 			}
-			if (!encryptChunk(job.pendingCiphertext, job.fileKey, job.transferId, job.transferDigest,
-							  job.nextChunkIndex, job.chunkCount, chunk)) {
+			if (!encryptChunkWithPrefix(job.pendingCiphertext, job.fileKey, job.chunkNoncePrefix, job.transferId,
+										job.transferDigest, job.nextChunkIndex, job.chunkCount, chunk)) {
 				finishSend(job, false, tr("Encryption error"));
 				return;
 			}
@@ -1371,6 +1384,7 @@ void FileTransferEngine::cleanupSend(SendJob &job) {
 		job.file = nullptr;
 	}
 	zeroize(job.fileKey);
+	zeroize(job.chunkNoncePrefix);
 	zeroize(job.password);
 	m_sendPaceOrder.removeAll(job.transferId);
 	if (m_sendPaceOrder.isEmpty()) {
@@ -1409,6 +1423,10 @@ void FileTransferEngine::cleanupReceive(std::shared_ptr< ReceiveJob > jobPtr, bo
 		m_receiveJobs.remove(preManifestKey(peerSession));
 	}
 
+	if (job.tempHandle) {
+		job.tempHandle->close();
+		job.tempHandle.reset();
+	}
 	if (job.spool) {
 		job.spool->close();
 		delete job.spool;
@@ -1418,6 +1436,7 @@ void FileTransferEngine::cleanupReceive(std::shared_ptr< ReceiveJob > jobPtr, bo
 		job.tempDirectory.reset();
 	}
 	zeroize(job.fileKey);
+	zeroize(job.chunkNoncePrefix);
 	job.idleTimer.reset();
 	job.session_.reset();
 }
@@ -1600,7 +1619,8 @@ void FileTransferEngine::providePassword(const QByteArray &transferId, QByteArra
 			cleanupReceive(jobPtr);
 			return;
 		}
-		job.fileKey = fileKey;
+		job.fileKey          = fileKey;
+		job.chunkNoncePrefix = chunkNoncePrefix(job.fileKey, job.manifest.transferId);
 	}
 
 	job.waitingPassword = false;
