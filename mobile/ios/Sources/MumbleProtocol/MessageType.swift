@@ -33,6 +33,8 @@ public enum MessageType: UInt16, CaseIterable, Sendable, CustomStringConvertible
     case serverConfig = 24
     case suggestConfig = 25
     case pluginDataTransmission = 26
+    case fileTransferControl = 27
+    case fileData = 28
 
     public var description: String {
         switch self {
@@ -63,6 +65,8 @@ public enum MessageType: UInt16, CaseIterable, Sendable, CustomStringConvertible
         case .serverConfig: "ServerConfig"
         case .suggestConfig: "SuggestConfig"
         case .pluginDataTransmission: "PluginDataTransmission"
+        case .fileTransferControl: "FileTransferControl"
+        case .fileData: "FileData"
         }
     }
 }
