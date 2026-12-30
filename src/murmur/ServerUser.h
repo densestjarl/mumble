@@ -151,8 +151,6 @@ public:
 	BandwidthRecord bwrVideo;
 	/// Chat file-transfer traffic, metered separately from voice and video.
 	FileBandwidthRecord bwrFile;
-	/// True when the client announced UserState.file_transfer_capable.
-	bool bFileTransferCapable = false;
 	struct sockaddr_storage saiUdpAddress;
 	struct sockaddr_storage saiTcpLocalAddress;
 

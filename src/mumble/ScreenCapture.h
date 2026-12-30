@@ -102,6 +102,7 @@ private:
 	bool initEncoder(int width, int height, const Mumble::VideoQuality::Profile &profile);
 	void destroyEncoder();
 	void scheduleCaptureAbort();
+	void submitAndDrainFrame();
 	void encodeImage(const QImage &srcImage); ///< Shared encode path used by both capture modes.
 	/// Encode a planar YUV 4:2:0 frame supplied by the V4L2 webcam capture thread.
 	void encodeYuvFrame(int width, int height, const uint8_t *const data[4], const int linesize[4]);

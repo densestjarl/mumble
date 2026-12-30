@@ -179,12 +179,6 @@ public:
 	/// Returns whether the given data looks like a WebM container (EBML magic)
 	static bool isWebM(const QByteArray &rawVideoData);
 
-#ifdef USE_FILE_SHARING
-	/// HTML that embeds a file-transfer card into the log. The card is
-	/// resolved by LogDocument through the lookup installed by MainWindow.
-	static QString fileCardToHtml(const QByteArray &transferId);
-#endif
-
 	/// Extracts the raw image data from a data-URL as it is created by the imageToImg functions above.
 	/// @param url The data-URL to extract the image data from
 	/// @param imageFormat Receives the image format declared in the URL (e.g. "gif")

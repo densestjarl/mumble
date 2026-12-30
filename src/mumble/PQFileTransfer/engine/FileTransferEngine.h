@@ -19,7 +19,6 @@
 #include <QHash>
 #include <QObject>
 #include <QPair>
-#include <QSet>
 #include <QTemporaryDir>
 #include <QTimer>
 
@@ -58,7 +57,6 @@ struct FTTransferInfo {
 	QByteArray peerFingerprint;
 	bool incoming			  = false;
 	QString fileName;
-	QString mimeType;
 	quint64 fileSize		  = 0;
 	quint64 bytesDone		  = 0;
 	bool passwordMode		  = false;
@@ -87,7 +85,6 @@ public:
 		QByteArray pinnedFingerprint;
 		bool available = true;
 	};
-	void setPeerLookup(std::function< PeerSnapshot(unsigned int) > lookup) { m_peerLookup = std::move(lookup); }
 	struct Config {
 		bool authorizeSendPeers   = false;
 		quint64 aggregateSendRate = 0;
@@ -222,7 +219,6 @@ private:
 		FTManifest manifest;
 		bool haveManifest		= false;
 		QString fileName;
-		QString mimeType;
 		quint64 fileSize		= 0;
 		quint64 bytesDone		= 0;
 		quint64 lastProgressBytes = 0;
@@ -311,7 +307,6 @@ private:
 	TargetedChunk m_targetedChunk;
 	bool m_requireRelayAcknowledgement = false;
 	PinLookup m_pinLookup;
-	std::function< PeerSnapshot(unsigned int) > m_peerLookup;
 	quint64 m_nextHandshakeToken = 0;
 	std::function< QString(unsigned int) > m_peerNameLookup;
 	std::unique_ptr< QTimer > m_sendPaceTimer;

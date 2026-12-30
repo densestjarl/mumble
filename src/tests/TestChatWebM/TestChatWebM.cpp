@@ -768,7 +768,7 @@ void TestChatWebM::acceptsWebmFileDrop() {
 	QTemporaryDir dir;
 	QFile file(dir.path() + "/test.webm");
 	QVERIFY(file.open(QIODevice::WriteOnly));
-	file.write(TINY_WEBM.isEmpty() ? UNDECODABLE_WEBM : TINY_WEBM);
+	file.write(TINY_WEBM);
 	file.close();
 
 	QMimeData mimeData;
@@ -1012,7 +1012,7 @@ void TestChatWebM::validationDocumentCreatesNoPlayers() {
 }
 
 void TestChatWebM::posterDoesNotAutoplay() {
-	if (TINY_WEBM.isEmpty() || !ChatVideoDecoder::isSupported()) {
+	if (!ChatVideoDecoder::isSupported()) {
 		QSKIP("WebM test fixture not available");
 	}
 
@@ -1034,7 +1034,7 @@ void TestChatWebM::posterDoesNotAutoplay() {
 }
 
 void TestChatWebM::clickTogglesPlayback() {
-	if (TINY_WEBM_SILENT.isEmpty() || !ChatVideoDecoder::isSupported()) {
+	if (!ChatVideoDecoder::isSupported()) {
 		QSKIP("WebM test fixture not available");
 	}
 
@@ -1074,7 +1074,7 @@ void TestChatWebM::clickTogglesPlayback() {
 }
 
 void TestChatWebM::audioPlaybackAdvancesClockAndResumes() {
-	if (TINY_WEBM.isEmpty() || !ChatVideoDecoder::isSupported()) {
+	if (!ChatVideoDecoder::isSupported()) {
 		QSKIP("WebM test fixture not available");
 	}
 
@@ -1449,7 +1449,7 @@ void TestChatWebM::idleAudioRecoveryPreservesQueuedPcm() {
 #	endif
 
 void TestChatWebM::loopsAfterEnd() {
-	if (TINY_WEBM.isEmpty() || !ChatVideoDecoder::isSupported()) {
+	if (!ChatVideoDecoder::isSupported()) {
 		QSKIP("WebM test fixture not available");
 	}
 
@@ -1484,7 +1484,7 @@ void TestChatWebM::loopsAfterEnd() {
 }
 
 void TestChatWebM::resumeAtClipEndRestartsImmediately() {
-	if (TINY_WEBM.isEmpty() || !ChatVideoDecoder::isSupported()) {
+	if (!ChatVideoDecoder::isSupported()) {
 		QSKIP("WebM test fixture not available");
 	}
 
@@ -1519,7 +1519,7 @@ void TestChatWebM::resumeAtClipEndRestartsImmediately() {
 }
 
 void TestChatWebM::pauseResumeKeepsFrameSchedule() {
-	if (TINY_WEBM.isEmpty() || !ChatVideoDecoder::isSupported()) {
+	if (!ChatVideoDecoder::isSupported()) {
 		QSKIP("WebM test fixture not available");
 	}
 
@@ -1565,7 +1565,7 @@ void TestChatWebM::pauseResumeKeepsFrameSchedule() {
 }
 
 void TestChatWebM::silentVideoPacesOnWallClock() {
-	if (TINY_WEBM_SILENT.isEmpty() || !ChatVideoDecoder::isSupported()) {
+	if (!ChatVideoDecoder::isSupported()) {
 		QSKIP("WebM test fixture not available");
 	}
 
@@ -1605,7 +1605,7 @@ void TestChatWebM::releasesPlayerOnClear() {
 }
 
 void TestChatWebM::retainsPlayerUntilLastReferenceIsRemoved() {
-	if (TINY_WEBM.isEmpty() || !ChatVideoDecoder::isSupported()) {
+	if (!ChatVideoDecoder::isSupported()) {
 		QSKIP("WebM test fixture not available");
 	}
 
@@ -1625,7 +1625,7 @@ void TestChatWebM::retainsPlayerUntilLastReferenceIsRemoved() {
 }
 
 void TestChatWebM::releasesPlayerOnMaximumBlockEviction() {
-	if (TINY_WEBM.isEmpty() || !ChatVideoDecoder::isSupported()) {
+	if (!ChatVideoDecoder::isSupported()) {
 		QSKIP("WebM test fixture not available");
 	}
 
@@ -1656,7 +1656,7 @@ QByteArray distinctWebM(int index) {
 } // namespace
 
 void TestChatWebM::playingCapPausesOldest() {
-	if (TINY_WEBM_SILENT.isEmpty() || !ChatVideoDecoder::isSupported()) {
+	if (!ChatVideoDecoder::isSupported()) {
 		QSKIP("WebM test fixture not available");
 	}
 
@@ -1686,7 +1686,7 @@ void TestChatWebM::playingCapPausesOldest() {
 }
 
 void TestChatWebM::totalCapDestroysOldest() {
-	if (TINY_WEBM_SILENT.isEmpty() || !ChatVideoDecoder::isSupported()) {
+	if (!ChatVideoDecoder::isSupported()) {
 		QSKIP("WebM test fixture not available");
 	}
 
@@ -1706,7 +1706,7 @@ void TestChatWebM::totalCapDestroysOldest() {
 }
 
 void TestChatWebM::evictedVideoIsRecreatedOnToggle() {
-	if (TINY_WEBM_SILENT.isEmpty() || !ChatVideoDecoder::isSupported()) {
+	if (!ChatVideoDecoder::isSupported()) {
 		QSKIP("WebM test fixture not available");
 	}
 
@@ -1744,7 +1744,7 @@ void TestChatWebM::evictedVideoIsRecreatedOnToggle() {
 }
 
 void TestChatWebM::scalesVideoWithChatWindow() {
-	if (TINY_WEBM.isEmpty() || !ChatVideoDecoder::isSupported()) {
+	if (!ChatVideoDecoder::isSupported()) {
 		QSKIP("WebM test fixture not available");
 	}
 
@@ -1766,7 +1766,7 @@ void TestChatWebM::scalesVideoWithChatWindow() {
 }
 
 void TestChatWebM::audioDecodesToPcm() {
-	if (TINY_WEBM.isEmpty() || !ChatVideoDecoder::isSupported()) {
+	if (!ChatVideoDecoder::isSupported()) {
 		QSKIP("WebM test fixture not available");
 	}
 

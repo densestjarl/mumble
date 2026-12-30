@@ -101,8 +101,6 @@ public:
 	/// @return Whether decoding can continue (false once all streams hit EOF)
 	bool step(VideoFrame &videoFrame, AudioChunk &audioChunk);
 
-	/// Duration of the video in milliseconds (0 if unknown)
-	qint64 durationMs() const { return m_durationMs; }
 	/// Whether the audio stream is being decoded
 	bool decodingAudio() const { return m_audio.codecCtx != nullptr; }
 
@@ -156,8 +154,7 @@ private:
 
 	QByteArray m_videoData;
 	bool m_decodeAudio      = false;
-	int m_audioSampleRate   = DEFAULT_AUDIO_SAMPLE_RATE;
-	qint64 m_durationMs     = 0;
+	int m_audioSampleRate    = DEFAULT_AUDIO_SAMPLE_RATE;
 	int m_videoStreamIndex  = -1;
 	int m_audioStreamIndex  = -1;
 	bool m_videoEof         = false;

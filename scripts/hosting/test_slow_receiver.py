@@ -11,115 +11,10 @@ This does not measure native devices, cryptographic file engines, VM density,
 queued cross-thread media callbacks or audio/video fairness under saturation.
 """
 
-import argparse, asyncio, hashlib, json, os, socket, ssl, struct, subprocess, time
+import argparse, asyncio, hashlib, json, os, socket, ssl, subprocess, time
 from pathlib import Path
-from relay_probe import blob, integer, read_varint
-
-
-def values(data):
-    result = {}
-    offset = 0
-    while offset < len(data):
-        tag, offset = read_varint(data, offset)
-        field, wire = tag >> 3, tag & 7
-        if not field:
-            raise ValueError("Invalid protobuf field")
-        if wire == 0:
-            value, offset = read_varint(data, offset)
-        elif wire in (1, 2, 5):
-            if wire == 2:
-                length, offset = read_varint(data, offset)
-            else:
-                length = 8 if wire == 1 else 4
-            if length > len(data) - offset:
-                raise ValueError("Truncated protobuf field")
-            value = data[offset : offset + length]
-            offset += length
-        else:
-            raise ValueError("Unsupported protobuf wire type")
-        result.setdefault(field, []).append(value)
-    return result
-
-
-def one(data, field, default=None):
-    return data.get(field, [default])[-1]
-
-
-class Peer:
-    def __init__(self, args, name, password="", certificate=None):
-        self.args, self.name, self.password, self.certificate = (
-            args,
-            name,
-            password,
-            certificate,
-        )
-        self.channels, self.users = {}, {}
-        self.writer = None
-        self.session = None
-
-    async def send(self, kind, payload):
-        self.writer.write(struct.pack(">HI", kind, len(payload)) + payload)
-        await self.writer.drain()
-
-    async def packet(self):
-        kind, length = struct.unpack(
-            ">HI", await asyncio.wait_for(self.reader.readexactly(6), 10)
-        )
-        if length > 1024 * 1024:
-            raise ValueError("Oversized server message")
-        raw = await asyncio.wait_for(self.reader.readexactly(length), 10)
-        data = values(raw)
-        if kind == 7 and one(data, 1) is not None:
-            self.channels.setdefault(one(data, 1), {}).update(data)
-        elif kind == 9 and one(data, 1) is not None:
-            self.users.setdefault(one(data, 1), {}).update(data)
-        return kind, data
-
-    async def wait(self, kind, predicate=lambda data: True):
-        deadline = time.monotonic() + 10
-        while time.monotonic() < deadline:
-            received, data = await self.packet()
-            if received == kind and predicate(data):
-                return data
-            if received == 4:
-                raise RuntimeError("Server rejected fixture login")
-            if received == 12 and kind != 12:
-                raise RuntimeError("Server refused fixture administration request")
-        raise TimeoutError("Fixture response deadline expired")
-
-    async def connect(self):
-        context = ssl.create_default_context(cafile=str(self.args.ca_file))
-        if self.certificate:
-            context.load_cert_chain(
-                self.args.secrets / (self.certificate + ".crt"),
-                self.args.secrets / (self.certificate + ".key"),
-            )
-        self.reader, self.writer = await asyncio.wait_for(
-            asyncio.open_connection(
-                self.args.host,
-                self.args.port,
-                ssl=context,
-                server_hostname=self.args.server_name,
-            ),
-            10,
-        )
-        await self.send(0, integer(1, 0x10700) + blob(2, b"output-queue-probe"))
-        await self.send(
-            2,
-            blob(1, self.name.encode())
-            + integer(5, 1)
-            + (blob(2, self.password.encode()) if self.password else b""),
-        )
-        self.session = one(await self.wait(5), 1)
-        return self
-
-    async def close(self):
-        if self.writer:
-            self.writer.close()
-            try:
-                await self.writer.wait_closed()
-            except (OSError, ssl.SSLError):
-                pass
+from recovery_fixture import Peer, one
+from relay_probe import blob, integer
 
 
 async def scenario(args, process):
@@ -138,7 +33,7 @@ async def scenario(args, process):
     transfer = bytes.fromhex("a17120d365c0439cb0cec09bb34e34d8")
 
     async def connect(name):
-        peer = Peer(args, name)
+        peer = Peer(args, name, release=b"output-queue-probe")
         peers.append(peer)
         await peer.connect()
         await peer.send(9, integer(25, 1) + integer(26, 1))
@@ -337,7 +232,7 @@ async def main(args):
                 if process.poll() is not None:
                     raise RuntimeError("Private server exited")
                 try:
-                    reader, writer = await asyncio.open_connection(args.host, port)
+                    _, writer = await asyncio.open_connection(args.host, port)
                     writer.close()
                     await writer.wait_closed()
                     break

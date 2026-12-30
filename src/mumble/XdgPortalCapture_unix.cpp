@@ -10,13 +10,11 @@
 #	include "XdgPortalCapture.h"
 
 #	include <QtCore/QObject>
-#	include <QtCore/QPointer>
 #	include <QtCore/QRandomGenerator>
 #	include <QtCore/QString>
 #	include <QtDBus/QDBusConnection>
 #	include <QtDBus/QDBusInterface>
 #	include <QtDBus/QDBusMessage>
-#	include <QtDBus/QDBusMetaType>
 #	include <QtDBus/QDBusPendingCall>
 #	include <QtDBus/QDBusPendingCallWatcher>
 #	include <QtDBus/QDBusPendingReply>
@@ -191,9 +189,29 @@ public:
 
 	~XdgPortalSession() override { cleanup(); }
 
-	void start() { createSession(); }
+	// ---- Phase 1: CreateSession -------------------------------------------
+	void start() {
+		QVariantMap options;
+		options[QStringLiteral("session_handle_token")] = makeToken();
+		options[QStringLiteral("handle_token")]         = makeToken();
+
+		portalCall(QStringLiteral("CreateSession"), { QVariant::fromValue(options) },
+				   SLOT(onCreateSessionResponse(uint, QVariantMap)));
+	}
 
 private:
+	bool checkResponse(uint response, const char *step) {
+		if (response == 0) {
+			return true;
+		}
+		if (response == 1) {
+			m_onCancelled();
+		} else {
+			m_onError(QStringLiteral("%1 failed (response %2)").arg(QLatin1String(step)).arg(response));
+		}
+		return false;
+	}
+
 	// Helper: send a portal call, get the returned request path, then subscribe
 	// to org.freedesktop.portal.Request.Response on that exact path.
 	void portalCall(const QString &method, QList< QVariant > args, const char *responseSlot) {
@@ -217,16 +235,6 @@ private:
 												  QString::fromLatin1(REQUEST_INTERFACE), QStringLiteral("Response"),
 												  this, responseSlot);
 		});
-	}
-
-	// ---- Phase 1: CreateSession -------------------------------------------
-	void createSession() {
-		QVariantMap options;
-		options[QStringLiteral("session_handle_token")] = makeToken();
-		options[QStringLiteral("handle_token")]         = makeToken();
-
-		portalCall(QStringLiteral("CreateSession"), { QVariant::fromValue(options) },
-				   SLOT(onCreateSessionResponse(uint, QVariantMap)));
 	}
 
 	// ---- Phase 2: SelectSources -------------------------------------------
@@ -403,11 +411,7 @@ private:
 
 private slots:
 	void onCreateSessionResponse(uint response, const QVariantMap &results) {
-		if (response != 0) {
-			if (response == 1)
-				m_onCancelled();
-			else
-				m_onError(QStringLiteral("CreateSession failed (response %1)").arg(response));
+		if (!checkResponse(response, "CreateSession")) {
 			return;
 		}
 		m_sessionHandle = results.value(QStringLiteral("session_handle")).toString();
@@ -419,22 +423,14 @@ private slots:
 	}
 
 	void onSelectSourcesResponse(uint response, const QVariantMap & /*results*/) {
-		if (response != 0) {
-			if (response == 1)
-				m_onCancelled();
-			else
-				m_onError(QStringLiteral("SelectSources failed (response %1)").arg(response));
+		if (!checkResponse(response, "SelectSources")) {
 			return;
 		}
 		startSession();
 	}
 
 	void onStartResponse(uint response, const QVariantMap &results) {
-		if (response != 0) {
-			if (response == 1)
-				m_onCancelled();
-			else
-				m_onError(QStringLiteral("Start failed (response %1)").arg(response));
+		if (!checkResponse(response, "Start")) {
 			return;
 		}
 

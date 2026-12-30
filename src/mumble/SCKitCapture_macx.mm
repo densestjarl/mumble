@@ -29,7 +29,6 @@ API_AVAILABLE(macos(14.0))
 @property(nonatomic, copy) void (^onCancelled)();
 @property(nonatomic, copy) void (^onError)(NSString *);
 @property(nonatomic, copy) void (^onFrame)(QImage);
-@property(nonatomic, assign) CGSize lastContentSize;
 
 - (void)startStreamWithFilter:(SCContentFilter *)filter;
 
@@ -97,8 +96,7 @@ API_AVAILABLE(macos(14.0))
 
 /// Builds an SCStreamConfiguration sized to the given filter's content rect.
 /// Falls back to 1920×1080 for display-level or desktop-independent filters
-/// where contentRect is zero or infinite — the actual window size is discovered
-/// on the first frame via SCStreamFrameInfoContentRect and the config is updated.
+/// where contentRect is zero or infinite.
 - (SCStreamConfiguration *)configForFilter:(SCContentFilter *)filter {
 	CGSize contentSize = filter.contentRect.size;
 	// CGRectInfinite is returned for desktopIndependentWindow filters; treat as unknown.
@@ -175,8 +173,8 @@ API_AVAILABLE(macos(14.0))
 	// kCVPixelFormatType_32BGRA on little-endian (Apple Silicon / Intel macOS)
 	// maps to QImage::Format_ARGB32 (stored as 0xAARRGGBB in memory as BB GG RR AA).
 	QImage frame(basePtr, width, height, stride, QImage::Format_ARGB32);
-	// Deep-copy before unlocking the pixel buffer.
-	QImage copy = frame.copy().convertToFormat(QImage::Format_RGBA8888);
+	// Convert to RGBA8888 (allocating a new buffer) before unlocking the pixel buffer.
+	QImage copy = frame.convertToFormat(QImage::Format_RGBA8888);
 
 	CVPixelBufferUnlockBaseAddress(pixelBuffer, kCVPixelBufferLock_ReadOnly);
 
@@ -208,10 +206,8 @@ API_AVAILABLE(macos(14.0))
 static SCKitDelegate *g_delegate = nil;
 
 // ---------------------------------------------------------------------------
-// C++ interface (sckit_stop declared first so sckit_startWithNativePicker can call it)
+// C++ interface
 // ---------------------------------------------------------------------------
-
-void sckit_stop();
 
 bool sckit_isNativePickerAvailable() {
 	if (@available(macOS 14.0, *)) {

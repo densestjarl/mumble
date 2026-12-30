@@ -30,7 +30,6 @@
 #include <QListWidget>
 #include <QLocale>
 #include <QMessageBox>
-#include <QPainter>
 #include <QPixmap>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -160,7 +159,7 @@ SafetyNumberDialog::SafetyNumberDialog(const QString &peerName, const QString &s
 
 // --- FilePasswordWidget ------------------------------------------------------
 
-FilePasswordWidget::FilePasswordWidget(bool withConfirmation, QWidget *parent) : QWidget(parent) {
+FilePasswordWidget::FilePasswordWidget(QWidget *parent) : QWidget(parent) {
 	auto *layout = new QVBoxLayout(this);
 	layout->setContentsMargins(0, 0, 0, 0);
 
@@ -169,12 +168,10 @@ FilePasswordWidget::FilePasswordWidget(bool withConfirmation, QWidget *parent) :
 	m_password->setPlaceholderText(tr("Password (minimum 8 characters)"));
 	layout->addWidget(m_password);
 
-	if (withConfirmation) {
-		m_confirm = new QLineEdit(this);
-		m_confirm->setEchoMode(QLineEdit::Password);
-		m_confirm->setPlaceholderText(tr("Repeat password"));
-		layout->addWidget(m_confirm);
-	}
+	m_confirm = new QLineEdit(this);
+	m_confirm->setEchoMode(QLineEdit::Password);
+	m_confirm->setPlaceholderText(tr("Repeat password"));
+	layout->addWidget(m_confirm);
 
 	m_show = new QCheckBox(tr("Show password"), this);
 	layout->addWidget(m_show);
@@ -184,14 +181,10 @@ FilePasswordWidget::FilePasswordWidget(bool withConfirmation, QWidget *parent) :
 	layout->addWidget(m_strengthLabel);
 
 	connect(m_password, &QLineEdit::textChanged, this, &FilePasswordWidget::updateStrength);
-	if (m_confirm) {
-		connect(m_confirm, &QLineEdit::textChanged, this, &FilePasswordWidget::updateStrength);
-	}
+	connect(m_confirm, &QLineEdit::textChanged, this, &FilePasswordWidget::updateStrength);
 	connect(m_show, &QCheckBox::toggled, this, [this](bool shown) {
 		m_password->setEchoMode(shown ? QLineEdit::Normal : QLineEdit::Password);
-		if (m_confirm) {
-			m_confirm->setEchoMode(shown ? QLineEdit::Normal : QLineEdit::Password);
-		}
+		m_confirm->setEchoMode(shown ? QLineEdit::Normal : QLineEdit::Password);
 	});
 
 	updateStrength();
@@ -200,7 +193,7 @@ FilePasswordWidget::FilePasswordWidget(bool withConfirmation, QWidget *parent) :
 void FilePasswordWidget::updateStrength() {
 	const QString text = m_password->text();
 	QString hint       = strengthHint(text);
-	if (m_confirm && !text.isEmpty() && m_confirm->text() != text) {
+	if (!text.isEmpty() && m_confirm->text() != text) {
 		hint += tr(" — passwords do not match");
 	}
 	m_strengthLabel->setText(hint);
@@ -215,7 +208,7 @@ bool FilePasswordWidget::isValid() const {
 	if (m_password->text().size() < PQFT::MinPasswordLength) {
 		return false;
 	}
-	if (m_confirm && m_confirm->text() != m_password->text()) {
+	if (m_confirm->text() != m_password->text()) {
 		return false;
 	}
 	return true;
@@ -281,7 +274,7 @@ FileSendDialog::FileSendDialog(const QStringList &fileNames, quint64 totalSize, 
 											 : tr("new, saved on first transfer");
 				break;
 		}
-		item->setText(trust.isEmpty() ? recipient.name : tr("%1 — %2").arg(recipient.name, trust));
+		item->setText(tr("%1 — %2").arg(recipient.name, trust));
 		item->setData(Qt::UserRole, recipient.session);
 		item->setData(Qt::UserRole + 1, recipient.trustState);
 		if (recipient.trustState == static_cast< int >(PQFT::TrustState::Changed)
@@ -308,7 +301,7 @@ FileSendDialog::FileSendDialog(const QStringList &fileNames, quint64 totalSize, 
 		tr("Adds a second layer of encryption. Recipients need the password to open the file — share it separately."));
 	layout->addWidget(m_encrypt);
 
-	m_passwordWidget = new FilePasswordWidget(true, this);
+	m_passwordWidget = new FilePasswordWidget(this);
 	m_passwordWidget->setVisible(false);
 	layout->addWidget(m_passwordWidget);
 	connect(m_encrypt, &QCheckBox::toggled, this, [this](bool checked) {
@@ -457,7 +450,7 @@ FileIdentityPassphraseDialog::FileIdentityPassphraseDialog(QWidget *parent) : QD
 									  "each time you connect to a server. If you forget it, you can start over with "
 									  "a new key."),
 								   this));
-	m_passwordWidget = new FilePasswordWidget(true, this);
+	m_passwordWidget = new FilePasswordWidget(this);
 	layout->addWidget(m_passwordWidget);
 
 	auto *buttons   = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);

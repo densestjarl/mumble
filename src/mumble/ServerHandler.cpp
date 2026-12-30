@@ -12,10 +12,6 @@
 
 #include "ServerHandler.h"
 
-#ifdef USE_FILE_SHARING
-#	include "PQFileTransfer/engine/FileTransferManager.h"
-#endif
-
 #include "AudioInput.h"
 #include "AudioOutput.h"
 #include "Cert.h"
@@ -968,18 +964,6 @@ bool ServerHandler::queueFileData(const QList< unsigned int > &targets, const QB
 	if (!queued)
 		m_fileQueuedBytes.fetch_sub(charge);
 	return queued;
-}
-
-void ServerHandler::sendFileData(const QByteArray &transferId, quint64 chunkIndex, std::optional< quint64 > chunkCount,
-								 const QByteArray &data) {
-	MumbleProto::FileData msg;
-	msg.set_transfer_id(transferId.constData(), static_cast< size_t >(transferId.size()));
-	msg.set_chunk_index(chunkIndex);
-	if (chunkCount) {
-		msg.set_chunk_count(*chunkCount);
-	}
-	msg.set_data(data.constData(), static_cast< size_t >(data.size()));
-	sendMessage(msg);
 }
 
 void ServerHandler::disconnect() {

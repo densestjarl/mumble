@@ -30,7 +30,6 @@ static constexpr int CAM_FPS    = 30;
 struct V4L2Capture::Impl {
 	std::thread worker;
 	std::atomic< bool > stopRequested{ false };
-	std::atomic< bool > interruptAbort{ false };
 };
 
 namespace {
@@ -62,7 +61,6 @@ void V4L2Capture::start(const QString &devicePath, StartedCallback onStarted, Er
 	m_impl                = new Impl;
 	m_running             = true;
 	m_impl->stopRequested = false;
-	m_impl->interruptAbort = false;
 
 	m_impl->worker = std::thread([this, devicePath, onStarted, onError, onYuvFrame]() {
 		run(devicePath, std::move(onStarted), std::move(onError), std::move(onYuvFrame));
@@ -73,8 +71,7 @@ void V4L2Capture::start(const QString &devicePath, StartedCallback onStarted, Er
 void V4L2Capture::stop() {
 	if (!m_impl)
 		return;
-	m_impl->stopRequested = true;
-	m_impl->interruptAbort = true; // unblock any pending FFmpeg call
+	m_impl->stopRequested = true; // also unblocks any pending FFmpeg call via interruptCb
 	if (m_impl->worker.joinable())
 		m_impl->worker.join();
 	m_running = false;
@@ -101,14 +98,13 @@ void V4L2Capture::run(const QString &devicePath, StartedCallback onStarted, Erro
 		return;
 	}
 
-	fmtCtx = avformat_alloc_context();
-	fmtCtx->interrupt_callback.callback = interruptCb;
-	fmtCtx->interrupt_callback.opaque   = &m_impl->interruptAbort;
-
 	// First attempt: negotiate our preferred format. Second attempt (on failure): let the
 	// driver pick whatever it supports.
 	const QByteArray dev = devicePath.toUtf8();
 	for (int attempt = 0; attempt < 2; ++attempt) {
+		fmtCtx                              = avformat_alloc_context();
+		fmtCtx->interrupt_callback.callback = interruptCb;
+		fmtCtx->interrupt_callback.opaque   = &m_impl->stopRequested;
 		AVDictionary *opts = nullptr;
 		if (attempt == 0) {
 			av_dict_set(&opts, "framerate", QByteArray::number(CAM_FPS).constData(), 0);
@@ -122,10 +118,6 @@ void V4L2Capture::run(const QString &devicePath, StartedCallback onStarted, Erro
 			break;
 		if (stopped())
 			return;
-		fmtCtx = nullptr; // avformat_open_input frees the context on failure
-		fmtCtx = avformat_alloc_context();
-		fmtCtx->interrupt_callback.callback = interruptCb;
-		fmtCtx->interrupt_callback.opaque   = &m_impl->interruptAbort;
 		if (attempt == 1) {
 			if (onError)
 				onError(QStringLiteral("Could not open camera %1: %2").arg(devicePath, errString(ret)));

@@ -220,8 +220,6 @@ public:
 	bool queueFileTransferControl(unsigned int target, const QByteArray &payload, int expectedConnectionID);
 	bool queueFileData(const QList< unsigned int > &targets, const QByteArray &transferId, quint64 index, quint64 total,
 					   const QByteArray &data, int expectedConnectionID);
-	void sendFileData(const QByteArray &transferId, quint64 chunkIndex, std::optional< quint64 > chunkCount,
-					  const QByteArray &data);
 	void setUserComment(unsigned int uiSession, const QString &comment);
 	void setUserTexture(unsigned int uiSession, const QByteArray &qba);
 	void setTokens(const QStringList &tokens);

@@ -85,10 +85,6 @@ bool shutdownRequested() {
 	return QThread::currentThread()->isInterruptionRequested();
 }
 
-QByteArray blobForEarlyChunk(quint64 index, const QByteArray &ciphertext) {
-	return uint64be(index) + ciphertext;
-}
-
 bool earlyChunkSplit(const QByteArray &blob, quint64 &index, QByteArray &ciphertext) {
 	if (blob.size() < 8)
 		return false;
@@ -103,13 +99,7 @@ bool earlyChunkSplit(const QByteArray &blob, quint64 &index, QByteArray &ciphert
 // Spool record: "u32be payload length" || "u64be index" || ciphertext. The
 // length prefix makes the on-disk stream parseable.
 QByteArray spoolRecord(quint64 index, const QByteArray &ciphertext) {
-	const quint32 payloadLength = static_cast< quint32 >(8 + ciphertext.size());
-	QByteArray record(4, Qt::Uninitialized);
-	record[0] = static_cast< char >((payloadLength >> 24) & 0xff);
-	record[1] = static_cast< char >((payloadLength >> 16) & 0xff);
-	record[2] = static_cast< char >((payloadLength >> 8) & 0xff);
-	record[3] = static_cast< char >(payloadLength & 0xff);
-	return record + blobForEarlyChunk(index, ciphertext);
+	return uint32be(static_cast< quint32 >(8 + ciphertext.size())) + uint64be(index) + ciphertext;
 }
 
 const QByteArray canonicalEmptyMap = QByteArray::fromHex("a0");
@@ -350,8 +340,7 @@ void FileTransferEngine::processControlForReceive(std::shared_ptr< ReceiveJob > 
 		job.haveManifest  = true;
 		job.transferId	  = manifest.transferId;
 		job.fileSize	  = manifest.fileSize;
-		job.fileName	  = manifest.fileName;
-		job.mimeType	  = manifest.mimeType;
+		job.fileName      = manifest.fileName;
 		job.passwordMode  = manifest.passwordMode;
 		job.bytesDone	  = 0;
 		// Re-key under the real transfer id
@@ -499,9 +488,8 @@ void FileTransferEngine::handleIncomingM1(unsigned int actorSession, const QByte
 		return; // malformed: ignore
 	}
 	const QByteArray peerFp = identityFingerprint(peerPk);
-	const PeerSnapshot snapshot = observedPeer ? *observedPeer
-								  : m_peerLookup
-									  ? m_peerLookup(actorSession)
+	const PeerSnapshot snapshot = observedPeer
+									  ? *observedPeer
 									  : PeerSnapshot{ m_peerNameLookup ? m_peerNameLookup(actorSession) : QString(),
 													  m_pinLookup ? m_pinLookup(actorSession) : QByteArray(), true };
 	if (!snapshot.available)
@@ -907,8 +895,7 @@ quint64 FileTransferEngine::startSend(const QString &filePath, const QString &mi
 	info.sendContext  = job->sendContext;
 	info.peerSession  = job->peers.first().session;
 	info.incoming	  = false;
-	info.fileName	  = job->fileName;
-	info.mimeType	  = job->mimeType;
+	info.fileName     = job->fileName;
 	info.fileSize	  = job->fileSize;
 	info.passwordMode = job->passwordMode;
 	info.state		  = FTTransferInfo::State::Handshaking;
@@ -1242,42 +1229,40 @@ void FileTransferEngine::sendNextChunk(SendJob &job) {
 void FileTransferEngine::completeSendUpload(SendJob &job) {
 	if (job.stallTimer)
 		job.stallTimer->stop();
-	if (job.nextChunkIndex >= job.chunkCount) {
-		QList< QPair< unsigned int, QByteArray > > completions;
-		for (const SendPeer &peer : job.peers) {
-			if (peer.established && peer.session_) {
-				const QByteArray frame = peer.session_->sealControl(FTFrame::TypeComplete, canonicalEmptyMap);
-				if (!frame.isEmpty())
-					completions.append({ peer.session, frame });
-			}
+	QList< QPair< unsigned int, QByteArray > > completions;
+	for (const SendPeer &peer : job.peers) {
+		if (peer.established && peer.session_) {
+			const QByteArray frame = peer.session_->sealControl(FTFrame::TypeComplete, canonicalEmptyMap);
+			if (!frame.isEmpty())
+				completions.append({ peer.session, frame });
 		}
-		for (const auto &completion : completions) {
-			if (m_transportControl)
-				m_transportControl(completion.first, completion.second);
-			if (job.lastState != FTTransferInfo::State::Transferring)
-				return;
-		}
-		updateSendState(job, FTTransferInfo::State::Verifying);
-		if (job.lastState != FTTransferInfo::State::Verifying)
+	}
+	for (const auto &completion : completions) {
+		if (m_transportControl)
+			m_transportControl(completion.first, completion.second);
+		if (job.lastState != FTTransferInfo::State::Transferring)
 			return;
-		bool allReceived = true;
+	}
+	updateSendState(job, FTTransferInfo::State::Verifying);
+	if (job.lastState != FTTransferInfo::State::Verifying)
+		return;
+	bool allReceived = true;
+	for (const SendPeer &peer : job.peers)
+		allReceived = allReceived && peer.established && !peer.failed && peer.received;
+	if (allReceived) {
+		finishSend(job, true, QString());
+	} else {
+		const QByteArray id = job.transferId;
+		disconnect(job.handshakeTimer.get(), nullptr, this, nullptr);
+		connect(job.handshakeTimer.get(), &QTimer::timeout, this, [this, id]() {
+			const auto waiting = m_sendJobs.value(id);
+			if (waiting)
+				finishSend(*waiting, false, tr("Recipient did not confirm file delivery"));
+		});
+		bool waitingPassword = false;
 		for (const SendPeer &peer : job.peers)
-			allReceived = allReceived && peer.established && !peer.failed && peer.received;
-		if (allReceived) {
-			finishSend(job, true, QString());
-		} else {
-			const QByteArray id = job.transferId;
-			disconnect(job.handshakeTimer.get(), nullptr, this, nullptr);
-			connect(job.handshakeTimer.get(), &QTimer::timeout, this, [this, id]() {
-				const auto waiting = m_sendJobs.value(id);
-				if (waiting)
-					finishSend(*waiting, false, tr("Recipient did not confirm file delivery"));
-			});
-			bool waitingPassword = false;
-			for (const SendPeer &peer : job.peers)
-				waitingPassword = waitingPassword || peer.waitingPassword;
-			job.handshakeTimer->start(waitingPassword ? 300000 : m_config.receiveIdleTimeoutMSecs);
-		}
+			waitingPassword = waitingPassword || peer.waitingPassword;
+		job.handshakeTimer->start(waitingPassword ? 300000 : m_config.receiveIdleTimeoutMSecs);
 	}
 }
 
@@ -1706,8 +1691,7 @@ void FileTransferEngine::updateSendState(SendJob &job, FTTransferInfo::State sta
 	info.sendContext  = job.sendContext;
 	info.peerSession  = job.peers.isEmpty() ? 0 : job.peers.first().session;
 	info.incoming	  = false;
-	info.fileName	  = job.fileName;
-	info.mimeType	  = job.mimeType;
+	info.fileName     = job.fileName;
 	info.fileSize	  = job.fileSize;
 	info.bytesDone	  = job.bytesDone;
 	info.passwordMode = job.passwordMode;
@@ -1726,13 +1710,12 @@ void FileTransferEngine::updateReceiveState(ReceiveJob &job, FTTransferInfo::Sta
 	job.lastState = state;
 
 	FTTransferInfo info;
-	info.transferId   = job.transferId.isEmpty() ? job.manifest.transferId : job.transferId;
+	info.transferId      = job.transferId;
 	info.peerSession  = job.peerSession;
 	info.peerName        = job.peerName;
 	info.peerFingerprint = job.session_ ? job.session_->peerFingerprint() : QByteArray();
 	info.incoming	  = true;
-	info.fileName	  = job.fileName;
-	info.mimeType	  = job.mimeType;
+	info.fileName        = job.fileName;
 	info.fileSize	  = job.fileSize;
 	info.bytesDone	  = job.bytesDone;
 	info.passwordMode = job.passwordMode;

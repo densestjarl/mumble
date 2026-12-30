@@ -134,7 +134,7 @@ static constexpr int AVF_FPS = 30;
 	const uchar *base      = static_cast< const uchar * >(CVPixelBufferGetBaseAddress(pixelBuffer));
 
 	QImage wrapped(base, width, height, bytesPerLine, QImage::Format_ARGB32);
-	QImage frame = wrapped.copy().convertToFormat(QImage::Format_RGBA8888);
+	QImage frame = wrapped.convertToFormat(QImage::Format_RGBA8888);
 	CVPixelBufferUnlockBaseAddress(pixelBuffer, kCVPixelBufferLock_ReadOnly);
 
 	dispatch_async(dispatch_get_main_queue(), ^{
