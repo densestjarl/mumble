@@ -1306,7 +1306,7 @@ static void impl_Server_setBans(const ::MumbleServer::AMD_Server_setBansPtr cb, 
 	VERIFY_DB_NOT_IN_READONLY;
 	NEED_SERVER;
 	{
-		std::vector<::Ban > next;
+		std::vector< ::Ban > next;
 		next.reserve(bans.size());
 		for (const ::MumbleServer::Ban &mb : bans) {
 			::Ban ban;
