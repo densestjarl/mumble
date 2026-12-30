@@ -95,14 +95,37 @@ jobs:
           submodules: 'recursive'
           fetch-depth: 1
 
+    # Homebrew no longer publishes Intel bottles. Even installing ccache
+    # can build LLVM from source and exhaust the six-hour job limit.
+    - name: Install prebuilt tools for Intel macOS
+      if: startsWith(matrix.os, 'macos') && matrix.arch == 'x86_64'
+      id: intel-tools
+      uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
+      with:
+        micromamba-version: '2.10.0-1'
+        environment-name: mumble-ci
+        init-shell: none
+        create-args: >-
+          --override-channels -c conda-forge
+          bash=5 ccache=4 coreutils aria2 tar xz
+          pkg-config ffmpeg=8=gpl_* postgresql=17
 
-      # The Bash version installed on macOS is ancient. We need a newer version
+    - name: Use Intel tools in subsequent steps
+      if: steps.intel-tools.outcome == 'success'
+      env:
+        TOOLS: ${{ steps.intel-tools.outputs.environment-path }}
+      run: |
+        test -x "$TOOLS/bin/ccache"
+        echo "$TOOLS/bin" >> "$GITHUB_PATH"
+        echo "MUMBLE_MACOS_TOOLS=$TOOLS" >> "$GITHUB_ENV"
+
+    # The system Bash on macOS is too old for our scripts.
     - name: Install Bash
-      if: startswith(matrix.os, 'macos')
+      if: startsWith(matrix.os, 'macos') && matrix.arch == 'arm64'
       run: brew install bash
 
     - name: Set environment variables
-      run: $GITHUB_WORKSPACE/.github/workflows/set_environment_variables.sh "${{ matrix.os }}" "${{ matrix.type }}" "${{ matrix.arch }}" "${{ matrix.compiler }}" "${{ github.workspace }}"
+      run: ./.github/workflows/set_environment_variables.sh "${{ matrix.os }}" "${{ matrix.type }}" "${{ matrix.arch }}" "${{ matrix.compiler }}" "${{ github.workspace }}"
       shell: bash
 
     - uses: actions/cache/restore@v5
@@ -112,6 +135,7 @@ jobs:
 
     - uses: hendrikmuhs/ccache-action@v1.2.24
       with:
+        install: ${{ steps.intel-tools.outcome == 'success' && 'no' || 'detect' }}
         key: ${{ github.base_ref || github.ref_name }}_${{ matrix.os }}_${{ matrix.type }}.${{ matrix.compiler }}.${{ matrix.arch }}
         max-size: ${{ startsWith(matrix.os, 'windows') && (github.event_name == 'pull_request' && '1G' || '2G') || '500M' }}
         # Limit PR snapshots to Windows CI to reduce repository cache eviction.
