@@ -2661,12 +2661,212 @@
         }
       }
     },
+    "Clear channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanal entfernen"
+          }
+        }
+      }
+    },
+    "Share invite" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einladung teilen"
+          }
+        }
+      }
+    },
+    "Channel invite" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanaleinladung"
+          }
+        }
+      }
+    },
+    "Check the server address" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveradresse überprüfen"
+          }
+        }
+      }
+    },
+    "Use saved sign-in" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeicherte Zugangsdaten verwenden"
+          }
+        }
+      }
+    },
+    "Save server and channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server und Kanal speichern"
+          }
+        }
+      }
+    },
+    "Joining will disconnect you from the current server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Beitritt wird die Verbindung zum aktuellen Server getrennt."
+          }
+        }
+      }
+    },
+    "You’ll stay signed in to this server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du bleibst auf diesem Server angemeldet."
+          }
+        }
+      }
+    },
+    "An invite password is used for this session only." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Einladungspasswort wird nur für diese Sitzung verwendet."
+          }
+        }
+      }
+    },
+    "Switch server and join" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server wechseln und beitreten"
+          }
+        }
+      }
+    },
+    "Join" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beitreten"
+          }
+        }
+      }
+    },
+    "Retry" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        }
+      }
+    },
+    "Joining channel…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanal wird betreten …"
+          }
+        }
+      }
+    },
+    "Couldn’t join the invited channel. Your microphone is off." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der eingeladene Kanal konnte nicht betreten werden. Dein Mikrofon ist aus."
+          }
+        }
+      }
+    },
+    "Channel access denied. Your microphone is off." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zutritt zum Kanal verweigert. Dein Mikrofon ist aus."
+          }
+        }
+      }
+    },
+    "Channel not found or ambiguous. Your microphone is off." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanal nicht gefunden oder mehrdeutig. Dein Mikrofon ist aus."
+          }
+        }
+      }
+    },
     "Private message to %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Private Nachricht an %@"
+          }
+        }
+      }
+    },
+    "Microphone off until the channel is confirmed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofon bis zur Kanalbestätigung ausgeschaltet"
+          }
+        }
+      }
+    },
+    "Root channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stammkanal"
+          }
+        }
+      }
+    },
+    "Use invite password for this session" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einladungspasswort für diese Sitzung verwenden"
+          }
+        }
+      }
+    },
+    "Update saved channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeicherten Kanal ändern"
           }
         }
       }

@@ -33,6 +33,9 @@ struct ServerView: View {
                                     Button { infoChannel = ChannelSelection(id: channel.id) } label: {
                                         Label("Description and Info", systemImage: "info.circle")
                                     }
+                                    if let url = model.shareInvite(to: channel) {
+                                        ShareLink(item: url) { Label("Share invite", systemImage: "square.and.arrow.up") }
+                                    }
                                     Button { openChat(.channel(channel.id)) } label: {
                                         Label("Message to Channel", systemImage: "text.bubble")
                                     }
@@ -72,7 +75,10 @@ struct ServerView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if model.connectionState == .connected { TransmitPanel() }
+            if model.connectionState == .connected {
+                if model.pendingChannel != nil { ChannelJoinStatus() }
+                else { TransmitPanel() }
+            }
         }
         .navigationTitle(model.server.rootChannel?.name ?? model.serverName ?? String(localized: "Connecting…"))
         .navigationBarTitleDisplayMode(.inline)
