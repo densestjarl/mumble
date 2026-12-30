@@ -104,6 +104,80 @@ public nonisolated struct MumbleUDP_Audio: Sendable {
 }
 
 ///*
+/// Sent by a client to stream an encoded video frame fragment to other users in the same channel.
+/// The server relays each fragment to all other users in the sender's channel.
+/// Large frames are split into multiple fragments; receivers reassemble them using
+/// frame_number + fragment_index / fragment_count.
+public nonisolated struct MumbleUDP_Video: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The session of the client that sent this fragment.
+  /// When the client sends this to the server the field is ignored; the server always
+  /// overwrites it with the authenticated sender's session before forwarding.
+  public var senderSession: UInt32 = 0
+
+  public var codec: MumbleUDP_Video.Codec = .h264
+
+  /// Width of the complete video frame in pixels.
+  public var width: UInt32 = 0
+
+  /// Height of the complete video frame in pixels.
+  public var height: UInt32 = 0
+
+  /// Monotonically increasing frame counter.
+  public var frameNumber: UInt64 = 0
+
+  /// Zero-based index of this fragment within the current frame.
+  public var fragmentIndex: UInt32 = 0
+
+  /// Total number of fragments that make up the current frame.
+  public var fragmentCount: UInt32 = 0
+
+  /// Encoded video bytes for this fragment (H.264 Annex-B NAL unit stream).
+  public var videoData: Data = Data()
+
+  /// True if this frame is a key frame (IDR). Only meaningful on fragment_index 0.
+  public var isKeyframe: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  /// Codec identifier. Currently only "H264" is defined.
+  public nonisolated enum Codec: SwiftProtobuf.Enum, Swift.CaseIterable {
+    public typealias RawValue = Int
+    case h264 // = 0
+    case UNRECOGNIZED(Int)
+
+    public init() {
+      self = .h264
+    }
+
+    public init?(rawValue: Int) {
+      switch rawValue {
+      case 0: self = .h264
+      default: self = .UNRECOGNIZED(rawValue)
+      }
+    }
+
+    public var rawValue: Int {
+      switch self {
+      case .h264: return 0
+      case .UNRECOGNIZED(let i): return i
+      }
+    }
+
+    // The compiler won't synthesize support with the UNRECOGNIZED case.
+    public static let allCases: [MumbleUDP_Video.Codec] = [
+      .h264,
+    ]
+
+  }
+
+  public init() {}
+}
+
+///*
 /// Ping message for checking UDP connectivity (and roundtrip ping) and potentially obtaining further server
 /// details (e.g. version).
 public nonisolated struct MumbleUDP_Ping: Sendable {
@@ -227,6 +301,80 @@ nonisolated extension MumbleUDP_Audio: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
+}
+
+nonisolated extension MumbleUDP_Video: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".Video"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}sender_session\0\u{1}codec\0\u{1}width\0\u{1}height\0\u{3}frame_number\0\u{3}fragment_index\0\u{3}fragment_count\0\u{3}video_data\0\u{3}is_keyframe\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.senderSession) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.codec) }()
+      case 3: try { try decoder.decodeSingularUInt32Field(value: &self.width) }()
+      case 4: try { try decoder.decodeSingularUInt32Field(value: &self.height) }()
+      case 5: try { try decoder.decodeSingularUInt64Field(value: &self.frameNumber) }()
+      case 6: try { try decoder.decodeSingularUInt32Field(value: &self.fragmentIndex) }()
+      case 7: try { try decoder.decodeSingularUInt32Field(value: &self.fragmentCount) }()
+      case 8: try { try decoder.decodeSingularBytesField(value: &self.videoData) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self.isKeyframe) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.senderSession != 0 {
+      try visitor.visitSingularUInt32Field(value: self.senderSession, fieldNumber: 1)
+    }
+    if self.codec != .h264 {
+      try visitor.visitSingularEnumField(value: self.codec, fieldNumber: 2)
+    }
+    if self.width != 0 {
+      try visitor.visitSingularUInt32Field(value: self.width, fieldNumber: 3)
+    }
+    if self.height != 0 {
+      try visitor.visitSingularUInt32Field(value: self.height, fieldNumber: 4)
+    }
+    if self.frameNumber != 0 {
+      try visitor.visitSingularUInt64Field(value: self.frameNumber, fieldNumber: 5)
+    }
+    if self.fragmentIndex != 0 {
+      try visitor.visitSingularUInt32Field(value: self.fragmentIndex, fieldNumber: 6)
+    }
+    if self.fragmentCount != 0 {
+      try visitor.visitSingularUInt32Field(value: self.fragmentCount, fieldNumber: 7)
+    }
+    if !self.videoData.isEmpty {
+      try visitor.visitSingularBytesField(value: self.videoData, fieldNumber: 8)
+    }
+    if self.isKeyframe != false {
+      try visitor.visitSingularBoolField(value: self.isKeyframe, fieldNumber: 9)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: MumbleUDP_Video, rhs: MumbleUDP_Video) -> Bool {
+    if lhs.senderSession != rhs.senderSession {return false}
+    if lhs.codec != rhs.codec {return false}
+    if lhs.width != rhs.width {return false}
+    if lhs.height != rhs.height {return false}
+    if lhs.frameNumber != rhs.frameNumber {return false}
+    if lhs.fragmentIndex != rhs.fragmentIndex {return false}
+    if lhs.fragmentCount != rhs.fragmentCount {return false}
+    if lhs.videoData != rhs.videoData {return false}
+    if lhs.isKeyframe != rhs.isKeyframe {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension MumbleUDP_Video.Codec: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0H264\0")
 }
 
 nonisolated extension MumbleUDP_Ping: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {

@@ -10,12 +10,39 @@ struct ServerView: View {
     @State private var showSettings = false
     @State private var showChat = false
     @State private var selectedChat: Conversation?
+    @State private var watching: VideoShare?
     @State private var infoChannel: ChannelSelection?
 
     var body: some View {
         List {
             Section {
                 StatusRow()
+            }
+            if let version = model.server.configuration.videoRelayVersion, version >= 1,
+               !model.server.videoShares.isEmpty {
+                Section {
+                    ForEach(model.server.videoShares) { share in
+                        Button { watching = share } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "rectangle.on.rectangle")
+                                Text(verbatim: share.name).lineLimit(2).foregroundStyle(.primary)
+                                Spacer()
+                                Label("Watch", systemImage: "play.fill").font(.subheadline.bold())
+                            }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .disabled(model.videoClient(for: share) == nil)
+                    }
+                } header: {
+                    Text("Live in this channel")
+                } footer: {
+                    if version < 2 {
+                        Text("This server sends video even when you’re not watching. Mobile data charges may apply.")
+                    } else {
+                        Text("Video uses data while you watch. Closing the viewer stops the stream.")
+                    }
+                }
             }
             if let tree = model.server.tree() {
                 Section("Channels") {
@@ -108,6 +135,7 @@ struct ServerView: View {
         }
         .navigationDestination(isPresented: $showChat) { ConversationsView() }
         .navigationDestination(item: $selectedChat) { ChatView(conversation: $0) }
+        .fullScreenCover(item: $watching) { share in ShareViewer(share: share) }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(item: $infoChannel) { selection in ChannelInfoView(channelID: selection.id) }
     }

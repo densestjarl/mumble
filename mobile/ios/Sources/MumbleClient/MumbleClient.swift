@@ -143,6 +143,7 @@ public actor MumbleClient {
     /// the TLS handshake has delivered it.
     public nonisolated var serverCertificate: ServerCertificateChain? { controlTransport.serverCertificate }
 
+    var selectedVideo: SelectedVideo?
     private let control: ControlConnection
     private nonisolated let controlTransport: any ByteStreamTransport
     private let statesContinuation: AsyncStream<ConnectionState>.Continuation
@@ -195,7 +196,8 @@ public actor MumbleClient {
                 password: configuration.password,
                 tokens: configuration.tokens,
                 version: .client(release: configuration.release, os: configuration.os,
-                                 osVersion: configuration.osVersion)
+                                 osVersion: configuration.osVersion),
+                receiveVideo: false
             )
         } catch {
             disconnectCause = DisconnectCause(connectError: error)
@@ -237,6 +239,7 @@ public actor MumbleClient {
         watchdogTask?.cancel()
         for task in tasks { task.cancel() }
         tasks.removeAll()
+        await discardVideoSubscription()
         await session.finish()
         await control.close()
         await voice.close()
@@ -516,7 +519,6 @@ public actor MumbleClient {
         guard ContinuousClock.now - lastReceived > timeout else { return false }
         if case .disconnected = connectionState { return true }
         await connectionEnded(reason: String(localized: "Timeout: no response from the server", bundle: .module), cause: .pingTimeout)
-        await control.close()
         return true
     }
 
@@ -575,6 +577,7 @@ public actor MumbleClient {
                 break
             }
         }
+        if selectedVideo != nil && !events.isEmpty { await checkVideoSubscription() }
     }
 
     private func connectionEnded(reason: String?, cause: DisconnectCause) async {
@@ -583,7 +586,9 @@ public actor MumbleClient {
         watchdogTask?.cancel()
         disconnectCause = cause
         setState(.disconnected(reason: reason))
+        await discardVideoSubscription()
         await session.finish()
+        await control.close()
     }
 }
 
