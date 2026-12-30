@@ -6,10 +6,17 @@ import Testing
 
 @Suite("Desktop chat attachments")
 struct ChatMediaTests {
+    private final class Resources {}
+
     // The synthetic, 16x16 samples are encoded with the Qt implementation
     // of Log::embedDataUrl. No personal images or network fixtures.
     func fixture(_ name: String) throws -> String {
-        let url = try #require(Bundle.module.url(forResource: name, withExtension: "html", subdirectory: "Fixtures"))
+        #if SWIFT_PACKAGE
+        let bundle = Bundle.module
+        #else
+        let bundle = Bundle(for: Resources.self)
+        #endif
+        let url = try #require(bundle.url(forResource: name, withExtension: "html", subdirectory: "Fixtures"))
         return try String(contentsOf: url, encoding: .utf8)
     }
 

@@ -52,6 +52,8 @@ packages:
 targets:
   NobleChat:
     type: application
+    scheme:
+      testTargets: [NobleChatDeviceTests]
     platform: iOS
     deploymentTarget: "17.0"
     sources:
@@ -104,3 +106,30 @@ targets:
         ENABLE_PREVIEWS: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
+  NobleChatDeviceTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: DeviceTests
+      - path: ../Tests/MumbleClientTests/ChannelInviteTests.swift
+      - path: ../Tests/MumbleClientTests/PushToTalkLatchTests.swift
+      - path: ../Tests/MumbleClientTests/TextMessageClientTests.swift
+      - path: ../Tests/MumbleClientTests/VoiceChannelTests.swift
+      - path: ../Tests/MumbleClientTests/VideoTests.swift
+      - path: ../Tests/MumbleClientTests/FileRelayModelTests.swift
+      - path: ../Tests/MumbleFilesTests
+        excludes: [DesktopInteropTests.swift]
+      - path: ../Tests/MumbleModelTests/ChatMediaTests.swift
+      - path: ../Tests/MumbleModelTests/ConversationTests.swift
+      - path: ../Tests/MumbleModelTests/Helpers.swift
+      - path: ../Tests/MumbleModelTests/InviteTests.swift
+      - path: ../Tests/MumbleModelTests/Fixtures
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: NobleChat
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.densestjarl.noblechat.devicetests
+        GENERATE_INFOPLIST_FILE: YES
