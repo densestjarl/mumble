@@ -2704,6 +2704,7 @@ void Server::msgFileTransferControl(ServerUser *uSource, MumbleProto::FileTransf
 	msg.set_actor(uSource->uiSession);
 
 	QSet< unsigned int > selected;
+	QByteArray cache;
 	for (int i = 0; i < msg.target_session_size(); ++i) {
 		const unsigned int session = msg.target_session(i);
 		if (selected.contains(session))
@@ -2718,7 +2719,7 @@ void Server::msgFileTransferControl(ServerUser *uSource, MumbleProto::FileTransf
 			continue;
 		}
 
-		sendMessage(receiver, msg);
+		receiver->sendMessage(msg, Mumble::Protocol::TCPMessageType::FileTransferControl, cache);
 	}
 }
 
@@ -2817,8 +2818,9 @@ void Server::msgFileData(ServerUser *uSource, MumbleProto::FileData &msg) {
 	}
 	msg.set_actor(uSource->uiSession);
 	msg.clear_target_session();
+	QByteArray cache;
 	for (ServerUser *receiver : recipients)
-		sendMessage(receiver, msg);
+		receiver->sendMessage(msg, Mumble::Protocol::TCPMessageType::FileData, cache);
 	MumbleProto::FileData accepted;
 	accepted.set_actor(uSource->uiSession);
 	accepted.set_transfer_id(msg.transfer_id());
