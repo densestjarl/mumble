@@ -589,22 +589,22 @@
         }
       }
     },
-    "Echo Cancellation" : {
+    "Echo & Noise Reduction" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Echounterdrückung"
+            "value" : "Echo- und Geräuschunterdrückung"
           }
         }
       }
     },
-    "Echo cancellation, speaker and recording method take effect on the next connection. Without low latency, a tap with a buffer of about 100 ms is used." : {
+    "Echo & Noise Reduction, speaker and recording method take effect on the next connection. While connected, set Microphone Mode to Voice Isolation to block louder background noise. Without low latency, a tap with a buffer of about 100 ms is used." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Echounterdrückung, Lautsprecher und Aufnahmeart wirken beim nächsten Verbinden. Ohne geringe Latenz wird ein Tap mit etwa 100 ms Puffer verwendet."
+            "value" : "Echo- und Geräuschunterdrückung, Lautsprecher und Aufnahmeart wirken beim nächsten Verbinden. Stelle während der Verbindung den Mikrofonmodus auf Stimmisolation, um lautere Hintergrundgeräusche zu unterdrücken. Ohne geringe Latenz wird ein Tap mit etwa 100 ms Puffer verwendet."
           }
         }
       }
@@ -1092,6 +1092,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mikrofonpegel"
+          }
+        }
+      }
+    },
+    "Microphone Mode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofonmodus"
           }
         }
       }
@@ -1978,6 +1988,16 @@
         }
       }
     },
+    "Standard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        }
+      }
+    },
     "Undeafen" : {
       "localizations" : {
         "de" : {
@@ -2089,6 +2109,16 @@
         }
       }
     },
+    "Voice Isolation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmisolation"
+          }
+        }
+      }
+    },
     "Voice Activation" : {
       "localizations" : {
         "de" : {
@@ -2157,6 +2187,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Warte auf Netz …"
+          }
+        }
+      }
+    },
+    "Wide Spectrum" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breites Spektrum"
           }
         }
       }
