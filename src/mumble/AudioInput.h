@@ -178,6 +178,7 @@ private:
 	std::ofstream outMic, outSpeaker, outProcessed; ///< Files to dump raw pcm data
 
 	SpeexResamplerState *srsMic, *srsEcho;
+	std::vector< float > m_resampledEcho;
 
 	std::unique_ptr< mumble::Protocol::byte[] > m_legacyBuffer;
 	mumble::Protocol::UDPAudioEncoder< mumble::Protocol::Role::Client > m_udpEncoder;

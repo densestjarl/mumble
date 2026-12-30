@@ -27,6 +27,7 @@ extern "C" {
 #endif
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <chrono>
 #include <exception>
@@ -290,9 +291,11 @@ AudioInput::AudioInput()
 
 	bRunning = true;
 
-	connect(this, SIGNAL(doDeaf()), Global::get().mw->qaAudioDeaf, SLOT(trigger()), Qt::QueuedConnection);
-	connect(this, SIGNAL(doMute()), Global::get().mw->qaAudioMute, SLOT(trigger()), Qt::QueuedConnection);
-	connect(this, SIGNAL(doMuteCue()), Global::get().mw, SLOT(on_muteCuePopup_triggered()));
+	if (MainWindow *window = Global::get().mw) {
+		connect(this, SIGNAL(doDeaf()), window->qaAudioDeaf, SLOT(trigger()), Qt::QueuedConnection);
+		connect(this, SIGNAL(doMute()), window->qaAudioMute, SLOT(trigger()), Qt::QueuedConnection);
+		connect(this, SIGNAL(doMuteCue()), window, SLOT(on_muteCuePopup_triggered()));
+	}
 }
 
 AudioInput::~AudioInput() {
@@ -511,6 +514,8 @@ void AudioInput::initializeMixer() {
 		speex_resampler_destroy(srsMic);
 	if (srsEcho)
 		speex_resampler_destroy(srsEcho);
+	srsMic = srsEcho = nullptr;
+	iMicFilled = iEchoFilled = 0;
 	delete[] pfMicInput;
 	delete[] pfEchoInput;
 
@@ -530,9 +535,9 @@ void AudioInput::initializeMixer() {
 		iEchoFrameSize = bEchoMulti ? iFrameSize * iEchoChannels : iFrameSize;
 		pfEchoInput    = new float[iEchoMCLength];
 	} else {
-		srsEcho     = nullptr;
 		pfEchoInput = nullptr;
 	}
+	m_resampledEcho.resize(srsEcho ? iEchoFrameSize : 0);
 
 	uiMicChannelMask = Global::get().s.uiAudioInputChannelMask;
 
@@ -557,6 +562,9 @@ void AudioInput::initializeMixer() {
 }
 
 void AudioInput::addMic(const void *data, unsigned int nsamp) {
+	// A single backend callback can contain many frames. Reuse the same scratch space for each one.
+	std::array< float, iFrameSize > resampled;
+	std::array< short, iFrameSize > pcm;
 	while (nsamp > 0) {
 		// Make sure we don't overrun the frame buffer
 		const unsigned int left = qMin(nsamp, iMicLength - iMicFilled);
@@ -580,18 +588,18 @@ void AudioInput::addMic(const void *data, unsigned int nsamp) {
 			iMicFilled = 0;
 
 			// If needed resample frame
-			float *pfOutput = srsMic ? (float *) alloca(iFrameSize * sizeof(float)) : nullptr;
-			float *ptr      = srsMic ? pfOutput : pfMicInput;
-
+			const float *ptr = pfMicInput;
 			if (srsMic) {
 				spx_uint32_t inlen  = iMicLength;
 				spx_uint32_t outlen = iFrameSize;
-				speex_resampler_process_float(srsMic, 0, pfMicInput, &inlen, pfOutput, &outlen);
+				speex_resampler_process_float(srsMic, 0, pfMicInput, &inlen, resampled.data(), &outlen);
+				std::fill(resampled.begin() + outlen, resampled.end(), 0.0f);
+				ptr = resampled.data();
 			}
 
 			// If echo cancellation is enabled the pointer ends up in the resynchronizer queue
 			// and may need to outlive this function's frame
-			short *psMic = iEchoChannels > 0 ? new short[iFrameSize] : (short *) alloca(iFrameSize * sizeof(short));
+			short *psMic = iEchoChannels > 0 ? new short[iFrameSize] : pcm.data();
 
 			// Convert float to 16bit PCM
 			const float mul = 32768.f;
@@ -647,13 +655,16 @@ void AudioInput::addEcho(const void *data, unsigned int nsamp) {
 			iEchoFilled = 0;
 
 			// Resample if necessary
-			float *pfOutput = srsEcho ? (float *) alloca(iEchoFrameSize * sizeof(float)) : nullptr;
-			float *ptr      = srsEcho ? pfOutput : pfEchoInput;
-
+			const float *ptr = pfEchoInput;
 			if (srsEcho) {
 				spx_uint32_t inlen  = iEchoLength;
 				spx_uint32_t outlen = iFrameSize;
-				speex_resampler_process_interleaved_float(srsEcho, pfEchoInput, &inlen, pfOutput, &outlen);
+				speex_resampler_process_interleaved_float(srsEcho, pfEchoInput, &inlen, m_resampledEcho.data(),
+														  &outlen);
+				// Speex reports frames per channel. Pad a short result so no samples from the last frame leak through.
+				const auto samples = outlen * (bEchoMulti ? iEchoChannels : 1);
+				std::fill(m_resampledEcho.begin() + samples, m_resampledEcho.end(), 0.0f);
+				ptr = m_resampledEcho.data();
 			}
 
 			short *outbuff = new short[iEchoFrameSize];
