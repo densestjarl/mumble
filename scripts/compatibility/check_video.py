@@ -236,6 +236,7 @@ def main():
                         "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost",
                         "-keyout", key, "-out", cert], check=True, stderr=subprocess.DEVNULL)
         context = ssl.create_default_context(cafile=str(cert))
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
 
         def boot(name, aggregate):
             port = free_port()
