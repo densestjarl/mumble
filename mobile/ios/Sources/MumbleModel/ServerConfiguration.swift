@@ -11,6 +11,11 @@ public struct ServerConfiguration: Sendable, Equatable {
     public var imageMessageLength: UInt32?
     public var maxUsers: UInt32?
     public var videoRelayVersion: UInt32?
+    public var fileTransferRelayVersion: UInt32?
+    public var maxFileTransferSize: UInt64?
+    public var fileTransferRate: UInt64?
+    public var fileTransferAggregateRate: UInt64?
+    public var supportsFileTransfers: Bool { (fileTransferRelayVersion ?? 0) >= 1 }
     public var recordingAllowed: Bool?
     public var suggestsPushToTalk: Bool?
     public var suggestsPositionalAudio: Bool?

@@ -61,6 +61,7 @@ final class AppModel {
     // MARK: Chat
 
     var chat = ConversationHistory()
+    private(set) var fileCenter: FileTransferCenter?
     var chatConnectionID: UUID? { client?.connectionID }
 
     func conversation(for target: TextMessageTarget) -> Conversation? {
@@ -538,6 +539,7 @@ final class AppModel {
         let client = MumbleClient.network(host: favorite.host, port: favorite.port, configuration: configuration,
                                           identity: sessionIdentity?.identity, trustPolicy: trust)
         self.client = client
+        fileCenter = FileTransferCenter(client: client)
         client.transmitSettings = AppSettings.transmitSettings
         // Never feed continuous or voice-activated audio into a temporary
         // login channel. Hold capture until the requested move is confirmed.
@@ -965,6 +967,8 @@ final class AppModel {
         for task in tasks { task.cancel() }
         tasks.removeAll()
         self.client = nil
+        fileCenter?.retire()
+        fileCenter = nil
         chat.cancelPending()
         microphone.client = nil
         if latch.releaseAll() { latchExpiryTask?.cancel() }

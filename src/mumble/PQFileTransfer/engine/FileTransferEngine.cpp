@@ -272,21 +272,13 @@ void FileTransferEngine::onControlMessage(unsigned int actorSession, const QByte
 			}
 		}
 		if (awaitingM3) {
-			quint8 frameType = 0;
-			if (FTFrame::decodeHeader(payload, frameType) && frameType == FTFrame::TypeM3
-				&& awaitingM3->session_->processM3(payload)) {
-				const QByteArray m4 = awaitingM3->session_->buildM4();
-				if (!m4.isEmpty() && m_transportControl) {
-					m_transportControl(actorSession, m4);
-				} else {
-					updateReceiveState(*awaitingM3, FTTransferInfo::State::Failed, genericDecryptionError());
-					cleanupReceive(awaitingM3);
-				}
-			} else {
-				updateReceiveState(*awaitingM3, FTTransferInfo::State::Failed, genericDecryptionError());
-				cleanupReceive(awaitingM3);
-			}
+			finishResponder(awaitingM3, payload);
 			return;
+		}
+		if (headerType == FTFrame::TypeM3 && payload.size() <= MaxControlPayload) {
+			auto pending = m_pendingHandshakes.find(actorSession);
+			if (pending != m_pendingHandshakes.end() && pending->comparing && pending->heldM3.isEmpty())
+				pending->heldM3 = payload;
 		}
 		return;   // nothing claims this record: drop it
 	}
@@ -528,12 +520,16 @@ void FileTransferEngine::handleIncomingM1(unsigned int actorSession, const QByte
 		return;
 	}
 
+	// A replacement cannot displace a comparison, even if a pin appeared meanwhile.
+	if (m_pendingHandshakes.contains(actorSession) || m_receiveJobs.contains(preManifestKey(actorSession)))
+		return;
+
 	if (pinned.isEmpty()) {
 		// First contact: park the handshake until the manager decides. It
 		// resumes at once under trust on first use, or after the user verifies
 		// the safety number when verification is required (§5).
 		// One prompt per peer: refuse replacements until its exact request is resolved or expires.
-		if (m_pendingHandshakes.contains(actorSession) || m_pendingHandshakes.size() >= 32)
+		if (m_pendingHandshakes.size() >= 32)
 			return;
 		PendingHandshake pending;
 		pending.peerSession     = actorSession;
@@ -548,8 +544,9 @@ void FileTransferEngine::handleIncomingM1(unsigned int actorSession, const QByte
 		connect(timer, &QTimer::timeout, this, [this, actorSession, timer]() {
 			const auto it = m_pendingHandshakes.find(actorSession);
 			if (it != m_pendingHandshakes.end() && it->timeout == timer) {
-				emit firstContactRetired(actorSession, it->requestToken);
+				const quint64 token = it->requestToken;
 				m_pendingHandshakes.erase(it);
+				emit firstContactRetired(actorSession, token);
 			}
 			timer->deleteLater();
 		});
@@ -574,13 +571,36 @@ void FileTransferEngine::handleIncomingM1(unsigned int actorSession, const QByte
 
 void FileTransferEngine::startResponder(unsigned int actorSession, const QByteArray &m1Frame,
 										const QByteArray &peerFingerprint, const QString &peerName) {
-	if (m_receiveJobs.size() >= 32 || m_receiveJobs.contains(preManifestKey(actorSession))) {
-		return; // already handshaking with this peer
-	}
+	QByteArray m2;
+	auto job = prepareResponder(actorSession, m1Frame, peerFingerprint, peerName, m2);
+	if (job && activateResponder(job))
+		m_transportControl(actorSession, m2);
+}
 
-	auto job			= std::make_shared< ReceiveJob >();
-	job->peerSession  = actorSession;
-	job->peerName       = peerName;
+std::shared_ptr< FileTransferEngine::ReceiveJob >
+	FileTransferEngine::prepareResponder(unsigned int actorSession, const QByteArray &m1Frame,
+										 const QByteArray &peerFingerprint, const QString &peerName, QByteArray &m2) {
+	if (!m_sign || m_receiveJobs.size() >= 32 || m_receiveJobs.contains(preManifestKey(actorSession)))
+		return {};
+
+	auto job         = std::make_shared< ReceiveJob >();
+	job->peerSession = actorSession;
+	job->peerName    = peerName;
+	SessionIdentity identity{ m_identityPk, m_sign };
+	job->session_ = std::make_unique< FileTransferSession >(FileTransferSession::Role::Responder, std::move(identity),
+															peerFingerprint);
+	if (!job->session_->processM1(m1Frame))
+		return {};
+	m2 = job->session_->buildM2();
+	if (m2.isEmpty())
+		return {};
+	return job;
+}
+
+bool FileTransferEngine::activateResponder(const std::shared_ptr< ReceiveJob > &job) {
+	const auto key = preManifestKey(job->peerSession);
+	if (!m_transportControl || m_receiveJobs.size() >= 32 || m_receiveJobs.contains(key))
+		return false;
 	job->idleTimer	= std::make_unique< QTimer >(this);
 	job->idleTimer->setSingleShot(true);
 	// Target THIS job, not "the first job of that peer": several transfers
@@ -595,24 +615,22 @@ void FileTransferEngine::startResponder(unsigned int actorSession, const QByteAr
 		cleanupReceive(idleJob);
 	});
 
-	SessionIdentity identity;
-	identity.publicKey = m_identityPk;
-	identity.sign		= m_sign;
-	job->session_ = std::unique_ptr< FileTransferSession >(
-		new FileTransferSession(FileTransferSession::Role::Responder, std::move(identity), peerFingerprint));
-	if (job->session_->processM1(m1Frame)) {
-		const QByteArray m2 = job->session_->buildM2();
-		if (!m2.isEmpty() && m_transportControl) {
-			m_receiveJobs.insert(preManifestKey(actorSession), job);
-			// An early recipient also waits while another recipient verifies the
-			// sender, followed by the sender's shared authorization window.
-			// The manifest restores normal receive idle limits.
-			job->idleTimer->start(qMax(m_config.receiveIdleTimeoutMSecs, verificationHandshakeTimeout(m_config, 2)));
-			m_transportControl(actorSession, m2);
+	m_receiveJobs.insert(key, job);
+	// Allow time for other recipients to verify and the sender to approve.
+	job->idleTimer->start(qMax(m_config.receiveIdleTimeoutMSecs, verificationHandshakeTimeout(m_config, 2)));
+	return true;
+}
+
+void FileTransferEngine::finishResponder(const std::shared_ptr< ReceiveJob > &job, const QByteArray &m3) {
+	if (job->session_->processM3(m3)) {
+		const QByteArray m4 = job->session_->buildM4();
+		if (!m4.isEmpty() && m_transportControl) {
+			m_transportControl(job->peerSession, m4);
 			return;
 		}
 	}
-	// Handshake refused; drop silently (the initiator will time out)
+	updateReceiveState(*job, FTTransferInfo::State::Failed, genericDecryptionError());
+	cleanupReceive(job);
 }
 
 void FileTransferEngine::onDataMessage(unsigned int actorSession, const QByteArray &transferId, quint64 chunkIndex,
@@ -1676,6 +1694,40 @@ void FileTransferEngine::stopPendingHandshakeTimer(PendingHandshake &pending) {
 	}
 }
 
+QByteArray FileTransferEngine::comparisonFingerprint(unsigned int peerSession, const QString &name) const {
+	const auto receiving = m_receiveJobs.value(preManifestKey(peerSession));
+	if (receiving && receiving->peerName == name && receiving->session_ && receiving->session_->established())
+		return receiving->session_->peerFingerprint();
+
+	// A strict recipient can share the signed M2 while withholding M4.
+	for (const auto &job : m_sendJobs) {
+		if (job->finishing)
+			continue;
+		for (const auto &peer : job->peers) {
+			if (peer.session == peerSession && peer.name == name && !peer.failed && peer.session_
+				&& peer.session_->state() == FileTransferSession::State::AwaitingM4)
+				return peer.session_->peerFingerprint();
+		}
+	}
+	return {};
+}
+
+void FileTransferEngine::beginFirstContactComparison(unsigned int peerSession, quint64 requestToken) {
+	auto it = m_pendingHandshakes.find(peerSession);
+	if (it == m_pendingHandshakes.end() || !requestToken || it->requestToken != requestToken || it->comparing)
+		return;
+	const auto request = it.value();
+	QByteArray m2;
+	auto job = prepareResponder(peerSession, request.m1Frame, request.peerFingerprint, request.peerName, m2);
+	// Signing and transport callbacks can synchronously retire a request.
+	it = m_pendingHandshakes.find(peerSession);
+	if (!job || it == m_pendingHandshakes.end() || it->requestToken != requestToken || it->comparing
+		|| !m_transportControl)
+		return;
+	it->comparing = std::move(job);
+	m_transportControl(peerSession, m2);
+}
+
 void FileTransferEngine::resolveFirstContact(unsigned int peerSession, bool verified, quint64 requestToken) {
 	auto it = m_pendingHandshakes.find(peerSession);
 	if (it == m_pendingHandshakes.end() || (requestToken == 0 || it->requestToken != requestToken)) {
@@ -1685,11 +1737,16 @@ void FileTransferEngine::resolveFirstContact(unsigned int peerSession, bool veri
 	m_pendingHandshakes.erase(it);
 	stopPendingHandshakeTimer(pending);
 
-	if (verified) {
-		// The manager has pinned the fingerprint; run the M1 now
+	if (!verified)
+		return;
+	if (!pending.comparing) {
 		startResponder(peerSession, pending.m1Frame, pending.peerFingerprint, pending.peerName);
+		return;
 	}
-	// Declined: nothing was ever answered — the initiator times out
+	// M2 already went out for comparison. Resume the same session, whether
+	// M3 arrived while the dialog was open or is still on its way.
+	if (activateResponder(pending.comparing) && !pending.heldM3.isEmpty())
+		finishResponder(pending.comparing, pending.heldM3);
 }
 
 // ---------------------------------------------------------------------------

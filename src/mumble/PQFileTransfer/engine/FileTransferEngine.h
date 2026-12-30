@@ -142,6 +142,10 @@ public:
 	/// Otherwise creation is exclusive; failed writes leave the receive retryable.
 	void saveTransferAs(const QByteArray &transferId, const QString &targetPath, bool replaceConfirmed = false);
 	void providePassword(const QByteArray &transferId, QByteArray password);
+	/// An explicit request to share M2 for comparison. Does not authorize the transfer.
+	void beginFirstContactComparison(unsigned int peerSession, quint64 requestToken);
+	/// For a read-only comparison while a new peer is waiting to send the manifest.
+	QByteArray comparisonFingerprint(unsigned int peerSession, const QString &name) const;
 	/// Resume a first-contact handshake the user verified (verified=true) or
 	/// drop it (verified=false).
 	void resolveFirstContact(unsigned int peerSession, bool verified, quint64 requestToken);
@@ -260,6 +264,9 @@ private:
 		unsigned int peerSession = 0;
 		QByteArray peerFingerprint;
 		QByteArray m1Frame;
+		// Outside m_receiveJobs until approved. Hold at most one M3, never file data.
+		std::shared_ptr< ReceiveJob > comparing;
+		QByteArray heldM3;
 		QString peerName;
 		quint64 requestToken = 0;
 		QTimer *timeout = nullptr;   // parented to the engine
@@ -270,6 +277,11 @@ private:
 	/// Handles an already-authenticated control record (routed by
 	/// onControlMessage, which probed the sessions non-destructively).
 	void processControlForReceive(std::shared_ptr< ReceiveJob > jobPtr, quint8 type, const QByteArray &body);
+	std::shared_ptr< ReceiveJob > prepareResponder(unsigned int actorSession, const QByteArray &m1Frame,
+												   const QByteArray &peerFingerprint, const QString &peerName,
+												   QByteArray &m2);
+	bool activateResponder(const std::shared_ptr< ReceiveJob > &job);
+	void finishResponder(const std::shared_ptr< ReceiveJob > &job, const QByteArray &m3);
 	void startResponder(unsigned int actorSession, const QByteArray &m1Frame, const QByteArray &peerFingerprint,
 						const QString &peerName = QString());
 	void handleIncomingM1(unsigned int actorSession, const QByteArray &payload,
