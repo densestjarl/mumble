@@ -6,7 +6,7 @@
 #ifndef MUMBLE_MUMBLE_AVFCAPTURE_H_
 #define MUMBLE_MUMBLE_AVFCAPTURE_H_
 
-#if defined(Q_OS_MAC) && defined(USE_SCREEN_SHARING)
+#if defined(Q_OS_MACOS) && defined(USE_SCREEN_SHARING)
 
 #	include <QtCore/QString>
 #	include <QtGui/QImage>
@@ -20,5 +20,5 @@ void avf_startCamera(const QString &uniqueID, std::function< void() > onStarted,
 /// Stops the active camera capture, including one that is still waiting for permission.
 void avf_stopCamera();
 
-#endif // Q_OS_MAC && USE_SCREEN_SHARING
+#endif // Q_OS_MACOS && USE_SCREEN_SHARING
 #endif // MUMBLE_MUMBLE_AVFCAPTURE_H_

@@ -12,7 +12,7 @@
 #	include "PaddedImage.h"
 #	include <QtCore/QPointer>
 #	include <QtGui/QImage>
-#	ifdef Q_OS_MAC
+#	ifdef Q_OS_MACOS
 #		include "AVFCapture.h"
 #		include "SCKitCapture.h"
 #	elif defined(HAS_WAYLAND_PORTAL)
@@ -91,7 +91,7 @@ void ScreenCapture::startCapture() {
 		m_v4l2->start(m_source.devicePath, std::move(onStarted), std::move(onError), std::move(onFrame));
 		return;
 	}
-#	elif defined(Q_OS_MAC)
+#	elif defined(Q_OS_MACOS)
 	if (m_source.type == CaptureSource::Type::Webcam) {
 		m_frameNumber     = 0;
 		m_lastPreviewEmit = {};
@@ -126,7 +126,7 @@ void ScreenCapture::startCapture() {
 
 void ScreenCapture::stopCapture() {
 #ifdef USE_SCREEN_SHARING
-#	if defined(Q_OS_MAC)
+#	if defined(Q_OS_MACOS)
 	// Always invalidate camera callbacks first; permission or session startup may still be pending.
 	avf_stopCamera();
 #	endif
@@ -146,7 +146,7 @@ void ScreenCapture::stopCapture() {
 	m_capturing = false;
 
 #ifdef USE_SCREEN_SHARING
-#	ifdef Q_OS_MAC
+#	ifdef Q_OS_MACOS
 	sckit_stop();
 #	elif defined(HAS_WAYLAND_PORTAL)
 	xdg_portal_stop();
@@ -176,7 +176,7 @@ void ScreenCapture::setSource(const CaptureSource &source) {
 	destroyEncoder(); // Reset so the encoder reinitialises at the new source's resolution.
 }
 
-#	if defined(Q_OS_MAC) || defined(HAS_WAYLAND_PORTAL)
+#	if defined(Q_OS_MACOS) || defined(HAS_WAYLAND_PORTAL)
 void ScreenCapture::startCaptureNative() {
 	if (m_capturing)
 		return;
@@ -214,13 +214,13 @@ void ScreenCapture::startCaptureNative() {
 		self->encodeImage(frame);
 	};
 
-#		ifdef Q_OS_MAC
+#		ifdef Q_OS_MACOS
 	sckit_startWithNativePicker(std::move(onStarted), std::move(onCancelled), std::move(onError), std::move(onFrame));
 #		else
 	xdg_portal_startCapture(std::move(onStarted), std::move(onCancelled), std::move(onError), std::move(onFrame));
 #		endif
 }
-#	endif // Q_OS_MAC || HAS_WAYLAND_PORTAL
+#	endif // Q_OS_MACOS || HAS_WAYLAND_PORTAL
 
 void ScreenCapture::encodeImage(const QImage &srcImage) {
 	if (srcImage.isNull()) {

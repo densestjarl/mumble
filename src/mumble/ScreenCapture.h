@@ -65,7 +65,7 @@ public:
 	/// Sets the capture source for the non-native picker path. Call before startCapture().
 	void setSource(const CaptureSource &source);
 
-#	if defined(Q_OS_MAC) || defined(HAS_WAYLAND_PORTAL)
+#	if defined(Q_OS_MACOS) || defined(HAS_WAYLAND_PORTAL)
 	/// Shows the platform-native picker and starts capturing asynchronously.
 	/// On macOS 14+: uses SCContentSharingPicker / SCStream.
 	/// On Linux (Wayland): uses xdg-desktop-portal ScreenCast + PipeWire.

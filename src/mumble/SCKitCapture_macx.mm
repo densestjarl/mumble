@@ -4,7 +4,7 @@
 // Mumble source tree or at <https://www.mumble.info/LICENSE>.
 
 // CMake only compiles this file on Apple platforms, so use __APPLE__ (compiler-native)
-// rather than Q_OS_MAC (Qt-defined) which requires a Qt header to be included first.
+// rather than Q_OS_MACOS (Qt-defined) which requires a Qt header to be included first.
 #if defined(__APPLE__) && defined(USE_SCREEN_SHARING)
 
 #	import <Foundation/Foundation.h>
