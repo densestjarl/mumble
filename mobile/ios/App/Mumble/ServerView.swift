@@ -9,13 +9,40 @@ struct ServerView: View {
     @Environment(AppModel.self) private var model
     @State private var showSettings = false
     @State private var showChat = false
-    @State private var chatTarget: TextMessageTarget?
+    @State private var selectedChat: Conversation?
+    @State private var watching: VideoShare?
     @State private var infoChannel: ChannelSelection?
 
     var body: some View {
         List {
             Section {
                 StatusRow()
+            }
+            if let version = model.server.configuration.videoRelayVersion, version >= 1,
+               !model.server.videoShares.isEmpty {
+                Section {
+                    ForEach(model.server.videoShares) { share in
+                        Button { watching = share } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "rectangle.on.rectangle")
+                                Text(verbatim: share.name).lineLimit(2).foregroundStyle(.primary)
+                                Spacer()
+                                Label("Watch", systemImage: "play.fill").font(.subheadline.bold())
+                            }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .disabled(model.videoClient(for: share) == nil)
+                    }
+                } header: {
+                    Text("Live in this channel")
+                } footer: {
+                    if version < 2 {
+                        Text("This server sends video even when you’re not watching. Mobile data charges may apply.")
+                    } else {
+                        Text("Video uses data while you watch. Closing the viewer stops the stream.")
+                    }
+                }
             }
             if let tree = model.server.tree() {
                 Section("Channels") {
@@ -32,6 +59,9 @@ struct ServerView: View {
                                     }
                                     Button { infoChannel = ChannelSelection(id: channel.id) } label: {
                                         Label("Description and Info", systemImage: "info.circle")
+                                    }
+                                    if let url = model.shareInvite(to: channel) {
+                                        ShareLink(item: url) { Label("Share invite", systemImage: "square.and.arrow.up") }
                                     }
                                     Button { openChat(.channel(channel.id)) } label: {
                                         Label("Message to Channel", systemImage: "text.bubble")
@@ -72,20 +102,24 @@ struct ServerView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if model.connectionState == .connected { TransmitPanel() }
+            if model.connectionState == .connected {
+                if model.pendingChannel != nil { ChannelJoinStatus() }
+                else { TransmitPanel() }
+            }
         }
         .navigationTitle(model.server.rootChannel?.name ?? model.serverName ?? String(localized: "Connecting…"))
         .navigationBarTitleDisplayMode(.inline)
+        .encryptedFiles()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button("Disconnect", role: .destructive) { model.disconnect() }
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { openChat(nil) } label: {
+                Button { showChat = true } label: {
                     Image(systemName: "bubble.left.and.bubble.right")
                         .overlay(alignment: .topTrailing) {
-                            if model.unreadCount > 0 {
-                                Text(verbatim: "\(min(model.unreadCount, 99))")
+                            if model.chat.unreadCount > 0 {
+                                Text(verbatim: "\(min(model.chat.unreadCount, 99))")
                                     .font(.caption2.bold())
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 4)
@@ -95,19 +129,20 @@ struct ServerView: View {
                         }
                 }
                 .accessibilityLabel("Messages")
-                .accessibilityValue(model.unreadCount > 0 ? Text("\(model.unreadCount) unread") : Text(verbatim: ""))
+                .accessibilityValue(model.chat.unreadCount > 0 ? Text("\(model.chat.unreadCount) unread") : Text(verbatim: ""))
                 Button { showSettings = true } label: { Image(systemName: "gearshape") }
                     .accessibilityLabel("Settings")
             }
         }
-        .navigationDestination(isPresented: $showChat) { ChatView(target: chatTarget) }
+        .navigationDestination(isPresented: $showChat) { ConversationsView() }
+        .navigationDestination(item: $selectedChat) { ChatView(conversation: $0) }
+        .fullScreenCover(item: $watching) { share in ShareViewer(share: share) }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(item: $infoChannel) { selection in ChannelInfoView(channelID: selection.id) }
     }
 
-    private func openChat(_ target: TextMessageTarget?) {
-        chatTarget = target
-        showChat = true
+    private func openChat(_ target: TextMessageTarget) {
+        selectedChat = model.conversation(for: target)
     }
 
     /// Channel for the info sheet.
@@ -141,9 +176,10 @@ struct ServerView: View {
 /// Connection and voice status.
 private struct StatusRow: View {
     @Environment(AppModel.self) private var model
+    @State private var details = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Label(stateText, systemImage: stateIcon)
                 .font(.headline)
             if let reconnect = model.reconnectStatus {
@@ -159,13 +195,6 @@ private struct StatusRow: View {
                 }
                 .font(.subheadline)
             }
-            if let status = model.voiceStatus {
-                Text(voiceText(status))
-                    .font(.subheadline)
-                Text(packetText(status))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
             let talking = model.server.talkingUsers.map(\.name)
             if !talking.isEmpty {
                 Label(talking.joined(separator: ", "), systemImage: "waveform")
@@ -176,6 +205,22 @@ private struct StatusRow: View {
                 Text("Audio: \(error)")
                     .font(.caption)
                     .foregroundStyle(.red)
+            }
+            if model.voiceStatus != nil || model.certificateFingerprint != nil {
+                DisclosureGroup("Connection details", isExpanded: $details) {
+                    diagnostics
+                }
+                .font(.subheadline)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var diagnostics: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let status = model.voiceStatus {
+                Text(voiceText(status)).font(.subheadline)
+                Text(packetText(status)).font(.caption).foregroundStyle(.secondary)
             }
             if let own = model.server.ownUser {
                 Text(identityText(own))

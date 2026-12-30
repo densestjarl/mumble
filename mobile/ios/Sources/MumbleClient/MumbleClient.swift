@@ -3,6 +3,7 @@
 
 import Foundation
 import MumbleAudio
+import MumbleFiles
 import MumbleModel
 import MumbleProto
 import MumbleProtocol
@@ -54,7 +55,7 @@ public struct ClientConfiguration: Sendable {
 public enum ConnectionState: Sendable, Equatable {
     case idle
     case connecting
-    /// Logged in, the server is sending channels and users.
+    /// Logging in and receiving channels and users.
     case synchronizing
     case connected
     /// Disconnected; `reason` is set on an error or a rejection.
@@ -122,6 +123,7 @@ public enum DisconnectCause: Sendable, Equatable {
 /// client.setTransmitting(true)                   // push-to-talk
 /// ```
 public actor MumbleClient {
+    public nonisolated let connectionID = UUID()
     public let session = ServerSession()
     public let receiver: VoiceReceiver
     public let voice: VoiceChannel
@@ -142,6 +144,13 @@ public actor MumbleClient {
     /// the TLS handshake has delivered it.
     public nonisolated var serverCertificate: ServerCertificateChain? { controlTransport.serverCertificate }
 
+    var selectedVideo: SelectedVideo?
+    /// Outbound sends can start only after the opt-in write succeeds.
+    public var fileTransfers: FileTransfers? { changingFileSupport ? nil : fileRelay?.service }
+    var fileRelay: FileRelayConnection?
+    var fileRelayRevision: UInt64 = 0
+    var advertisedFileSession: UInt32?
+    var changingFileSupport = false
     private let control: ControlConnection
     private nonisolated let controlTransport: any ByteStreamTransport
     private let statesContinuation: AsyncStream<ConnectionState>.Continuation
@@ -180,30 +189,34 @@ public actor MumbleClient {
         guard connectionState == .idle else { throw TransportError.alreadyConnected }
         setState(.connecting)
         do {
-            try await control.start()
-        } catch {
-            disconnectCause = DisconnectCause(connectError: error)
-            setState(.disconnected(reason: String(describing: error)))
-            throw error
-        }
-        startPumps()
-        do {
+            try await control.start { [weak self] message in
+                await self?.handle(message)
+            }
+            if case .disconnected(let reason) = connectionState { throw ClientError.disconnected(reason) }
+            startPumps()
+            // A server can finish login before the transport reports
+            // completion of the Authenticate write.
+            if connectionState == .connecting { setState(.synchronizing) }
             try await control.authenticate(
                 username: configuration.username,
                 password: configuration.password,
                 tokens: configuration.tokens,
                 version: .client(release: configuration.release, os: configuration.os,
-                                 osVersion: configuration.osVersion)
+                                 osVersion: configuration.osVersion),
+                receiveVideo: false
             )
         } catch {
-            disconnectCause = DisconnectCause(connectError: error)
-            setState(.disconnected(reason: String(describing: error)))
-            for task in tasks { task.cancel() }
-            tasks.removeAll()
-            await control.close()
+            // Preserve a concurrent rejection or explicit disconnect.
+            if case .disconnected = connectionState {} else {
+                disconnectCause = DisconnectCause(connectError: error)
+                setState(.disconnected(reason: String(describing: error)))
+            }
+            // An early ServerSync may have started voice, a video
+            // subscription or file transfers before the write failed.
+            await disconnect()
             throw error
         }
-        setState(.synchronizing)
+        if case .disconnected = connectionState { return }
         startPinging()
     }
 
@@ -234,6 +247,9 @@ public actor MumbleClient {
         watchdogTask?.cancel()
         for task in tasks { task.cancel() }
         tasks.removeAll()
+        await discardVideoSubscription()
+        await retireFileTransfers()
+        await session.finish()
         await control.close()
         await voice.close()
         await receiver.finish()
@@ -258,11 +274,47 @@ public actor MumbleClient {
     public func sendTextMessage(_ text: String, to target: TextMessageTarget) async throws -> ChatMessage {
         let state = await session.state
         guard state.isSynchronized else { throw ClientError.notSynchronized }
+        return try await sendText(text, to: target, state: state)
+    }
+
+    public func sendTextMessage(_ request: PendingText) async throws -> ChatMessage {
+        let state = await session.state
+        guard connectionState == .connected, request.conversation.canSend(in: state, connection: connectionID),
+              let target = request.conversation.destination?.target else { throw ClientError.recipientUnavailable }
+        return try await sendText(request.text, to: target, state: state)
+    }
+
+    private func sendText(_ text: String, to target: TextMessageTarget, state: ServerState) async throws -> ChatMessage {
         let html = TextMessageFormatter.html(fromPlainText: text)
         guard !html.isEmpty else { throw ClientError.emptyMessage }
         if let limit = state.configuration.messageLength, limit > 0, html.utf8.count > limit {
             throw ClientError.messageTooLong(limit: Int(limit))
         }
+        return try await writeChat(text: text.trimmingCharacters(in: .whitespacesAndNewlines), html: html,
+                                   to: target, state: state)
+    }
+
+    // Stay in the caller's task while running the encoder off the client actor.
+    private nonisolated func encode(_ media: ChatMedia, for configuration: ServerConfiguration) async throws -> String {
+        try media.html(for: configuration)
+    }
+
+    /// A picker or encoder may finish after a participant has left. The
+    /// original conversation, including its connection and membership, is
+    /// rechecked after encoding and immediately before sending.
+    public func sendMedia(_ media: ChatMedia, in conversation: Conversation) async throws -> ChatMessage {
+        let configuration = await session.state.configuration
+        let html = try await encode(media, for: configuration)
+        let state = await session.state
+        try Task.checkCancellation()
+        guard connectionState == .connected, conversation.canSend(in: state, connection: connectionID),
+              let target = conversation.destination?.target else { throw ClientError.recipientUnavailable }
+        try ChatMedia.validate(htmlBytes: html.utf8.count, for: state.configuration)
+        return try await writeChat(text: "", html: html, media: [media], to: target, state: state)
+    }
+
+    private func writeChat(text: String, html: String, media: [ChatMedia] = [],
+                           to target: TextMessageTarget, state: ServerState) async throws -> ChatMessage {
         var message = MumbleProto_TextMessage()
         switch target {
         case .channel(let id): message.channelID = [id]
@@ -271,8 +323,7 @@ public actor MumbleClient {
         }
         message.message = html
         try await control.send(.textMessage(message))
-        return ChatMessage(own: text.trimmingCharacters(in: .whitespacesAndNewlines), html: html,
-                           target: target, state: state)
+        return ChatMessage(own: text, html: html, target: target, state: state, media: media)
     }
 
     /// Requests a channel description that was too long; it arrives as
@@ -401,10 +452,9 @@ public actor MumbleClient {
         let messages = control.messages
         tasks.append(Task { [weak self] in
             do {
-                for try await message in messages {
-                    guard let self else { return }
-                    await self.handle(message)
-                }
+                // The reader delivers messages directly to handle(_:).
+                // This stream now only reports end of input or an error.
+                for try await _ in messages {}
                 await self?.connectionEnded(reason: nil, cause: .connectionLost(nil))
             } catch {
                 let reason = String(describing: error)
@@ -476,14 +526,17 @@ public actor MumbleClient {
     private func checkPingTimeout(_ timeout: Duration) async -> Bool {
         guard ContinuousClock.now - lastReceived > timeout else { return false }
         if case .disconnected = connectionState { return true }
-        connectionEnded(reason: String(localized: "Timeout: no response from the server", bundle: .module), cause: .pingTimeout)
-        await control.close()
+        await connectionEnded(reason: String(localized: "Timeout: no response from the server", bundle: .module), cause: .pingTimeout)
         return true
     }
 
     private func handle(_ message: ControlMessage) async {
+        if case .disconnected = connectionState { return }
         lastReceived = .now
         switch message {
+        case .fileTransferControl, .fileData:
+            await receiveFileMessage(message)
+            return
         case .udpTunnel(let bytes):
             await voice.handleTunnel(bytes)
             return
@@ -521,29 +574,42 @@ public actor MumbleClient {
                 if let own = await session.state.ownUser {
                     transmitter.setMuted(own.isSelfMuted || own.isMuted || own.isSuppressed)
                 }
+                if case .disconnected = connectionState { return }
                 setState(.connected)
                 await receiver.start()
                 await voice.startUDP()
             case .rejected(let type, let reason):
                 let text = reason ?? type.map { "\($0)" } ?? String(localized: "rejected", bundle: .module)
-                connectionEnded(reason: text, cause: .rejected(type, reason: reason))
+                await connectionEnded(reason: text, cause: .rejected(type, reason: reason))
             case .ownUserRemoved(_, let reason, let banned):
                 let fallback = banned ? String(localized: "banned", bundle: .module)
                     : String(localized: "removed by the server", bundle: .module)
-                connectionEnded(reason: reason ?? fallback,
+                await connectionEnded(reason: reason ?? fallback,
                                 cause: .removed(reason: reason, banned: banned))
             default:
                 break
             }
         }
+        if selectedVideo != nil && !events.isEmpty { await checkVideoSubscription() }
+        if fileRelay != nil || changingFileSupport {
+            switch message {
+            case .serverConfig, .channelRemove, .userState, .userRemove:
+                await refreshFileTransfers()
+            default: break
+            }
+        }
     }
 
-    private func connectionEnded(reason: String?, cause: DisconnectCause) {
+    private func connectionEnded(reason: String?, cause: DisconnectCause) async {
         if case .disconnected = connectionState { return }
         pingTask?.cancel()
         watchdogTask?.cancel()
         disconnectCause = cause
         setState(.disconnected(reason: reason))
+        await discardVideoSubscription()
+        await retireFileTransfers()
+        await session.finish()
+        await control.close()
     }
 }
 
@@ -553,6 +619,7 @@ public enum ClientError: Error, Sendable, Equatable {
     case timeout
     case disconnected(String?)
     case emptyMessage
+    case recipientUnavailable
     /// Message longer than the server allows (bytes).
     case messageTooLong(limit: Int)
 }

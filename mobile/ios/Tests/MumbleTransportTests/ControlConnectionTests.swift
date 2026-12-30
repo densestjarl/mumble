@@ -33,6 +33,31 @@ struct ControlConnectionTests {
         await connection.close()
     }
 
+    @Test(.timeLimit(.minutes(1))) func waitsForTheHandlerBeforeReadingMoreBytes() async throws {
+        let transport = CountingTransport()
+        let connection = ControlConnection(transport: transport)
+        let handled = AsyncStream<UInt32>.makeStream()
+        let gate = AsyncStream<Void>.makeStream()
+        defer { gate.continuation.finish() }
+        try await connection.start { message in
+            guard case .serverSync(let sync) = message else { return }
+            handled.continuation.yield(sync.session)
+            if sync.session == 1 {
+                for await _ in gate.stream {}
+            }
+        }
+        var received = handled.stream.makeAsyncIterator()
+        #expect(await received.next() == 1)
+        #expect(await transport.reads == 1)
+        gate.continuation.finish()
+        #expect(await received.next() == 2)
+        // The direct path must not also accumulate the same decoded
+        // frames on the legacy public stream.
+        for try await _ in connection.messages { Issue.record("Duplicate delivery") }
+        #expect(await transport.reads == 3) // Two reads and EOF
+        await connection.close()
+    }
+
     @Test func incomingBytesBecomeMessages() async throws {
         let transport = InMemoryTransport()
         let connection = ControlConnection(transport: transport)
@@ -123,4 +148,23 @@ struct ControlConnectionTests {
         #expect(state.isSynchronized)
         #expect(state.tree()?.users.map(\.name) == ["DL4STE"])
     }
+}
+
+private actor CountingTransport: ByteStreamTransport {
+    private(set) var reads = 0
+    nonisolated var incoming: AsyncThrowingStream<[UInt8], any Error> {
+        AsyncThrowingStream(unfolding: { try await self.read() })
+    }
+
+    private func read() throws -> [UInt8]? {
+        reads += 1
+        guard reads <= 2 else { return nil }
+        var sync = MumbleProto_ServerSync()
+        sync.session = UInt32(reads)
+        return try ControlMessage.serverSync(sync).encoded()
+    }
+
+    func connect() async throws {}
+    func send(_ bytes: [UInt8]) async throws {}
+    func close() async {}
 }

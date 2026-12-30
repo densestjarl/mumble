@@ -589,22 +589,22 @@
         }
       }
     },
-    "Echo Cancellation" : {
+    "Echo & Noise Reduction" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Echounterdrückung"
+            "value" : "Echo- und Geräuschunterdrückung"
           }
         }
       }
     },
-    "Echo cancellation, speaker and recording method take effect on the next connection. Without low latency, a tap with a buffer of about 100 ms is used." : {
+    "Echo & Noise Reduction, speaker and recording method take effect on the next connection. While connected, set Microphone Mode to Voice Isolation to block louder background noise. Without low latency, a tap with a buffer of about 100 ms is used." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Echounterdrückung, Lautsprecher und Aufnahmeart wirken beim nächsten Verbinden. Ohne geringe Latenz wird ein Tap mit etwa 100 ms Puffer verwendet."
+            "value" : "Echo- und Geräuschunterdrückung, Lautsprecher und Aufnahmeart wirken beim nächsten Verbinden. Stelle während der Verbindung den Mikrofonmodus auf Stimmisolation, um lautere Hintergrundgeräusche zu unterdrücken. Ohne geringe Latenz wird ein Tap mit etwa 100 ms Puffer verwendet."
           }
         }
       }
@@ -1092,6 +1092,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mikrofonpegel"
+          }
+        }
+      }
+    },
+    "Microphone Mode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofonmodus"
           }
         }
       }
@@ -1978,6 +1988,16 @@
         }
       }
     },
+    "Standard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        }
+      }
+    },
     "Undeafen" : {
       "localizations" : {
         "de" : {
@@ -2089,6 +2109,16 @@
         }
       }
     },
+    "Voice Isolation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmisolation"
+          }
+        }
+      }
+    },
     "Voice Activation" : {
       "localizations" : {
         "de" : {
@@ -2157,6 +2187,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Warte auf Netz …"
+          }
+        }
+      }
+    },
+    "Wide Spectrum" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breites Spektrum"
           }
         }
       }
@@ -2487,6 +2527,1596 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Danksagungen konnten nicht geladen werden."
+          }
+        }
+      }
+    },
+    "Server notices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serverhinweise"
+          }
+        }
+      }
+    },
+    "%@ and subchannels" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ und Unterkanäle"
+          }
+        }
+      }
+    },
+    "Voice channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachkanal"
+          }
+        }
+      }
+    },
+    "Recent" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt"
+          }
+        }
+      }
+    },
+    "Start a private conversation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privates Gespräch beginnen"
+          }
+        }
+      }
+    },
+    "Read only" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreibgeschützt"
+          }
+        }
+      }
+    },
+    "Draft" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwurf"
+          }
+        }
+      }
+    },
+    "Private message" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private Nachricht"
+          }
+        }
+      }
+    },
+    "Recipient unavailable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfänger nicht verfügbar"
+          }
+        }
+      }
+    },
+    "Channel unavailable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanal nicht verfügbar"
+          }
+        }
+      }
+    },
+    "This draft has not been sent. Open a new conversation to choose a recipient." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Entwurf wurde nicht gesendet. Öffne ein neues Gespräch, um einen Empfänger auszuwählen."
+          }
+        }
+      }
+    },
+    "Discard draft" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwurf verwerfen"
+          }
+        }
+      }
+    },
+    "Couldn’t send. Your draft is saved here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senden fehlgeschlagen. Dein Entwurf bleibt hier erhalten."
+          }
+        }
+      }
+    },
+    "Connection details" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindungsdetails"
+          }
+        }
+      }
+    },
+    "Receive only" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Empfang"
+          }
+        }
+      }
+    },
+    "Voice activation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachaktivierung"
+          }
+        }
+      }
+    },
+    "Reconnecting…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindung wird wiederhergestellt …"
+          }
+        }
+      }
+    },
+    "Clear channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanal entfernen"
+          }
+        }
+      }
+    },
+    "Share invite" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einladung teilen"
+          }
+        }
+      }
+    },
+    "Channel invite" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanaleinladung"
+          }
+        }
+      }
+    },
+    "Check the server address" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveradresse überprüfen"
+          }
+        }
+      }
+    },
+    "Use saved sign-in" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeicherte Zugangsdaten verwenden"
+          }
+        }
+      }
+    },
+    "Save server and channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server und Kanal speichern"
+          }
+        }
+      }
+    },
+    "Joining will disconnect you from the current server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Beitritt wird die Verbindung zum aktuellen Server getrennt."
+          }
+        }
+      }
+    },
+    "You’ll stay signed in to this server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du bleibst auf diesem Server angemeldet."
+          }
+        }
+      }
+    },
+    "An invite password is used for this session only." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Einladungspasswort wird nur für diese Sitzung verwendet."
+          }
+        }
+      }
+    },
+    "Switch server and join" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server wechseln und beitreten"
+          }
+        }
+      }
+    },
+    "Join" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beitreten"
+          }
+        }
+      }
+    },
+    "Retry" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        }
+      }
+    },
+    "Joining channel…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanal wird betreten …"
+          }
+        }
+      }
+    },
+    "Couldn’t join the invited channel. Your microphone is off." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der eingeladene Kanal konnte nicht betreten werden. Dein Mikrofon ist aus."
+          }
+        }
+      }
+    },
+    "Channel access denied. Your microphone is off." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zutritt zum Kanal verweigert. Dein Mikrofon ist aus."
+          }
+        }
+      }
+    },
+    "Channel not found or ambiguous. Your microphone is off." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanal nicht gefunden oder mehrdeutig. Dein Mikrofon ist aus."
+          }
+        }
+      }
+    },
+    "Private message to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private Nachricht an %@"
+          }
+        }
+      }
+    },
+    "Microphone off until the channel is confirmed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofon bis zur Kanalbestätigung ausgeschaltet"
+          }
+        }
+      }
+    },
+    "Root channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stammkanal"
+          }
+        }
+      }
+    },
+    "Use invite password for this session" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einladungspasswort für diese Sitzung verwenden"
+          }
+        }
+      }
+    },
+    "Update saved channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeicherten Kanal ändern"
+          }
+        }
+      }
+    },
+    "Photo Library" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotomediathek"
+          }
+        }
+      }
+    },
+    "Image, GIF or WebM" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild, GIF oder WebM"
+          }
+        }
+      }
+    },
+    "Inline media disabled by server" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingebettete Medien sind auf diesem Server deaktiviert"
+          }
+        }
+      }
+    },
+    "Attach media" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medien anhängen"
+          }
+        }
+      }
+    },
+    "Can’t attach media" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medien können nicht angehängt werden"
+          }
+        }
+      }
+    },
+    "Open attachment" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anhang öffnen"
+          }
+        }
+      }
+    },
+    "Playback depends on the video codec. You can share the clip to another app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Wiedergabe hängt vom Videocodec ab. Du kannst den Clip mit einer anderen App teilen."
+          }
+        }
+      }
+    },
+    "This conversation is no longer available." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Chat ist nicht mehr verfügbar."
+          }
+        }
+      }
+    },
+    "Visible to the channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für den Kanal sichtbar"
+          }
+        }
+      }
+    },
+    "This file will include its original metadata." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Originalmetadaten bleiben in der Datei erhalten."
+          }
+        }
+      }
+    },
+    "Send attachment" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anhang senden"
+          }
+        }
+      }
+    },
+    "Preview unavailable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschau nicht verfügbar"
+          }
+        }
+      }
+    },
+    "Play" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiedergabe"
+          }
+        }
+      }
+    },
+    "Pause" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen"
+          }
+        }
+      }
+    },
+    "GIF" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GIF"
+          }
+        }
+      }
+    },
+    "Playback depends on the video codec." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Wiedergabe hängt vom Videocodec ab."
+          }
+        }
+      }
+    },
+    "Visible to the channel and its subchannels" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für den Kanal und seine Unterkanäle sichtbar"
+          }
+        }
+      }
+    },
+    "Watch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansehen"
+          }
+        }
+      }
+    },
+    "Live in this channel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live in diesem Kanal"
+          }
+        }
+      }
+    },
+    "This server sends video even when you’re not watching. Mobile data charges may apply." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Server sendet Videos, auch wenn du nicht zusiehst. Es können Kosten für mobile Daten entstehen."
+          }
+        }
+      }
+    },
+    "Video uses data while you watch. Closing the viewer stops the stream." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Während du zusiehst, verbraucht das Video Daten. Wenn du die Ansicht schließt, endet die Übertragung."
+          }
+        }
+      }
+    },
+    "Live video" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Livevideo"
+          }
+        }
+      }
+    },
+    "Pinch to zoom. Double-tap to zoom in or reset." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziehe zwei Finger auseinander, um zu zoomen. Doppeltippen zum Vergrößern oder Zurücksetzen."
+          }
+        }
+      }
+    },
+    "Video unavailable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video nicht verfügbar"
+          }
+        }
+      }
+    },
+    "No playable frames arrived. Video reception has stopped." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine abspielbaren Videobilder empfangen. Der Videoempfang wurde beendet."
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        }
+      }
+    },
+    "Waiting for video…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warten auf das Video …"
+          }
+        }
+      }
+    },
+    "%lld pending" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ausstehend"
+          }
+        }
+      }
+    },
+    "Encrypted files" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschlüsselte Dateien"
+          }
+        }
+      }
+    },
+    "Turn off encrypted files?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschlüsselte Dateien deaktivieren?"
+          }
+        }
+      }
+    },
+    "This server does not support private file transfers." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Server unterstützt keine privaten Dateiübertragungen."
+          }
+        }
+      }
+    },
+    "Encrypted files unavailable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschlüsselte Dateien nicht verfügbar"
+          }
+        }
+      }
+    },
+    "Updating file transfers…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateiübertragungen werden aktualisiert …"
+          }
+        }
+      }
+    },
+    "Transfers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übertragungen"
+          }
+        }
+      }
+    },
+    "Recent transfers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Übertragungen"
+          }
+        }
+      }
+    },
+    "Transfer closed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übertragung geschlossen"
+          }
+        }
+      }
+    },
+    "Stop transfers and discard unsaved files" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übertragungen stoppen und ungesicherte Dateien verwerfen"
+          }
+        }
+      }
+    },
+    "This ends open transfers and removes downloads you haven’t saved." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Damit beendest du laufende Übertragungen und löschst Downloads, die du noch nicht gesichert hast."
+          }
+        }
+      }
+    },
+    "File names and contents are encrypted end to end. The server can see who exchanges data, when and how much." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateinamen und Inhalte sind Ende-zu-Ende-verschlüsselt. Der Server sieht, wer wann wie viele Daten austauscht."
+          }
+        }
+      }
+    },
+    "Compare a safety number with new contacts. This device remembers verified contacts in the Keychain." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergleiche mit neuen Kontakten eine Sicherheitsnummer. Dieses Gerät speichert verifizierte Kontakte im Schlüsselbund."
+          }
+        }
+      }
+    },
+    "Send a file to one person" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Datei an eine Person senden"
+          }
+        }
+      }
+    },
+    "Enable for this connection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese Verbindung aktivieren"
+          }
+        }
+      }
+    },
+    "People in your channel can offer files while this is on. Reconnecting turns it off." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solange diese Funktion aktiv ist, können dir Personen in deinem Kanal Dateien anbieten. Beim erneuten Verbinden wird sie deaktiviert."
+          }
+        }
+      }
+    },
+    "This contact is unavailable for encrypted files." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Kontakt ist für verschlüsselte Dateien nicht verfügbar."
+          }
+        }
+      }
+    },
+    "No one else in this channel has encrypted files on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niemand sonst in diesem Kanal hat verschlüsselte Dateien aktiviert."
+          }
+        }
+      }
+    },
+    "Send privately" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privat senden"
+          }
+        }
+      }
+    },
+    "Both people must stay in the same voice channel. Save downloads before leaving or disconnecting." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihr müsst beide im selben Sprachkanal bleiben. Sichere Downloads, bevor du den Kanal verlässt oder die Verbindung trennst."
+          }
+        }
+      }
+    },
+    "Turn off encrypted files" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschlüsselte Dateien deaktivieren"
+          }
+        }
+      }
+    },
+    "Compare every group with %@ in person or over another trusted connection. Cancel if anything differs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergleiche jede Zahlengruppe mit %@ persönlich oder über eine andere vertrauenswürdige Verbindung. Brich bei Abweichungen ab."
+          }
+        }
+      }
+    },
+    "Show QR code" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR-Code anzeigen"
+          }
+        }
+      }
+    },
+    "Numbers match" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nummern stimmen überein"
+          }
+        }
+      }
+    },
+    "Verify %@?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ verifizieren?"
+          }
+        }
+      }
+    },
+    "QR code unavailable. Compare the numbers above." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR-Code nicht verfügbar. Vergleicht die Zahlen oben."
+          }
+        }
+      }
+    },
+    "Verify and continue" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifizieren und fortfahren"
+          }
+        }
+      }
+    },
+    "Confirm only if you compared the full safety number with this person." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätige nur, wenn du mit dieser Person die vollständige Sicherheitsnummer verglichen hast."
+          }
+        }
+      }
+    },
+    "Saved safety number" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeicherte Sicherheitsnummer"
+          }
+        }
+      }
+    },
+    "Verify contact" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontakt verifizieren"
+          }
+        }
+      }
+    },
+    "%lld s left" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch %lld s"
+          }
+        }
+      }
+    },
+    "If time runs out, start the transfer again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starte die Übertragung bei Zeitüberschreitung erneut."
+          }
+        }
+      }
+    },
+    "File verification failed. Ask the sender to try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateiprüfung fehlgeschlagen. Bitte die andere Person, die Datei erneut zu senden."
+          }
+        }
+      }
+    },
+    "This contact’s identity changed. The transfer was blocked. Check with them another way before resetting verification." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Identität dieses Kontakts hat sich geändert. Die Übertragung wurde blockiert. Frage auf anderem Weg nach, bevor du die Verifizierung zurücksetzt."
+          }
+        }
+      }
+    },
+    "The connection or channel changed, or the contact is no longer available." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verbindung oder der Kanal hat sich geändert oder der Kontakt ist nicht mehr verfügbar."
+          }
+        }
+      }
+    },
+    "This file exceeds the transfer limit." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei überschreitet das Übertragungslimit."
+          }
+        }
+      }
+    },
+    "Choose a visible file name without slashes, colons or control characters." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle einen sichtbaren Dateinamen ohne Schrägstriche, Doppelpunkte oder Steuerzeichen."
+          }
+        }
+      }
+    },
+    "Finish or close another transfer first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beende oder schließe zuerst eine andere Übertragung."
+          }
+        }
+      }
+    },
+    "The transfer timed out. Start a new one to try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zeit für die Übertragung ist abgelaufen. Starte eine neue Übertragung."
+          }
+        }
+      }
+    },
+    "The contact or server declined the transfer." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Kontakt oder Server hat die Übertragung abgelehnt."
+          }
+        }
+      }
+    },
+    "Check that the device is unlocked, the location is accessible and there’s enough free space." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe, ob das Gerät entsperrt ist, der Speicherort zugänglich ist und genügend Speicherplatz frei ist."
+          }
+        }
+      }
+    },
+    "A file with this name already exists. Choose another name or folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Datei mit diesem Namen ist bereits vorhanden. Wähle einen anderen Namen oder Ordner."
+          }
+        }
+      }
+    },
+    "The file changed while it was being prepared. Choose it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei wurde während der Vorbereitung geändert. Wähle sie erneut aus."
+          }
+        }
+      }
+    },
+    "Preparing file…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei wird vorbereitet …"
+          }
+        }
+      }
+    },
+    "Waiting for contact…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warten auf den Kontakt …"
+          }
+        }
+      }
+    },
+    "Compare safety numbers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sicherheitsnummern vergleichen"
+          }
+        }
+      }
+    },
+    "Password needed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwort erforderlich"
+          }
+        }
+      }
+    },
+    "Receiving…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfangen …"
+          }
+        }
+      }
+    },
+    "Sending…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senden …"
+          }
+        }
+      }
+    },
+    "Checking file…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei wird geprüft …"
+          }
+        }
+      }
+    },
+    "Waiting for verified delivery…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warten auf die Empfangsbestätigung …"
+          }
+        }
+      }
+    },
+    "Delivered" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugestellt"
+          }
+        }
+      }
+    },
+    "Ready to save" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereit zum Sichern"
+          }
+        }
+      }
+    },
+    "Saving…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichern …"
+          }
+        }
+      }
+    },
+    "Saved" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesichert"
+          }
+        }
+      }
+    },
+    "Cancelled" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abgebrochen"
+          }
+        }
+      }
+    },
+    "Identity changed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identität geändert"
+          }
+        }
+      }
+    },
+    "Transfer failed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übertragung fehlgeschlagen"
+          }
+        }
+      }
+    },
+    "From %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von %@"
+          }
+        }
+      }
+    },
+    "To %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An %@"
+          }
+        }
+      }
+    },
+    "Password protected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwortgeschützt"
+          }
+        }
+      }
+    },
+    "File transfer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateiübertragung"
+          }
+        }
+      }
+    },
+    "Your contact’s device verified the whole file. The receipt does not indicate whether they saved or opened it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Gerät deines Kontakts hat die gesamte Datei geprüft. Die Bestätigung sagt nichts darüber aus, ob die Datei gesichert oder geöffnet wurde."
+          }
+        }
+      }
+    },
+    "Review saved verification" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeicherte Verifizierung prüfen"
+          }
+        }
+      }
+    },
+    "Dismiss transfer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übertragung ausblenden"
+          }
+        }
+      }
+    },
+    "Discard download" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download verwerfen"
+          }
+        }
+      }
+    },
+    "Discard this download?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Download verwerfen?"
+          }
+        }
+      }
+    },
+    "Cancel transfer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übertragung abbrechen"
+          }
+        }
+      }
+    },
+    "File password" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateipasswort"
+          }
+        }
+      }
+    },
+    "Unlock file" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei entsperren"
+          }
+        }
+      }
+    },
+    "Password did not match. %lld attempts left." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falsches Passwort. Noch %lld Versuche."
+          }
+        }
+      }
+    },
+    "Password did not match. One attempt left." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falsches Passwort. Noch ein Versuch."
+          }
+        }
+      }
+    },
+    "The password must be 8–1,024 UTF-8 bytes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Passwort muss 8–1.024 UTF-8-Bytes lang sein."
+          }
+        }
+      }
+    },
+    "Enter the password shared by the sender. You have five attempts." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib das Passwort ein, das du von der anderen Person erhalten hast. Du hast fünf Versuche."
+          }
+        }
+      }
+    },
+    "Save as" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichern unter"
+          }
+        }
+      }
+    },
+    "Choose folder and save" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner auswählen und sichern"
+          }
+        }
+      }
+    },
+    "Only save files you expect. Existing files are never overwritten." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichere nur Dateien, die du erwartest. Vorhandene Dateien werden nie überschrieben."
+          }
+        }
+      }
+    },
+    "Check contact again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontakt erneut prüfen"
+          }
+        }
+      }
+    },
+    "Maximum size" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximale Größe"
+          }
+        }
+      }
+    },
+    "Choose file" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei auswählen"
+          }
+        }
+      }
+    },
+    "Only this person receives the original file, including its metadata." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur diese Person erhält die Originaldatei einschließlich ihrer Metadaten."
+          }
+        }
+      }
+    },
+    "Add a password" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwort hinzufügen"
+          }
+        }
+      }
+    },
+    "Use 8–1,024 UTF-8 bytes. Share the password another way." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwende 8–1.024 UTF-8-Bytes. Teile das Passwort auf anderem Weg mit."
+          }
+        }
+      }
+    },
+    "Send to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An %@ senden"
+          }
+        }
+      }
+    },
+    "You’ll compare safety numbers before the file is sent." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevor die Datei gesendet wird, vergleicht ihr eure Sicherheitsnummern."
+          }
+        }
+      }
+    },
+    "Reset verification" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifizierung zurücksetzen"
+          }
+        }
+      }
+    },
+    "Reset verification for %@?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifizierung für %@ zurücksetzen?"
+          }
+        }
+      }
+    },
+    "Confirm the identity change with this person another way first. This cancels their transfers and discards their unsaved files. Verify again on the next transfer." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kläre die Identitätsänderung zuerst auf anderem Weg mit dieser Person. Dadurch brichst du ihre Übertragungen ab und verwirfst ihre ungesicherten Dateien. Verifiziere den Kontakt bei der nächsten Übertragung erneut."
+          }
+        }
+      }
+    },
+    "Discarded" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verworfen"
+          }
+        }
+      }
+    },
+    "On desktop, your contact can right-click your name and choose “Show file safety number” or “Verify file identity”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am Computer kann dein Kontakt mit der rechten Maustaste auf deinen Namen klicken und „Show file safety number“ oder „Verify file identity“ wählen."
+          }
+        }
+      }
+    },
+    "If your contact is waiting for a number, ask them to choose “Let sender compare” on desktop. On older versions, ask them to send the first file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn dein Kontakt auf eine Nummer wartet, bitte ihn, am Computer „Let sender compare“ zu wählen. Bei älteren Versionen sollte dein Kontakt die erste Datei senden."
+          }
+        }
+      }
+    },
+    "Compare every group over a trusted connection. If they match, ask your contact to confirm first. Cancel if anything differs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergleicht jede Gruppe über eine vertrauenswürdige Verbindung. Stimmen alle überein, bitte deinen Kontakt, zuerst zu bestätigen. Brich bei Abweichungen ab."
+          }
+        }
+      }
+    },
+    "Waiting for your contact to confirm. No file has been sent." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warten auf Bestätigung durch deinen Kontakt. Es wurde noch keine Datei gesendet."
           }
         }
       }

@@ -21,6 +21,12 @@ public struct ServerState: Sendable, Equatable {
     public private(set) var serverVersion: MumbleVersion?
     public private(set) var configuration = ServerConfiguration()
 
+    // A new membership gets a new generation even when an ID and name are reused.
+    private var nextGeneration: UInt64 = 0
+    package private(set) var localChannelGeneration: UInt64 = 0
+    private(set) var userGenerations: [UInt32: UInt64] = [:]
+    private(set) var channelGenerations: [UInt32: UInt64] = [:]
+
     public init() {}
 
     // MARK: - Queries
@@ -133,13 +139,19 @@ public struct ServerState: Sendable, Equatable {
         case .userRemove(let m): return applyUserRemove(m)
         case .permissionQuery(let m): return applyPermissionQuery(m)
         case .textMessage(let m):
-            return [.textMessage(ReceivedTextMessage(
+            var received = ReceivedTextMessage(
                 actor: m.hasActor ? m.actor : nil,
                 targetSessions: m.session,
                 targetChannels: m.channelID,
                 targetTrees: m.treeID,
                 message: m.message
-            ))]
+            )
+            // Freeze the address before delivering an event to slower UI subscribers.
+            received.senderName = received.actor.flatMap { users[$0]?.name }
+            if let reply = received.replyTarget {
+                received.destination = ChatDestination(reply, in: self)
+            }
+            return [.textMessage(received)]
         case .permissionDenied(let m): return [.permissionDenied(m)]
         default: return []
         }
@@ -177,6 +189,11 @@ public struct ServerState: Sendable, Equatable {
         if m.hasMaxBandwidth { configuration.maxBandwidth = m.maxBandwidth }
         if m.hasWelcomeText { configuration.welcomeText = m.welcomeText }
         if m.hasAllowHtml { configuration.allowHTML = m.allowHtml }
+        if m.hasVideoRelayVersion { configuration.videoRelayVersion = m.videoRelayVersion }
+        if m.hasFileTransferRelayVersion { configuration.fileTransferRelayVersion = m.fileTransferRelayVersion }
+        if m.hasMaxFileTransferSize { configuration.maxFileTransferSize = m.maxFileTransferSize }
+        if m.hasFileTransferRate { configuration.fileTransferRate = m.fileTransferRate }
+        if m.hasFileTransferAggregateRate { configuration.fileTransferAggregateRate = m.fileTransferAggregateRate }
         if m.hasMessageLength { configuration.messageLength = m.messageLength }
         if m.hasImageMessageLength { configuration.imageMessageLength = m.imageMessageLength }
         if m.hasMaxUsers { configuration.maxUsers = m.maxUsers }
@@ -195,6 +212,8 @@ public struct ServerState: Sendable, Equatable {
             // New channels need a parent channel, except the root.
             guard id == Channel.rootID || m.hasParent else { return [] }
             channels[id] = Channel(id: id, parentID: id == Channel.rootID ? nil : m.parent)
+            nextGeneration += 1
+            channelGenerations[id] = nextGeneration
             events.append(.channelAdded(id))
         } else if m.hasParent, id != Channel.rootID, channels[id]?.parentID != m.parent {
             // Move, but do not allow cycles.
@@ -265,11 +284,14 @@ public struct ServerState: Sendable, Equatable {
         let fallback = channel.parentID ?? Channel.rootID
         for user in users.values where user.channelID == id {
             users[user.session]?.channelID = fallback
+            if user.supportsFileTransfers { users[user.session]?.fileMembership = UUID() }
+            if user.session == ownSession { localChannelGeneration += 1 }
             events.append(.userMoved(user.session, from: id, to: fallback, actor: nil))
         }
         for other in channel.links { unlink(id, other) }
         for session in users.keys { users[session]?.listeningChannels.remove(id) }
         channels[id] = nil
+        channelGenerations[id] = nil
         events.append(.channelRemoved(id))
         return events
     }
@@ -340,9 +362,31 @@ public struct ServerState: Sendable, Equatable {
             user.channelID = m.channelID
         }
 
+        if m.hasFileTransferCapable { user.fileTransferCapable = m.fileTransferCapable }
+        if m.hasFileTransferDeliveryReceipts { user.fileTransferDeliveryReceipts = m.fileTransferDeliveryReceipts }
+        if !user.supportsFileTransfers {
+            user.fileMembership = nil
+        } else if user.fileMembership == nil || moved != nil || !user.name.utf8.elementsEqual(before.name.utf8)
+                    || user.userID != before.userID || user.certificateHash != before.certificateHash {
+            user.fileMembership = UUID()
+        }
+
+        if m.hasScreenSharing && m.screenSharing != user.isScreenSharing {
+            user.videoShareID = m.screenSharing ? UUID() : nil
+        }
+        if user.isScreenSharing && (moved != nil || user.name != before.name
+            || user.certificateHash != before.certificateHash || user.userID != before.userID) {
+            user.videoShareID = UUID()
+        }
         users[session] = user
         let isNew = events.contains(.userJoined(session))
+        if isNew || user.name != before.name || user.certificateHash != before.certificateHash || user.userID != before.userID {
+            nextGeneration += 1
+            userGenerations[session] = nextGeneration
+        }
         if let moved, !isNew {
+            // A delayed Watch tap must not survive a move out and back.
+            if session == ownSession { localChannelGeneration += 1 }
             events.append(.userMoved(session, from: moved.from, to: moved.to, actor: actor))
         }
         var withoutMove = user
@@ -356,6 +400,7 @@ public struct ServerState: Sendable, Equatable {
     private mutating func applyUserRemove(_ m: MumbleProto_UserRemove) -> [ServerEvent] {
         let session = m.session
         guard users.removeValue(forKey: session) != nil else { return [] }
+        userGenerations[session] = nil
         let actor = m.hasActor ? m.actor : nil
         let reason = m.hasReason && !m.reason.isEmpty ? m.reason : nil
         let banned = m.hasBan && m.ban

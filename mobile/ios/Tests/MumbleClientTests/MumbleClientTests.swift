@@ -104,6 +104,38 @@ struct MumbleClientTests {
         await client.disconnect()
     }
 
+    @Test(arguments: [true, false]) func loginCanFinishBeforeTheAuthenticateWrite(accepted: Bool) async throws {
+        let transport = DelayedSendTransport()
+        let client = MumbleClient(controlTransport: transport, datagramTransport: nil,
+                                  configuration: .init(username: "DL4STE"))
+        let login = Task { try await client.connect() }
+        defer { transport.release.finish() }
+        var outgoing = transport.raw.outgoing.makeAsyncIterator()
+        _ = await outgoing.next() // Version
+        _ = await outgoing.next() // Authenticate, still waiting for send completion
+        let expected: ConnectionState
+        if accepted {
+            var sync = MumbleProto_ServerSync()
+            sync.session = 1
+            await transport.raw.deliver(try ControlMessage.serverSync(sync).encoded())
+            expected = .connected
+        } else {
+            var reject = MumbleProto_Reject()
+            reject.reason = "Full"
+            await transport.raw.deliver(try ControlMessage.reject(reject).encoded())
+            expected = .disconnected(reason: "Full")
+        }
+        let deadline = ContinuousClock.now + .seconds(2)
+        while await client.connectionState != expected, .now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await client.connectionState == expected)
+        transport.release.finish()
+        try await login.value
+        #expect(await client.connectionState == expected)
+        await client.disconnect()
+    }
+
     @Test func rejectionEndsConnection() async throws {
         let transport = InMemoryTransport()
         let client = MumbleClient(controlTransport: transport, datagramTransport: nil,
@@ -144,6 +176,22 @@ struct MumbleClientTests {
         }
         #expect(await transport.isClosed)
         await client.disconnect()
+    }
+}
+
+private struct DelayedSendTransport: ByteStreamTransport {
+    let raw = InMemoryTransport()
+    private let gate = AsyncStream<Void>.makeStream()
+    var release: AsyncStream<Void>.Continuation { gate.continuation }
+    var incoming: AsyncThrowingStream<[UInt8], any Error> { raw.incoming }
+    func connect() async throws { try await raw.connect() }
+    func close() async { await raw.close() }
+    func send(_ bytes: [UInt8]) async throws {
+        try await raw.send(bytes)
+        var decoder = ControlFrameDecoder()
+        if try decoder.feed(bytes).first?.type == .authenticate {
+            for await _ in gate.stream {}
+        }
     }
 }
 

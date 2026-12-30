@@ -116,6 +116,34 @@ struct LocalServerTests {
         await admin.close()
     }
 
+    @Test func inviteJoinsNestedChannelAfterServerSync() async throws {
+        let server = try LocalMumbleServer()
+        defer { server.stop() }
+        try await server.waitUntilReady()
+        let admin = try await TestClient(port: server.port, username: "SuperUser", password: server.superUserPassword)
+        try await admin.waitUntil { $0.isSynchronized }
+        var parent = Channel.rootID
+        for name in ["Lobby", "Friday Night"] {
+            var channel = MumbleProto_ChannelState()
+            channel.parent = parent
+            channel.name = name
+            try await admin.connection.send(.channelState(channel))
+            try await admin.waitUntil { $0.channels.values.contains { $0.name == name } }
+            parent = try #require(await admin.session.state.channels.values.first { $0.name == name }?.id)
+        }
+        let invite = try MumbleURL(validating: "mumble://127.0.0.1:\(server.port)/Lobby/Friday%20Night/?title=Game%20Night")
+        let transport = OpenSSLProcessTransport(host: invite.address.host, port: invite.address.port)
+        let guest = MumbleClient(controlTransport: transport, datagramTransport: nil,
+                                 configuration: .init(username: "Guest"))
+        try await guest.connect()
+        try await guest.waitUntilSynchronized()
+        let destination = try await guest.joinInvite(path: invite.channelPath)
+        #expect(destination.id == parent)
+        try await admin.waitUntil { $0.users(in: destination.id).contains { $0.name == "Guest" } }
+        await guest.disconnect()
+        await admin.close()
+    }
+
     @Test func wrongSuperUserPasswordIsRejected() async throws {
         let server = try LocalMumbleServer()
         defer { server.stop() }
