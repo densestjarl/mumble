@@ -1,0 +1,16 @@
+Source: fresh git worktree add -b sync/upstream-2026-12-16 ~/.cache/mumble-sync-worktrees/2026-12-16 origin/master; git submodule update --init --recursive.
+Fetch order: git fetch origin master; git fetch https://github.com/mumble-voip/mumble master:refs/remotes/upstream/master --tags.
+Merge: git merge upstream/master --no-commit --no-ff; preserve reviewed fork resolutions documented in conflict-resolutions.md; git commit -m 'MAINT: Merge upstream master db58a0fda'.
+Fork cache reused: ~/.cache/mumble-sync-build/2026-12-09. Its former source path was absent; a temporary ~/.cache/mumble-sync-worktrees/2026-12-09 symlink points at this run's fresh source to preserve CMake's cached source path.
+Fork configure: cmake -S ~/.cache/mumble-sync-worktrees/2026-12-09 -B ~/.cache/mumble-sync-build/2026-12-09 -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=cmake/mumble_dependency_provider.cmake -DBoost_NO_BOOST_CMAKE=ON -DCMAKE_UNITY_BUILD=OFF -Dclient=ON -Dserver=ON -Dtests=ON -Dwarnings-as-errors=ON -Ddatabase-sqlite-tests=ON -Ddatabase-mysql-tests=OFF -Ddatabase-postgresql-tests=OFF -Doverlay-xcompile=OFF -Dlto=OFF -Donline-tests=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+Build: cmake --build ~/.cache/mumble-sync-build/2026-12-09 -j4.
+CTest: QT_QPA_PLATFORM=offscreen ctest --test-dir ~/.cache/mumble-sync-build/2026-12-09 -j2 --output-on-failure --output-junit <evidence>/ctest.xml.
+Official master: fresh detached worktree and recursive submodules at ~/.cache/mumble-upstream-ref/db58a0fda9aab93c04d7db8f3d2f8ef77f2b5226/source. Same Debug non-unity warnings-as-errors build with client/server ON, tests/plugins OFF, ccache and -j2.
+Official stable: latest non-prerelease from gh release view -R mumble-voip/mumble is v1.5.939. Reused cached Debug client/server under ~/.cache/mumble-upstream-ref/dfbac8d3d9c967003e74b4ffc5610f7d45e8f666/build after validating both SHA256 hashes against previous manifest. No rebuild required for unchanged SHA.
+Protocol: /usr/bin/python3 scripts/compatibility/check_protocol.py <reference>; stable protocol source extracted with git archive v1.5.939 src/Mumble.proto src/MumbleUDP.proto src/MumbleProtocol.h (cached stable source had already been removed).
+Interop/database: /usr/bin/python3 <evidence>/run_checks.py; dbus-run-session and Xvfb, five 125-second GUI fixtures, followed by five isolated SQLite/config load fixtures, two concurrent fixtures.
+
+The first official-master build process exited with signal 15 (status 143), without a compiler diagnostic, after step 379/411. Resumed cmake --build <same-cache> -j2 with output appended to the same log.
+Interop was split into run_checks.py early (stable directions and fork-positive) and late (master directions then database checks), to overlap reference compilation safely.
+
+Initial CTest process exited on signal 15 (status 143) at 47/48 suites, before TestFileTransferE2E completed. The full suite was restarted with a terminal allocated; final ctest.log/ctest.xml refer to the complete rerun.

@@ -1,0 +1,15 @@
+Fetch: git fetch origin master; git fetch https://github.com/mumble-voip/mumble master:refs/remotes/upstream/master --tags.
+Open PRs: gh pr list -R densestjarl/mumble --state open --base master --limit 1000 --json number,title,headRefName,url.
+Ownership: T3 active-thread listing showed only this run; existing sync branch absent from git worktree list.
+Source: git worktree add ~/.cache/mumble-sync-worktrees/2026-12-23 -b sync/run-2026-12-23 origin/sync/upstream-2026-12-16; git submodule update --init --recursive.
+Merge: git merge --no-edit origin/master; git merge --no-commit upstream/master; resolve seven files; migrate fork-only namespace uses; git clang-format --extensions h,cpp,mm,c --diff HEAD; git apply format.diff; git commit -m 'MAINT: Merge upstream master d6a6f5e72'.
+Fork cache: ~/.cache/mumble-sync-build/2026-12-09. The unused former source path ~/.cache/mumble-sync-worktrees/2026-12-09 is temporarily symlinked to this run's fresh worktree.
+Configure: cmake -S ~/.cache/mumble-sync-worktrees/2026-12-09 -B ~/.cache/mumble-sync-build/2026-12-09 -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=cmake/mumble_dependency_provider.cmake -DBoost_NO_BOOST_CMAKE=ON -DCMAKE_UNITY_BUILD=OFF -Dclient=ON -Dserver=ON -Dtests=ON -Dwarnings-as-errors=ON -Ddatabase-sqlite-tests=ON -Ddatabase-mysql-tests=OFF -Ddatabase-postgresql-tests=OFF -Doverlay-xcompile=OFF -Dlto=OFF -Donline-tests=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache.
+Build: cmake --build ~/.cache/mumble-sync-build/2026-12-09 -j4.
+CTest: QT_QPA_PLATFORM=offscreen ctest --test-dir ~/.cache/mumble-sync-build/2026-12-09 -j2 --output-on-failure --output-junit <evidence>/ctest.xml.
+Official master: fresh detached worktree under ~/.cache/mumble-upstream-ref/d6a6f5e72b7f199d6d8ee5006c8163b58e97eaf6/source; recursive submodules. Same Debug non-unity client/server warnings-as-errors configure, tests/plugins OFF, build -j2.
+Official stable: gh release view -R mumble-voip/mumble --json tagName,publishedAt returned v1.5.939. Cached binaries reused only after both SHA256 hashes matched previous manifest.
+Protocol: /usr/bin/python3 scripts/compatibility/check_protocol.py <reference-source>, master and stable.
+Interop/database: /usr/bin/python3 <evidence>/run_checks.py. Five Xvfb GUI fixtures, 125 seconds each, followed by five isolated SQLite/config load fixtures; two fixtures concurrently.
+
+Initial early interop results were discarded because clients overlapped final relinking. Initial post-build server fixtures then detected the upstream Qt signal-name regression. Applied FIX(server): Match qualified protocol signal types, rebuilt all targets and reran the entire CTest suite and interop/database matrix. Final results only are published. Official references stay unmodified.

@@ -51,7 +51,7 @@ ScreenShareReceiver::~ScreenShareReceiver() {
 }
 
 
-void ScreenShareReceiver::handleVideoPacket(const Mumble::Protocol::VideoData &videoData) {
+void ScreenShareReceiver::handleVideoPacket(const mumble::Protocol::VideoData &videoData) {
 #ifndef USE_SCREEN_SHARING
 	Q_UNUSED(videoData);
 #else

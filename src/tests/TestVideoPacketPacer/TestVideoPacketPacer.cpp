@@ -8,7 +8,7 @@
 #include <QTest>
 #include <memory>
 
-using namespace Mumble::Video;
+using namespace mumble::Video;
 
 class TestVideoPacketPacer : public QObject {
 	Q_OBJECT

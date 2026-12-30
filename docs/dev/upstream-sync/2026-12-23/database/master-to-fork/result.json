@@ -1,0 +1,6 @@
+{
+  "pass": false,
+  "fixture": "/home/agent/.cache/mumble-sync-evidence/2026-12-23/final/interop/master-server",
+  "server": "/home/agent/.cache/mumble-sync-build/2026-12-09/mumble-server",
+  "error": "AssertionError('Timed out waiting for <function main.<locals>.<lambda> at 0x7c8cd227d080>')"
+}

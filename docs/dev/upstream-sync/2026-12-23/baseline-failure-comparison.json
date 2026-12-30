@@ -1,0 +1,21 @@
+{
+  "previous": [
+    "TestChatWebM::audioPlaybackAdvancesClockAndResumes",
+    "TestChatWebM::loopsAfterEnd",
+    "TestChatWebM::pauseResumeKeepsFrameSchedule",
+    "TestChatWebM::resumeAtClipEndRestartsImmediately",
+    "TestFileTransferEngine::selectedPinSurvivesCacheRemoval",
+    "TestServerResolver::simpleSrv",
+    "TestServerResolver::srvCustomPort"
+  ],
+  "current": [
+    "TestChatWebM::audioPlaybackAdvancesClockAndResumes",
+    "TestChatWebM::loopsAfterEnd",
+    "TestChatWebM::pauseResumeKeepsFrameSchedule",
+    "TestChatWebM::resumeAtClipEndRestartsImmediately",
+    "TestFileTransferEngine::selectedPinSurvivesCacheRemoval",
+    "TestServerResolver::simpleSrv",
+    "TestServerResolver::srvCustomPort"
+  ],
+  "new": []
+}

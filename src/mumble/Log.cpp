@@ -47,6 +47,8 @@
 #include <QtGui/QTextFragment>
 #include <QtNetwork/QNetworkReply>
 
+using namespace mumble;
+
 const QString LogConfig::name = QLatin1String("LogConfig");
 
 static ConfigWidget *LogConfigDialogNew(Settings &st) {
@@ -397,18 +399,17 @@ void LogConfig::browseForAudioFile() {
 
 void LogConfig::on_qsNotificationVolume_valueChanged(int value) {
 	qsbNotificationVolume->setValue(value);
-	Mumble::Accessibility::setSliderSemanticValue(qsNotificationVolume,
-												  QString("%1 %2").arg(value).arg(tr("decibels")));
+	Accessibility::setSliderSemanticValue(qsNotificationVolume, QString("%1 %2").arg(value).arg(tr("decibels")));
 }
 
 void LogConfig::on_qsCueVolume_valueChanged(int value) {
 	qsbCueVolume->setValue(value);
-	Mumble::Accessibility::setSliderSemanticValue(qsCueVolume, QString("%1 %2").arg(value).arg(tr("decibels")));
+	Accessibility::setSliderSemanticValue(qsCueVolume, QString("%1 %2").arg(value).arg(tr("decibels")));
 }
 
 void LogConfig::on_qsTTSVolume_valueChanged(int value) {
 	qsbTTSVolume->setValue(value);
-	Mumble::Accessibility::setSliderSemanticValue(qsTTSVolume, Mumble::Accessibility::SliderMode::READ_PERCENT, "%");
+	Accessibility::setSliderSemanticValue(qsTTSVolume, Accessibility::SliderMode::READ_PERCENT, "%");
 }
 
 void LogConfig::on_qsbNotificationVolume_valueChanged(int value) {
@@ -796,7 +797,7 @@ QByteArray Log::imageDataFromDataUrl(const QUrl &url, QByteArray &imageFormat) {
 QString Log::validHtml(const QString &html, QTextCursor *tc) {
 	LogDocument qtd;
 
-	QRectF qr = Mumble::Screen::screenFromWidget(*Global::get().mw)->availableGeometry();
+	QRectF qr = Screen::screenFromWidget(*Global::get().mw)->availableGeometry();
 	qtd.setTextWidth(qr.width() / 2);
 	qtd.setDefaultStyleSheet(qApp->styleSheet());
 

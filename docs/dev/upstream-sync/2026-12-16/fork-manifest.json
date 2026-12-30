@@ -1,0 +1,8 @@
+{
+  "sha": "786545a40c23d6ee77562734c30d1d25e446be4f",
+  "configuration": "Linux Debug non-unity client/server, warnings-as-errors; fork includes plugins/tests/SQLite/online tests",
+  "binaries": {
+    "mumble": "974c08a248f66509077d77a9efe9a6a24aad7fc0ffedaeaa9f55ba2273347c59",
+    "mumble-server": "cd0d0544c72d3b031c293e48b0ee3bfa665b72153d80236af30ad810610c91ae"
+  }
+}
