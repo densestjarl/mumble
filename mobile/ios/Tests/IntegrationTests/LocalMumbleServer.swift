@@ -12,7 +12,10 @@ import Testing
 /// the tests), at the latest when the object is released and, if a test
 /// hangs and the test program ends, via an `atexit` handler.
 final class LocalMumbleServer: @unchecked Sendable {
-    static let binary = "/usr/bin/mumble-server"
+    // Keep support for Ubuntu's packaged server. A current fork build
+    // additionally exercises the negotiated video and file extensions.
+    static let forkBinary = ProcessInfo.processInfo.environment["MUMBLE_FORK_SERVER"]
+    static let binary = forkBinary ?? "/usr/bin/mumble-server"
     static var isAvailable: Bool {
         FileManager.default.isExecutableFile(atPath: binary)
             && FileManager.default.isExecutableFile(atPath: "/usr/bin/openssl")
@@ -51,10 +54,16 @@ final class LocalMumbleServer: @unchecked Sendable {
         let iniURL = directory.appendingPathComponent("server.ini")
         try ini.write(to: iniURL, atomically: true, encoding: .utf8)
 
+        if Self.forkBinary != nil {
+            try initializeFork(at: iniURL)
+        }
+
         // Set the superuser password (the process exits afterwards).
         let setup = Process()
         setup.executableURL = URL(fileURLWithPath: Self.binary)
-        setup.arguments = ["-ini", iniURL.path, "-supw", superUserPassword]
+        setup.arguments = Self.forkBinary == nil
+            ? ["-ini", iniURL.path, "-supw", superUserPassword]
+            : ["--ini", iniURL.path, "--set-su-pw", superUserPassword]
         setup.standardOutput = FileHandle.nullDevice
         setup.standardError = FileHandle.nullDevice
         try setup.run()
@@ -68,16 +77,49 @@ final class LocalMumbleServer: @unchecked Sendable {
             throw CancellationError()
         }
 
+        guard setup.terminationStatus == 0 else {
+            Issue.record("Server password setup exited with status \(setup.terminationStatus)")
+            throw CancellationError()
+        }
         process.executableURL = URL(fileURLWithPath: Self.binary)
         // In the foreground the server writes its log to stdout/stderr.
         let logURL = directory.appendingPathComponent("server.log")
         _ = FileManager.default.createFile(atPath: logURL.path, contents: nil)
         let log = try FileHandle(forWritingTo: logURL)
-        process.arguments = ["-ini", iniURL.path, "-fg"]
+        process.arguments = Self.forkBinary == nil
+            ? ["-ini", iniURL.path, "-fg"]
+            : ["--ini", iniURL.path, "--foreground"]
         process.standardOutput = log
         process.standardError = log
         try process.run()
         ProcessRegistry.add(process.processIdentifier)
+    }
+
+    /// The new CLI requires an existing virtual server before --set-su-pw.
+    private func initializeFork(at ini: URL) throws {
+        let initial = Process()
+        initial.executableURL = URL(fileURLWithPath: Self.binary)
+        initial.arguments = ["--ini", ini.path, "--foreground"]
+        let url = directory.appendingPathComponent("initial.log")
+        _ = FileManager.default.createFile(atPath: url.path, contents: nil)
+        let log = try FileHandle(forWritingTo: url)
+        defer { try? log.close() }
+        initial.standardError = log
+        initial.standardOutput = log
+        try initial.run()
+        ProcessRegistry.add(initial.processIdentifier)
+        defer {
+            if initial.isRunning { kill(initial.processIdentifier, SIGKILL) }
+            initial.waitUntilExit()
+            ProcessRegistry.remove(initial.processIdentifier)
+        }
+        let deadline = ContinuousClock.now + .seconds(10)
+        while initial.isRunning && ContinuousClock.now < deadline {
+            if try String(contentsOf: url, encoding: .utf8).contains("Server listening on") { return }
+            usleep(50_000)
+        }
+        Issue.record("Failed to initialize fork server")
+        throw CancellationError()
     }
 
     deinit { stop() }

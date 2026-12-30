@@ -61,12 +61,18 @@ final class AppModel {
     // MARK: Chat
 
     var chat = ConversationHistory()
+    private(set) var fileCenter: FileTransferCenter?
     var chatConnectionID: UUID? { client?.connectionID }
 
     func conversation(for target: TextMessageTarget) -> Conversation? {
         guard connectionState == .connected, let client,
               let destination = ChatDestination(target, in: server) else { return nil }
         return Conversation(connection: client.connectionID, destination: destination)
+    }
+
+    func videoClient(for share: VideoShare) -> MumbleClient? {
+        guard connectionState == .connected, share.isCurrent(in: server) else { return nil }
+        return client
     }
 
     func canSend(in conversation: Conversation) -> Bool {
@@ -533,6 +539,7 @@ final class AppModel {
         let client = MumbleClient.network(host: favorite.host, port: favorite.port, configuration: configuration,
                                           identity: sessionIdentity?.identity, trustPolicy: trust)
         self.client = client
+        fileCenter = FileTransferCenter(client: client)
         client.transmitSettings = AppSettings.transmitSettings
         // Never feed continuous or voice-activated audio into a temporary
         // login channel. Hold capture until the requested move is confirmed.
@@ -570,7 +577,7 @@ final class AppModel {
         tasks.append(Task {
             for await event in await client.session.events() {
                 guard self.client === client else { return }
-                self.handle(event)
+                await self.handle(event, from: client)
             }
         })
         tasks.append(Task {
@@ -836,6 +843,13 @@ final class AppModel {
 
     // MARK: Chat and actions
 
+    func sendMedia(_ media: ChatMedia, in conversation: Conversation) async throws {
+        guard let client, canSend(in: conversation) else { throw ClientError.recipientUnavailable }
+        let sent = try await client.sendMedia(media, in: conversation)
+        guard self.client === client else { return }
+        chat.append(sent, to: conversation)
+    }
+
     func sendDraft(in conversation: Conversation) {
         guard let client, connectionState == .connected,
               let request = chat.begin(conversation, in: server, connection: client.connectionID) else { return }
@@ -953,6 +967,8 @@ final class AppModel {
         for task in tasks { task.cancel() }
         tasks.removeAll()
         self.client = nil
+        fileCenter?.retire()
+        fileCenter = nil
         chat.cancelPending()
         microphone.client = nil
         if latch.releaseAll() { latchExpiryTask?.cancel() }
@@ -1029,7 +1045,7 @@ final class AppModel {
         return serverName ?? "Noble Chat"
     }
 
-    private func handle(_ event: ServerEvent) {
+    private func handle(_ event: ServerEvent, from client: MumbleClient) async {
         switch event {
         case .rejected(let type, let reason):
             log.add("Rejected: \(reason ?? "") \(type.map { "\($0)" } ?? "")")
@@ -1050,13 +1066,20 @@ final class AppModel {
             log.add("Not allowed: \(reason)")
             append(notice(String(localized: "Not allowed: \(reason)")))
         case .textMessage(let received):
-            let message = ChatMessage(received: received, state: server)
+            // Keep the ordered event loop, but parse embedded data away
+            // from the main actor so the voice controls stay responsive.
+            let message = await parseChat(received, in: server)
+            guard !Task.isCancelled, self.client === client else { return }
             log.add("Message from \(message.senderName)")
             append(message, destination: received.destination)
             playSound(.message)
         default:
             break
         }
+    }
+
+    private nonisolated func parseChat(_ message: ReceivedTextMessage, in state: ServerState) async -> ChatMessage {
+        ChatMessage(received: message, state: state)
     }
 
     // MARK: Notification sounds
