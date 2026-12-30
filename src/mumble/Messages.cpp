@@ -65,6 +65,8 @@
 		return;                                                                                         \
 	}
 
+using namespace mumble;
+
 /// The authenticate message is being used by the client to send the authentication credentials to the server. Therefore
 /// the server won't send this message type to the client which is why this implementation does nothing.
 void MainWindow::msgAuthenticate(const MumbleProto::Authenticate &) {
@@ -166,6 +168,7 @@ void MainWindow::msgServerSync(const MumbleProto::ServerSync &msg) {
 	AudioInput::setMaxBandwidth(static_cast< int >(msg.max_bandwidth()));
 
 	findDesiredChannel();
+	saveLinkedServerAsFavorite();
 
 	QString host, uname, pw;
 	unsigned short port;
@@ -376,7 +379,7 @@ void MainWindow::msgUserState(const MumbleProto::UserState &msg) {
 		channel = Channel::get(msg.channel_id());
 		if (!channel) {
 			qWarning("msgUserState(): unknown channel.");
-			channel = Channel::get(Mumble::ROOT_CHANNEL_ID);
+			channel = Channel::get(ROOT_CHANNEL_ID);
 		}
 	}
 
@@ -1335,9 +1338,6 @@ void MainWindow::msgSuggestConfig(const MumbleProto::SuggestConfig &msg) {
 }
 
 void MainWindow::msgFileTransferControl(const MumbleProto::FileTransferControl &msg) {
-	// Defensive stub: ServerHandler::message intercepts FileTransferControl before
-	// anything is posted to the GUI thread, so reaching this handler means the
-	// interception path is broken.
 #ifdef USE_FILE_SHARING
 	if (Global::get().fileTransferManager)
 		Global::get().fileTransferManager->handleControlMessage(msg);

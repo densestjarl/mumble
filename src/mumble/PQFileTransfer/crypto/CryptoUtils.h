@@ -33,9 +33,6 @@ public:
 	const unsigned char *constData() const;
 	QByteArray toByteArray() const;
 	qsizetype size() const;
-	bool isEmpty() const;
-	bool operator==(const SecureBytes &other) const;
-	bool operator!=(const SecureBytes &other) const;
 
 	/// Overwrite with zeros and drop the buffer.
 	void clear();
@@ -52,7 +49,6 @@ QByteArray randomBytes(qsizetype size);
 
 /// Zeroize a QByteArray's buffer (use on transient key copies).
 void zeroize(QByteArray &buffer);
-void zeroize(char *data, qsizetype size);
 
 /// SHA-384 over the concatenation of parts.
 QByteArray sha384(std::initializer_list< QByteArray > parts);

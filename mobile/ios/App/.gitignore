@@ -1,0 +1,8 @@
+# Generated with XcodeGen from project.yml.
+NobleChat.xcodeproj/
+Mumble/Acknowledgements.txt
+Mumble/Info.plist
+Mumble/Mumble.entitlements
+# Older versions (test app)
+MumbleTest.xcodeproj/
+MumbleTest/Info.plist

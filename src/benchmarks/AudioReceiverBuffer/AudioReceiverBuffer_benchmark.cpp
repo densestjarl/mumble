@@ -14,13 +14,13 @@
 
 std::random_device rd;
 std::mt19937 rng(rd());
-std::uniform_int_distribution< unsigned int > random_context(Mumble::Protocol::AudioContext::BEGIN,
-															 Mumble::Protocol::AudioContext::END);
+std::uniform_int_distribution< unsigned int > random_context(mumble::Protocol::AudioContext::BEGIN,
+															 mumble::Protocol::AudioContext::END);
 std::uniform_int_distribution< int > random_volume_adjustment(-60, 30 + 1);
 std::uniform_int_distribution< Version::full_t > random_version(Version::fromComponents(1, 2, 0),
 																Version::fromComponents(1, 6, 0));
 
-std::vector< Mumble::Protocol::audio_context_t > contexts;
+std::vector< mumble::Protocol::audio_context_t > contexts;
 std::vector< VolumeAdjustment > volumeAdjustments;
 std::vector< ServerUser > users;
 
@@ -33,7 +33,7 @@ constexpr int RECEIVER_COUNT_END   = 512;
 
 struct ReceiverData {
 	ServerUser *receiver;
-	Mumble::Protocol::audio_context_t context;
+	mumble::Protocol::audio_context_t context;
 	bool containsPositionalData;
 	VolumeAdjustment volumeAdjustment;
 };

@@ -15,6 +15,13 @@ if [[ "$os" == "" || "$build_type" == "" || "$arch" == "" || "$compiler" == "" |
 	exit 1
 fi
 
+# The static Qt Cocoa plugin references NSAccessibilityLanguageAttribute,
+# which needs the macOS 26 SDK at link time. Keep testing on macOS 15 with
+# its newer installed Xcode and leave the deployment target at 15.
+if [[ "$os" == macos-15 || "$os" == macos-15-intel ]]; then
+	echo "DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer" >> "$GITHUB_ENV"
+fi
+
 # Turn variables into lowercase
 os="${os,,}"
 # only consider name up to the hyphen
@@ -25,8 +32,8 @@ compiler="${compiler,,}"
 
 
 MUMBLE_ENVIRONMENT_DIR="$workspace/build_env"
-MUMBLE_ENVIRONMENT_SOURCE="https://github.com/mumble-voip/vcpkg/releases/download/2026-09"
-MUMBLE_ENVIRONMENT_COMMIT="9a25cab914"
+MUMBLE_ENVIRONMENT_SOURCE="https://github.com/mumble-voip/vcpkg/releases/download/2026-12"
+MUMBLE_ENVIRONMENT_COMMIT="5abbb23503"
 MUMBLE_ENVIRONMENT_VERSION=""
 ADDITIONAL_CMAKE_OPTIONS=""
 VCPKG_CMAKE_OPTIONS=""

@@ -6,14 +6,15 @@
 #include "AudioOutputCache.h"
 
 #include <cassert>
-#include <cstring>
 #include <span>
+
+using namespace mumble;
 
 AudioOutputCache::AudioOutputCache(std::size_t initialCapacity) {
 	m_audioData.reserve(initialCapacity);
 }
 
-std::span< const Mumble::Protocol::byte > AudioOutputCache::getAudioData() const {
+std::span< const Protocol::byte > AudioOutputCache::getAudioData() const {
 	return m_audioData;
 }
 
@@ -35,7 +36,7 @@ const std::array< float, 3 > &AudioOutputCache::getPositionalInformation() const
 	return m_position;
 }
 
-Mumble::Protocol::audio_context_t AudioOutputCache::getContext() const {
+Protocol::audio_context_t AudioOutputCache::getContext() const {
 	return m_audioContext;
 }
 
@@ -43,16 +44,14 @@ void AudioOutputCache::setCapacity(std::size_t capacity) {
 	m_audioData.reserve(capacity);
 }
 
-void AudioOutputCache::loadFrom(const Mumble::Protocol::AudioData &audioData) {
+void AudioOutputCache::loadFrom(const Protocol::AudioData &audioData) {
 	// First copy audio data
-	m_audioData.clear();
-	m_audioData.resize(audioData.payload.size());
-	std::memcpy(m_audioData.data(), audioData.payload.data(), audioData.payload.size());
+	m_audioData.assign(audioData.payload.begin(), audioData.payload.end());
 
 	// Then copy remaining fields (that we care about)
 	m_isLastFrame      = audioData.isLastFrame;
 	m_volumeAdjustment = audioData.volumeAdjustment.factor;
-	m_audioContext     = static_cast< Mumble::Protocol::audio_context_t >(audioData.targetOrContext);
+	m_audioContext     = static_cast< Protocol::audio_context_t >(audioData.targetOrContext);
 
 	// And finally copy positional data, if available
 	if (audioData.containsPositionalData) {

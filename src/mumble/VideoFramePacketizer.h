@@ -11,7 +11,7 @@
 
 #include <vector>
 
-namespace Mumble::Video {
+namespace mumble::Video {
 
 inline constexpr int MaximumFragmentBytes = 900;
 
@@ -20,6 +20,6 @@ std::vector< std::vector< unsigned char > > packetizeFrame(quint32 senderSession
 														   quint64 frameNumber, quint32 width, quint32 height,
 														   bool isKeyFrame);
 
-} // namespace Mumble::Video
+} // namespace mumble::Video
 
 #endif // MUMBLE_MUMBLE_VIDEOFRAMEPACKETIZER_H_

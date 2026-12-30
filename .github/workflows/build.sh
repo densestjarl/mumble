@@ -110,6 +110,17 @@ cmake -G Ninja \
 # Actually build
 cmake --build . --config $BUILD_TYPE
 
+if [[ "$os" = "macos" && -n "${MUMBLE_MACOS_TOOLS:-}" ]]; then
+	# FFmpeg's runtime search path can hide accidental direct links to
+	# its shared audio libraries, even when the playback tests pass.
+	executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' Mumble.app/Contents/Info.plist)"
+	dependencies="$(otool -L "Mumble.app/Contents/MacOS/$executable")"
+	if grep -E '[/[:space:]]lib(opus|sndfile)(\.[0-9]+)*\.dylib[[:space:]]' <<< "$dependencies"; then
+		echo "Expected static Opus and libsndfile in the Intel client" >&2
+		exit 1
+	fi
+fi
+
 if [[ "$os" = "macos" && "${MUMBLE_SKIP_MACOS_DMG:-}" != "ON" ]]; then
 	# Build the .dmg file
 	cd ..

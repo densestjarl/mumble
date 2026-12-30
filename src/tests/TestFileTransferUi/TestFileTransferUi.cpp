@@ -12,10 +12,12 @@
 
 #include <QAbstractTextDocumentLayout>
 #include <QApplication>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
 #include <QLabel>
 #include <QProcess>
+#include <QPushButton>
 #include <QSignalSpy>
 #include <QStringList>
 #include <QTemporaryDir>
@@ -55,7 +57,7 @@ static int fileCardLayoutChild() {
 			LogDocument validation;
 			validation.setTextWidth(640);
 			(void) validation.documentLayout();
-			validation.setHtml(Log::fileCardToHtml(id));
+			validation.setHtml(PQFT::fileCardToHtml(id));
 			validation.adjustSize();
 			if (!validation.size().isValid())
 				return 2;
@@ -294,6 +296,39 @@ private slots:
 		QCOMPARE(PQFT::automaticSaveTarget(confirmedAgain, info, PQFT::TrustState::Verified),
 				 QDir(dir.path()).filePath(info.fileName));
 	}
+	void comparingNeverApproves() {
+		using Purpose = SafetyNumberDialog::Purpose;
+		const auto qr = PQFT::safetyQrPayload(QByteArray(48, 'a'), QByteArray(48, 'b'));
+		SafetyNumberDialog preview("Contact", "00141 99734", qr, nullptr, Purpose::Comparison);
+		auto *close = preview.findChild< QDialogButtonBox * >();
+		QVERIFY(close);
+		QCOMPARE(close->standardButtons(), QDialogButtonBox::StandardButtons(QDialogButtonBox::Close));
+		close->button(QDialogButtonBox::Close)->click();
+		QVERIFY(!preview.verified());
+
+		SafetyNumberDialog receiver("Contact", "00141 99734", qr, nullptr, Purpose::Receiving);
+		QSignalSpy sharing(&receiver, &SafetyNumberDialog::comparisonRequested);
+		QSignalSpy finished(&receiver, &QDialog::finished);
+		auto *compare = receiver.findChild< QPushButton * >(QString(), Qt::FindDirectChildrenOnly);
+		QVERIFY(compare);
+		compare->click();
+		compare->click();
+		QCOMPARE(sharing.size(), 1);
+		QVERIFY(!receiver.verified());
+		QCOMPARE(finished.size(), 0);
+		auto *choices = receiver.findChild< QDialogButtonBox * >();
+		QVERIFY(choices);
+		QVERIFY(choices->button(QDialogButtonBox::No)->isDefault());
+		choices->button(QDialogButtonBox::Yes)->click();
+		QCOMPARE(finished.size(), 1);
+		QVERIFY(receiver.verified());
+
+		for (auto purpose : { Purpose::Sending, Purpose::Manual }) {
+			SafetyNumberDialog sender("Contact", "00141 99734", qr, nullptr, purpose);
+			QVERIFY(!sender.findChild< QPushButton * >(QString(), Qt::FindDirectChildrenOnly));
+		}
+	}
+
 	void qrContrast_data() {
 		QTest::addColumn< bool >("dark");
 		QTest::newRow("light") << false;
@@ -343,7 +378,7 @@ private slots:
 		const QByteArray id(16, 'x');
 		QTextBrowser browser;
 		browser.setOpenLinks(false);
-		browser.setHtml(Log::fileCardToHtml(id));
+		browser.setHtml(PQFT::fileCardToHtml(id));
 		QSignalSpy clicked(&browser, &QTextBrowser::anchorClicked);
 		browser.show();
 		browser.setFocus();

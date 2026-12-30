@@ -82,19 +82,19 @@ private slots:
 			expected /= "info.mumble.Mumble";
 		}
 #	endif
-		QVERIFY(Mumble::getRuntimeDirectory() == expected);
+		QVERIFY(mumble::getRuntimeDirectory() == expected);
 		QVERIFY(std::filesystem::is_directory(expected));
-		QVERIFY(Mumble::getSocketPath("connection") == expected / "connectionSocket");
-		QVERIFY(Mumble::getOverlayPipePath() == expected / "MumbleOverlayPipe");
+		QVERIFY(mumble::getSocketPath("connection") == expected / "connectionSocket");
+		QVERIFY(mumble::getOverlayPipePath() == expected / "MumbleOverlayPipe");
 	}
 #endif
 
 #ifdef MUMBLE_TEST_WINDOWS
 	void windowsUsesNativePipeNames() {
-		QVERIFY(Mumble::getRuntimeDirectory().empty());
-		QVERIFY(Mumble::getOverlayPipePath() == std::filesystem::path("MumbleOverlayPipe"));
-		QVERIFY(Mumble::getOverlayPipeDevicePath() == LR"(\\.\pipe\MumbleOverlayPipe)");
-		QVERIFY(Mumble::getSocketPath("connection") == std::filesystem::path("connection"));
+		QVERIFY(mumble::getRuntimeDirectory().empty());
+		QVERIFY(mumble::getOverlayPipePath() == std::filesystem::path("MumbleOverlayPipe"));
+		QVERIFY(mumble::getOverlayPipeDevicePath() == LR"(\\.\pipe\MumbleOverlayPipe)");
+		QVERIFY(mumble::getSocketPath("connection") == std::filesystem::path("connection"));
 	}
 #endif
 };

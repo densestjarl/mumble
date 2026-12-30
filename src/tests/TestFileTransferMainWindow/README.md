@@ -19,7 +19,7 @@ All databases, TLS pins, identities, source files and saved files are disposable
 The fixture does not load personal settings, discover personal themes, initialize
 hardware plugins, start audio, install native shortcut hooks or activate overlay
 helpers. The plain file-transfer rows supply the selected file path directly to
-MainWindow::startFileSend; the native file picker itself is not covered.
+MainWindow::startFileSends; the native file picker itself is not covered.
 
 The `inlineWebMDrop` rows deliver synthetic Qt drag-enter/drop events containing a
 local file URL to the real chat viewport. A generated silent VP9 WebM fixture

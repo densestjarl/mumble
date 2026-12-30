@@ -17,7 +17,7 @@
 /// Thumbnails are populated. Must be called on the GUI thread.
 QList< CaptureSource > listCaptureSources();
 
-/// Grabs one full-resolution frame from the given source and returns it as QImage (Format_RGBA8888).
+/// Grabs one full-resolution frame from the given source as a QImage in the backend's pixel format.
 /// On macOS uses CGWindowListCreateImage for Window sources; uses QScreen::grabWindow elsewhere.
 /// Must be called on the GUI thread (screen capture APIs require it).
 QImage grabCaptureSource(const CaptureSource &source);

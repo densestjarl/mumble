@@ -1,0 +1,22 @@
+{
+  "video-diagnostic": {
+    "baseline": {
+      "sws_ms_mean": 4.372993933333333,
+      "minor_faults_per_frame": 0
+    },
+    "candidate": {
+      "sws_ms_mean": 4.35595422,
+      "minor_faults_per_frame": 1994
+    }
+  },
+  "video-native-diagnostic": {
+    "baseline": {
+      "sws_ms_mean": 4.329342473333334,
+      "minor_faults_per_frame": 0
+    },
+    "candidate": {
+      "sws_ms_mean": 4.381682086666667,
+      "minor_faults_per_frame": 0.16
+    }
+  }
+}

@@ -14,8 +14,6 @@ from pathlib import Path
 import pwd
 import re
 import shutil
-import socket
-import ssl
 import sqlite3
 import subprocess
 import sys
@@ -208,33 +206,12 @@ def firewall_rules(port, ssh_port):
 '''
 
 
-def local_tls_ready(port, certificate, timeout=10):
-    context = ssl.create_default_context(cafile=str(certificate))
-    context.minimum_version = ssl.TLSVersion.TLSv1_2
-    # Local readiness pins the exact archived leaf, independent of its public DNS name.
-    # The separate external probe still validates the public hostname and actual accounts.
-    context.check_hostname = False
-    expected = ssl.PEM_cert_to_DER_cert(certificate.read_text())
-    deadline = time.monotonic() + timeout
-    while True:
-        try:
-            with socket.create_connection(('127.0.0.1', port), timeout=1) as connection, \
-                    context.wrap_socket(connection) as secure:
-                if secure.getpeercert(binary_form=True) != expected:
-                    raise ValueError('Historical listener presents a different TLS identity')
-            return
-        except (OSError, ssl.SSLError):
-            if time.monotonic() >= deadline:
-                raise RuntimeError('Historical TLS listener did not become ready')
-            time.sleep(.1)
-
-
 def restore(args):
     started = time.monotonic()
     validate_ports(args.port, args.ssh_port)
     if not re.fullmatch(r'[a-f0-9]{64}', args.sha256) or deployment.digest(args.archive) != args.sha256:
         raise ValueError('Historical ciphertext differs from the trusted operator pin')
-    if not 1024 <= args.port <= 65535 or args.archive.stat().st_size > MAX_ARCHIVE + 1024 * 1024:
+    if args.archive.stat().st_size > MAX_ARCHIVE + 1024 * 1024:
         raise ValueError('Historical restore input exceeds its bounds')
     with tempfile.TemporaryDirectory(prefix='mumble-history-restore-', dir='/run') as directory:
         temporary = Path(directory)

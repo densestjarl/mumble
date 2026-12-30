@@ -123,7 +123,7 @@ public:
 	/// and is guaranteed to be called on the application's main thread.
 	~AudioOutput() Q_DECL_OVERRIDE;
 
-	void addFrameToBuffer(ClientUser *sender, const Mumble::Protocol::AudioData &audioData);
+	void addFrameToBuffer(ClientUser *sender, const mumble::Protocol::AudioData &audioData);
 	AudioOutputToken playSample(const QString &filename, float volume, bool loop = false);
 	/// Mixes an externally fed, non-speech buffer like a sample. Takes ownership:
 	/// the buffer is deleted once its prepareSampleBuffer() returns false, or

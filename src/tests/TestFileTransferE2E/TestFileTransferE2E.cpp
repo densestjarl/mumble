@@ -37,6 +37,7 @@
 #include <QSignalSpy>
 #include <QSqlDatabase>
 #include <QSslSocket>
+#include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -48,8 +49,6 @@ using PQFT::FileTransferIdentity;
 using PQFT::PeerTrustStore;
 
 namespace {
-constexpr quint16 MurmurPort = 52187;
-
 /// One full client: TLS connection, own scratch DB, identity, trust store
 /// and engine — everything the shipped client runs below the dialogs.
 class E2EClient {
@@ -79,7 +78,7 @@ public:
 			if (m_ownSession != 0) {
 				MumbleProto::Ping ping;
 				ping.set_timestamp(static_cast< quint64 >(QDateTime::currentMSecsSinceEpoch()));
-				sendMessage(Mumble::Protocol::TCPMessageType::Ping, ping);
+				sendMessage(mumble::Protocol::TCPMessageType::Ping, ping);
 			}
 		});
 		m_pingTimer.start();
@@ -98,9 +97,9 @@ public:
 		m_db.close();
 	}
 
-	bool connectToServer() {
+	bool connectToServer(quint16 port) {
 		m_socket->setPeerVerifyMode(QSslSocket::VerifyNone);
-		m_socket->connectToHostEncrypted("127.0.0.1", MurmurPort);
+		m_socket->connectToHostEncrypted("127.0.0.1", port);
 		if (!m_socket->waitForEncrypted(15000)) {
 			return false;
 		}
@@ -109,12 +108,12 @@ public:
 		MumbleProto::Version version;
 		version.set_version_v2(static_cast< quint64 >(1) << 32);
 		version.set_release("file-transfer-e2e");
-		if (!sendMessage(Mumble::Protocol::TCPMessageType::Version, version)) {
+		if (!sendMessage(mumble::Protocol::TCPMessageType::Version, version)) {
 			return false;
 		}
 		MumbleProto::Authenticate auth;
 		auth.set_username(m_name.toStdString());
-		return sendMessage(Mumble::Protocol::TCPMessageType::Authenticate, auth);
+		return sendMessage(mumble::Protocol::TCPMessageType::Authenticate, auth);
 	}
 
 	void announceCapability() {
@@ -122,7 +121,7 @@ public:
 		state.set_session(m_ownSession);
 		state.set_file_transfer_capable(true);
 		state.set_file_transfer_delivery_receipts(true);
-		sendMessage(Mumble::Protocol::TCPMessageType::UserState, state);
+		sendMessage(mumble::Protocol::TCPMessageType::UserState, state);
 	}
 
 	/// Wire the engine's transports to this client's socket.
@@ -136,7 +135,7 @@ public:
 				MumbleProto::FileTransferControl msg;
 				msg.add_target_session(target);
 				msg.set_payload(payload.constData(), static_cast< size_t >(payload.size()));
-				sendMessage(Mumble::Protocol::TCPMessageType::FileTransferControl, msg);
+				sendMessage(mumble::Protocol::TCPMessageType::FileTransferControl, msg);
 			},
 			{});
 		m_engine.setTargetedChunkTransport(
@@ -149,7 +148,7 @@ public:
 				msg.set_chunk_index(index);
 				msg.set_chunk_count(total);
 				msg.set_data(data.constData(), static_cast< size_t >(data.size()));
-				return sendMessage(Mumble::Protocol::TCPMessageType::FileData, msg);
+				return sendMessage(mumble::Protocol::TCPMessageType::FileData, msg);
 			},
 			true);
 	}
@@ -171,17 +170,23 @@ public:
 	quint64 relayRefusals       = 0;
 
 	bool sendFileData(const MumbleProto::FileData &msg) {
-		return sendMessage(Mumble::Protocol::TCPMessageType::FileData, msg);
+		return sendMessage(mumble::Protocol::TCPMessageType::FileData, msg);
 	}
 
 private:
-	template< typename Msg > bool sendMessage(Mumble::Protocol::TCPMessageType type, const Msg &msg) {
-		QByteArray payload(static_cast< int >(msg.ByteSizeLong()), Qt::Uninitialized);
-		msg.SerializeWithCachedSizesToArray(reinterpret_cast< unsigned char * >(payload.data()));
+	template< typename Msg > bool sendMessage(mumble::Protocol::TCPMessageType type, const Msg &msg) {
+		const auto size = msg.ByteSizeLong();
+		// Match the TCP payload limit in Connection::messageToNetwork.
+		if (size > 0x7fffffU)
+			return false;
+
+		QByteArray payload(static_cast< int >(size), Qt::Uninitialized);
+		if (!msg.SerializeToArray(payload.data(), static_cast< int >(size)))
+			return false;
 		return sendMessage(type, payload);
 	}
 
-	bool sendMessage(Mumble::Protocol::TCPMessageType type, const QByteArray &payload) {
+	bool sendMessage(mumble::Protocol::TCPMessageType type, const QByteArray &payload) {
 		QByteArray frame(6 + payload.size(), Qt::Uninitialized);
 		qToBigEndian(static_cast< quint16 >(type), frame.data());
 		qToBigEndian(static_cast< quint32 >(payload.size()), frame.data() + 2);
@@ -201,20 +206,20 @@ private:
 			}
 			const QByteArray payload = m_buffer.mid(6, static_cast< int >(length));
 			m_buffer.remove(0, static_cast< int >(6 + length));
-			handleFrame(static_cast< Mumble::Protocol::TCPMessageType >(type), payload);
+			handleFrame(static_cast< mumble::Protocol::TCPMessageType >(type), payload);
 		}
 	}
 
-	void handleFrame(Mumble::Protocol::TCPMessageType type, const QByteArray &payload) {
+	void handleFrame(mumble::Protocol::TCPMessageType type, const QByteArray &payload) {
 		switch (type) {
-			case Mumble::Protocol::TCPMessageType::ServerSync: {
+			case mumble::Protocol::TCPMessageType::ServerSync: {
 				MumbleProto::ServerSync msg;
 				if (msg.ParseFromArray(payload.constData(), static_cast< int >(payload.size()))) {
 					m_ownSession = msg.session();
 				}
 				break;
 			}
-			case Mumble::Protocol::TCPMessageType::UserState: {
+			case mumble::Protocol::TCPMessageType::UserState: {
 				MumbleProto::UserState msg;
 				if (msg.ParseFromArray(payload.constData(), static_cast< int >(payload.size()))) {
 					if (msg.has_name()) {
@@ -232,7 +237,7 @@ private:
 				}
 				break;
 			}
-			case Mumble::Protocol::TCPMessageType::FileTransferControl: {
+			case mumble::Protocol::TCPMessageType::FileTransferControl: {
 				++receivedFileControl;
 				MumbleProto::FileTransferControl msg;
 				if (msg.ParseFromArray(payload.constData(), static_cast< int >(payload.size()))
@@ -243,7 +248,7 @@ private:
 				}
 				break;
 			}
-			case Mumble::Protocol::TCPMessageType::FileData: {
+			case mumble::Protocol::TCPMessageType::FileData: {
 				++receivedFileData;
 				MumbleProto::FileData msg;
 				if (msg.ParseFromArray(payload.constData(), static_cast< int >(payload.size()))
@@ -315,13 +320,14 @@ private:
 	QTemporaryDir m_tempDir;
 	QDir m_serverDir;
 	QProcess m_murmur;
+	quint16 m_serverPort = 0;
 };
 
 void TestFileTransferE2E::missingChunkIndexIsRefused() {
 	E2EClient sender("index-sender", m_tempDir.filePath("index-sender.sqlite"), this);
 	E2EClient receiver("index-receiver", m_tempDir.filePath("index-receiver.sqlite"), this);
-	QVERIFY(sender.connectToServer());
-	QVERIFY(receiver.connectToServer());
+	QVERIFY(sender.connectToServer(m_serverPort));
+	QVERIFY(receiver.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return sender.ownSession() && receiver.ownSession(); }, 10000));
 	sender.announceCapability();
 	receiver.announceCapability();
@@ -346,6 +352,11 @@ void TestFileTransferE2E::initTestCase() {
 	QVERIFY(m_tempDir.isValid());
 	m_serverDir = QDir(m_tempDir.filePath("server"));
 	QVERIFY(m_serverDir.mkpath("."));
+	// A fixed port can make a parallel test run connect to another fixture's server.
+	QTcpServer reservation;
+	QVERIFY2(reservation.listen(QHostAddress::LocalHost, 0), qPrintable(reservation.errorString()));
+	m_serverPort = reservation.serverPort();
+	reservation.close();
 	QVERIFY(startMurmur());
 }
 
@@ -357,13 +368,15 @@ bool TestFileTransferE2E::startMurmur() {
 			return false;
 		}
 		ini.write(QStringLiteral("database=%1/murmur.sqlite\n"
+								 "host=127.0.0.1\n"
 								 "port=%2\n"
 								 "autobanAttempts=0\n"
 								 "autobanTimeframe=0\n"
-								 "filebandwidthaggregate=8000000\n"
+								 "filebandwidth=80000000\n"
+								 "filebandwidthaggregate=80000000\n"
 								 "bonjour=false\n")
 					  .arg(m_serverDir.absolutePath())
-					  .arg(MurmurPort)
+					  .arg(m_serverPort)
 					  .toUtf8());
 	}
 
@@ -390,7 +403,7 @@ bool TestFileTransferE2E::startMurmur() {
 				return true;
 			}
 			QTcpSocket probe;
-			probe.connectToHost(QHostAddress::LocalHost, MurmurPort);
+			probe.connectToHost(QHostAddress::LocalHost, m_serverPort);
 			probe.waitForConnected(200);
 			ready = probe.state() == QAbstractSocket::ConnectedState;
 			return ready;
@@ -402,12 +415,14 @@ bool TestFileTransferE2E::startMurmur() {
 bool TestFileTransferE2E::waitFor(const std::function< bool() > &predicate, int timeoutMSecs) {
 	QElapsedTimer timer;
 	timer.start();
+	QTimer wake;
+	wake.setInterval(20);
+	wake.start();
 	while (!predicate()) {
 		if (timer.elapsed() > timeoutMSecs) {
 			return false;
 		}
-		QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
-		QThread::msleep(20);
+		QCoreApplication::processEvents(QEventLoop::AllEvents | QEventLoop::WaitForMoreEvents);
 	}
 	return true;
 }
@@ -431,11 +446,11 @@ void TestFileTransferE2E::endToEndTransfer() {
 	E2EClient alice("alice", m_tempDir.filePath("alice.sqlite"), this);
 	E2EClient bob("bob", m_tempDir.filePath("bob.sqlite"), this);
 
-	QVERIFY(alice.connectToServer());
+	QVERIFY(alice.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return alice.ownSession() != 0; }, 15000));
 	alice.announceCapability();
 
-	QVERIFY(bob.connectToServer());
+	QVERIFY(bob.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return bob.ownSession() != 0; }, 15000));
 	bob.announceCapability();
 
@@ -497,11 +512,11 @@ void TestFileTransferE2E::endToEndPasswordTransfer() {
 	E2EClient alice("carol", m_tempDir.filePath("carol.sqlite"), this);
 	E2EClient bob("dave", m_tempDir.filePath("dave.sqlite"), this);
 
-	QVERIFY(alice.connectToServer());
+	QVERIFY(alice.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return alice.ownSession() != 0; }, 15000));
 	alice.announceCapability();
 
-	QVERIFY(bob.connectToServer());
+	QVERIFY(bob.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return bob.ownSession() != 0; }, 15000));
 	bob.announceCapability();
 
@@ -579,15 +594,15 @@ void TestFileTransferE2E::capabilityGating() {
 	E2EClient bob("frank", m_tempDir.filePath("frank.sqlite"), this);
 	E2EClient eve("eve", m_tempDir.filePath("eve.sqlite"), this);   // plain client
 
-	QVERIFY(alice.connectToServer());
+	QVERIFY(alice.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return alice.ownSession() != 0; }, 15000));
 	alice.announceCapability();
 
-	QVERIFY(bob.connectToServer());
+	QVERIFY(bob.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return bob.ownSession() != 0; }, 15000));
 	bob.announceCapability();
 
-	QVERIFY(eve.connectToServer());
+	QVERIFY(eve.connectToServer(m_serverPort));
 	QVERIFY(waitFor([&]() { return eve.ownSession() != 0; }, 15000));
 	eve.announceCapability(); // Capable but deliberately unselected.
 
@@ -642,7 +657,7 @@ void TestFileTransferE2E::concurrentTargetedLargeDelivery() {
 	E2EClient second("large-second", m_tempDir.filePath("large-second.sqlite"), this);
 	E2EClient other("large-other", m_tempDir.filePath("large-other.sqlite"), this);
 	for (E2EClient *client : { &sender, &first, &second, &other }) {
-		QVERIFY(client->connectToServer());
+		QVERIFY(client->connectToServer(m_serverPort));
 		QVERIFY(waitFor([&]() { return client->ownSession() != 0; }, 15000));
 		client->announceCapability();
 	}
@@ -667,8 +682,8 @@ void TestFileTransferE2E::concurrentTargetedLargeDelivery() {
 	for (E2EClient *client : { &sender, &first, &second })
 		client->installEngine();
 	PQFT::FileTransferEngine::Config config;
-	config.sendRateBytesPerSecond = 900000;
-	config.aggregateSendRate      = 900000;
+	config.sendRateBytesPerSecond = 9000000;
+	config.aggregateSendRate      = 9000000;
 	config.chunkSize              = 128 * 1024;
 	sender.engine().setConfig(config);
 	QSignalSpy sent(&sender.engine(), &PQFT::FileTransferEngine::transferUpdated);
@@ -726,7 +741,7 @@ void TestFileTransferE2E::competingSendersRetryAggregateBudget() {
 	E2EClient second("competing-second", m_tempDir.filePath("competing-second.sqlite"), this);
 	E2EClient recipient("competing-recipient", m_tempDir.filePath("competing-recipient.sqlite"), this);
 	for (E2EClient *client : { &first, &second, &recipient }) {
-		QVERIFY(client->connectToServer());
+		QVERIFY(client->connectToServer(m_serverPort));
 		QVERIFY(waitFor([&]() { return client->ownSession() != 0; }, 15000));
 		client->announceCapability();
 		QVERIFY(client->identity()->createDeviceIdentity());
@@ -749,8 +764,8 @@ void TestFileTransferE2E::competingSendersRetryAggregateBudget() {
 	for (E2EClient *client : { &first, &second, &recipient })
 		client->installEngine();
 	PQFT::FileTransferEngine::Config config;
-	config.sendRateBytesPerSecond = 900000;
-	config.aggregateSendRate      = 900000;
+	config.sendRateBytesPerSecond = 9000000;
+	config.aggregateSendRate      = 9000000;
 	config.chunkSize              = 128 * 1024;
 	first.engine().setConfig(config);
 	second.engine().setConfig(config);

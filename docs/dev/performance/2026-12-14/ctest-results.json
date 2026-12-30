@@ -1,0 +1,22 @@
+{
+  "baseline": {
+    "name": "Linux-c++",
+    "tests": "47",
+    "failures": "2",
+    "disabled": "1",
+    "skipped": "0",
+    "hostname": "codex-agents",
+    "time": "240",
+    "timestamp": "2026-12-14T17:59:39"
+  },
+  "candidate": {
+    "name": "Linux-c++",
+    "tests": "47",
+    "failures": "2",
+    "disabled": "1",
+    "skipped": "0",
+    "hostname": "codex-agents",
+    "time": "242",
+    "timestamp": "2026-12-14T18:11:29"
+  }
+}

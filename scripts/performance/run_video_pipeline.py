@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# Copyright The Mumble Developers. All rights reserved.
+# Use of this source code is governed by a BSD-style license
+# that can be found in the LICENSE file at the root of the
+# Mumble source tree or at <https://www.mumble.info/LICENSE>.
+
 """Run the production video pipeline over loopback TLS through a real server.
 
 Linux/glibc only. Invoke under xvfb-run with a 1920x1080x24 screen. Each sample
@@ -108,16 +113,16 @@ def summarize(rows):
             "cpu_percent": [100 * row["cpu_seconds"] / row["seconds"] for row in data],
             "peak_rss_mib": [row["peak_rss_kib"] / 1024 for row in data],
             "event_loop_gap_ms_p99": [sorted(row["event_loop_gap_ms"])[int(.99 * (len(row["event_loop_gap_ms"]) - 1))] for row in data],
+            "allocation_calls_per_frame": [statistics.mean(a[0] for a in row["allocations"]) for row in data],
+            "allocation_bytes_per_frame": [statistics.mean(a[1] for a in row["allocations"]) for row in data],
+            "large_allocations_per_frame": [statistics.mean(a[2] for a in row["allocations"]) for row in data],
+            "large_allocation_bytes_per_frame": [statistics.mean(a[3] for a in row["allocations"]) for row in data],
         }
         if role == "sender":
             values.update({
                 "packetize_ms_mean": [statistics.mean(row["packetize_ms"]) for row in data],
                 "packetize_allocation_calls_per_frame": [statistics.mean(a[0] for a in row["packetize_allocations"]) for row in data],
                 "packetize_allocation_bytes_per_frame": [statistics.mean(a[1] for a in row["packetize_allocations"]) for row in data],
-                "allocation_calls_per_frame": [statistics.mean(a[0] for a in row["allocations"]) for row in data],
-                "allocation_bytes_per_frame": [statistics.mean(a[1] for a in row["allocations"]) for row in data],
-                "large_allocations_per_frame": [statistics.mean(a[2] for a in row["allocations"]) for row in data],
-                "large_allocation_bytes_per_frame": [statistics.mean(a[3] for a in row["allocations"]) for row in data],
                 "encoded_bytes_per_frame": [row["encoded_bytes"] / row["frames"] for row in data],
                 "tunnel_bytes_per_frame": [row["tunnel_bytes"] / row["frames"] for row in data],
             })
@@ -135,19 +140,27 @@ def summarize(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--client", type=Path, required=True)
+    parser.add_argument("--baseline", type=Path, help="Alternate this baseline client with --client")
     parser.add_argument("--server", type=Path, required=True)
     parser.add_argument("--allocator", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--repeat", type=int, default=5)
     args = parser.parse_args()
-    for name in ("client", "server", "allocator", "output"):
-        setattr(args, name, getattr(args, name).resolve())
+    for name in ("client", "server", "allocator", "output", "baseline"):
+        if getattr(args, name) is not None:
+            setattr(args, name, getattr(args, name).resolve())
     args.output.mkdir(parents=True, exist_ok=False)
-    rows = []
+    clients = [("baseline", args.baseline), ("candidate", args.client)] if args.baseline else [("candidate", args.client)]
+    rows = {label: [] for label, _ in clients}
     for number in range(args.repeat):
-        rows.append(sample(args, number))
-        print(f"Completed sample {number + 1}/{args.repeat}", flush=True)
-    (args.output / "summary.json").write_text(json.dumps(summarize(rows), indent=2) + "\n")
+        for label, client in clients:
+            variant = argparse.Namespace(**vars(args))
+            variant.client = client
+            variant.output = args.output / label if args.baseline else args.output
+            rows[label].append(sample(variant, number))
+            print(f"Completed {label} sample {number + 1}/{args.repeat}", flush=True)
+    summary = {label: summarize(data) for label, data in rows.items()} if args.baseline else summarize(rows["candidate"])
+    (args.output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
 
 
 if __name__ == "__main__":

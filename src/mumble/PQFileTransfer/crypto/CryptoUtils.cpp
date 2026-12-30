@@ -7,7 +7,6 @@
 
 #include "crypto/CryptographicRandom.h"
 
-#include <openssl/bn.h>
 #include <openssl/core_names.h>
 #include <openssl/evp.h>
 #include <openssl/kdf.h>
@@ -58,18 +57,6 @@ qsizetype SecureBytes::size() const {
 	return m_data.size();
 }
 
-bool SecureBytes::isEmpty() const {
-	return m_data.isEmpty();
-}
-
-bool SecureBytes::operator==(const SecureBytes &other) const {
-	return constantTimeEquals(m_data, other.m_data);
-}
-
-bool SecureBytes::operator!=(const SecureBytes &other) const {
-	return !(*this == other);
-}
-
 void SecureBytes::clear() {
 	if (!m_data.isEmpty()) {
 		OPENSSL_cleanse(m_data.data(), static_cast< size_t >(m_data.size()));
@@ -94,12 +81,6 @@ QByteArray randomBytes(qsizetype size) {
 void zeroize(QByteArray &buffer) {
 	if (!buffer.isEmpty()) {
 		OPENSSL_cleanse(buffer.data(), static_cast< size_t >(buffer.size()));
-	}
-}
-
-void zeroize(char *data, qsizetype size) {
-	if (data && size > 0) {
-		OPENSSL_cleanse(data, static_cast< size_t >(size));
 	}
 }
 
@@ -428,7 +409,7 @@ bool aesGcmDecrypt(QByteArray &out, const QByteArray &key, const QByteArray &non
 	}
 
 	if (ok) {
-		out.resize(ciphertextLen > 0 ? ciphertextLen : 0);
+		out.resize(ciphertextLen);
 		int written = 0;
 		int total   = 0;
 		if (ciphertextLen > 0) {

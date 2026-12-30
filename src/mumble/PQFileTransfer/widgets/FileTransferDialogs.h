@@ -25,7 +25,6 @@
 class QCheckBox;
 class QDialogButtonBox;
 class QToolButton;
-class QVBoxLayout;
 
 /// Safety-number verification. Modal; `verified()` tells whether the user
 /// confirmed the numbers match out-of-band (QR / in person / voice).
@@ -39,6 +38,8 @@ public:
 		Sending,
 		/// The user chose to verify a known contact (user menu).
 		Manual,
+		/// Read-only comparison, including while a sender waits for approval.
+		Comparison,
 	};
 
 	SafetyNumberDialog(const QString &peerName, const QString &safetyDigits, const QByteArray &qrPayload,
@@ -46,15 +47,18 @@ public:
 
 	bool verified() const { return m_verified; }
 
+signals:
+	void comparisonRequested();
+
 private:
 	bool m_verified = false;
 };
 
-/// Simple password entry with optional confirmation and a strength hint.
+/// Password entry with confirmation and a strength hint.
 class FilePasswordWidget : public QWidget {
 	Q_OBJECT
 public:
-	explicit FilePasswordWidget(bool withConfirmation, QWidget *parent = nullptr);
+	explicit FilePasswordWidget(QWidget *parent = nullptr);
 
 	/// The entered password (empty when too weak / mismatching).
 	QByteArray password() const;

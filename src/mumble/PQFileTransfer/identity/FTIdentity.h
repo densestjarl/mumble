@@ -11,11 +11,9 @@
 #define MUMBLE_MUMBLE_PQFILETRANSFER_IDENTITY_FTIDENTITY_H_
 
 #include "PQFileTransfer/PQFTConstants.h"
-#include "PQFileTransfer/crypto/Argon2Wrap.h"
 #include "PQFileTransfer/crypto/CryptoUtils.h"
 
 #include <QByteArray>
-#include <QDate>
 #include <QSqlDatabase>
 #include <QString>
 
@@ -122,6 +120,9 @@ private:
 	bool loadRow(StoredRow &row) const;
 	bool storeWrapped(bool insert, const QByteArray &pubkey, const QByteArray &wrapped, const QByteArray &kekSalt,
 					  const QByteArray &nonce, const QString &kdfParams);
+	bool wrapAndStoreWithDevice(bool insert, const QByteArray &pubkey, const SecureBytes &secretKey);
+	bool wrapAndStoreWithPassphrase(bool insert, const QByteArray &pubkey, const SecureBytes &secretKey,
+									const QString &passphrase);
 	bool finishUnlock(const StoredRow &row, const QByteArray &kek);
 
 	QSqlDatabase m_db;

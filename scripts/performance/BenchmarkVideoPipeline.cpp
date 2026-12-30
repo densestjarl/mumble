@@ -80,6 +80,7 @@ int main(int argc, char **argv) {
 	QCryptographicHash encodedHash(QCryptographicHash::Sha256), decodedHash(QCryptographicHash::Sha256),
 		inputHash(QCryptographicHash::Sha256);
 	QElapsedTimer operation, elapsed, gap;
+	std::array< std::uint64_t, 6 > pendingAllocations{};
 	double cpuStart            = 0;
 	double decodeMS            = 0;
 	using Begin                = void (*)();
@@ -145,6 +146,22 @@ int main(int argc, char **argv) {
 		decodeMS += static_cast< double >(operation.nsecsElapsed()) / 1e6;
 		std::array< std::uint64_t, 6 > counts{};
 		allocationEnd(counts.data());
+		if (image.size() != QSize(1920, 1080)) {
+			qFatal("Decoded frame has unexpected dimensions");
+		}
+		const auto checkColor = [&](int x, int y, const QColor &expected) {
+			const QColor actual = image.pixelColor(x, y);
+			if (qAbs(actual.red() - expected.red()) > 8 || qAbs(actual.green() - expected.green()) > 8
+				|| qAbs(actual.blue() - expected.blue()) > 8) {
+				qFatal("Decoded frame colors differ from the source scene");
+			}
+		};
+		checkColor(1900, 1000, QColor(25, 30, 40));
+		checkColor((frames * 13) % (1920 - 120) + 60, 360, QColor(210, 90, 60));
+		for (std::size_t i = 0; i < counts.size(); ++i) {
+			counts[i] += pendingAllocations[i];
+		}
+		pendingAllocations = {};
 		if (frames >= WarmupFrames) {
 			frameMS.append(decodeMS);
 			QJsonArray row;
@@ -180,7 +197,7 @@ int main(int argc, char **argv) {
 						 allocationBegin();
 						 packetize.start();
 						 const std::vector< std::vector< unsigned char > > fragments =
-							 Mumble::Video::packetizeFrame(session, data, number, width, height, key);
+							 mumble::Video::packetizeFrame(session, data, number, width, height, key);
 						 const double fragmentMS = static_cast< double >(packetize.nsecsElapsed()) / 1e6;
 						 std::array< std::uint64_t, 6 > packetCounts{};
 						 allocationEnd(packetCounts.data());
@@ -269,12 +286,12 @@ int main(int argc, char **argv) {
 					frameTimer.start(66);
 				}
 			} else if (type == 1 && !sender) {
-				Mumble::Protocol::UDPDecoder< Mumble::Protocol::Role::Client > decoder(
+				mumble::Protocol::UDPDecoder< mumble::Protocol::Role::Client > decoder(
 					Version::fromComponents(1, 5, 0));
-				if (!decoder.decode(std::span< const Mumble::Protocol::byte >(
-						reinterpret_cast< const Mumble::Protocol::byte * >(data.constData()),
+				if (!decoder.decode(std::span< const mumble::Protocol::byte >(
+						reinterpret_cast< const mumble::Protocol::byte * >(data.constData()),
 						static_cast< std::size_t >(data.size())))
-					|| decoder.getMessageType() != Mumble::Protocol::UDPMessageType::Video) {
+					|| decoder.getMessageType() != mumble::Protocol::UDPMessageType::Video) {
 					continue;
 				}
 				if (frames == WarmupFrames && !elapsed.isValid()) {
@@ -287,6 +304,9 @@ int main(int argc, char **argv) {
 				std::array< std::uint64_t, 6 > counts{};
 				allocationEnd(counts.data());
 				if (before == frames) {
+					for (std::size_t i = 0; i < counts.size(); ++i) {
+						pendingAllocations[i] += counts[i];
+					}
 					decodeMS += static_cast< double >(operation.nsecsElapsed()) / 1e6;
 				}
 				if (frames == TotalFrames) {

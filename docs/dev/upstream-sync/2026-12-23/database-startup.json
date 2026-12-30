@@ -1,0 +1,97 @@
+{
+  "master-to-fork": {
+    "database_integrity": "ok",
+    "server_listened": true,
+    "meta_columns": [
+      "meta_key",
+      "meta_value"
+    ],
+    "meta_rows": [
+      [
+        "schema_version",
+        "11"
+      ],
+      [
+        "pbkdf2_iterations",
+        "32000"
+      ]
+    ],
+    "full_fixture_pass": false
+  },
+  "fork-to-master": {
+    "database_integrity": "ok",
+    "server_listened": true,
+    "meta_columns": [
+      "meta_key",
+      "meta_value"
+    ],
+    "meta_rows": [
+      [
+        "schema_version",
+        "11"
+      ],
+      [
+        "pbkdf2_iterations",
+        "32000"
+      ]
+    ],
+    "full_fixture_pass": false
+  },
+  "master-to-stable": {
+    "database_integrity": "ok",
+    "server_listened": false,
+    "meta_columns": [
+      "meta_key",
+      "meta_value"
+    ],
+    "meta_rows": [
+      [
+        "schema_version",
+        "11"
+      ],
+      [
+        "pbkdf2_iterations",
+        "32000"
+      ]
+    ],
+    "full_fixture_pass": false
+  },
+  "stable-to-fork": {
+    "database_integrity": "ok",
+    "server_listened": true,
+    "meta_columns": [
+      "meta_key",
+      "meta_value"
+    ],
+    "meta_rows": [
+      [
+        "pbkdf2_iterations",
+        "32000"
+      ],
+      [
+        "schema_version",
+        "11"
+      ]
+    ],
+    "full_fixture_pass": true
+  },
+  "fork-to-stable": {
+    "database_integrity": "ok",
+    "server_listened": false,
+    "meta_columns": [
+      "meta_key",
+      "meta_value"
+    ],
+    "meta_rows": [
+      [
+        "schema_version",
+        "11"
+      ],
+      [
+        "pbkdf2_iterations",
+        "32000"
+      ]
+    ],
+    "full_fixture_pass": false
+  }
+}

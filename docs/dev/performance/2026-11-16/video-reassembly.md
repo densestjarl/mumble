@@ -78,10 +78,11 @@ the serial baseline; they are excluded from every published summary.
 The optional Linux pipeline harness is now on `master` under
 [scripts/performance](../../../../scripts/performance/README.md) (merged in #66 as
 `552d49611`). To reproduce the streaming check on a merged tree, configure with
-`-Dvideo-pipeline-benchmark=ON` (with `screen-sharing` enabled) and apply the
-small [measurement patch](streaming-measurement.patch) in `scripts/performance/`
-with `patch -p1` so allocation counts accumulate across all receiver fragments
-instead of only the completing packet. The committed baseline and candidate runs
+`-Dvideo-pipeline-benchmark=ON` (with `screen-sharing` enabled) and use a harness
+that accumulates allocation counts across all receiver fragments instead of only
+the completing packet. The current harness includes this correction; for historical
+harness revisions, apply the small [measurement patch](streaming-measurement.patch)
+in `scripts/performance/` with `patch -p1`. The committed baseline and candidate runs
 used the identical harness files from commit
 `5e3e766202ca5b083e00da083db79a10b38f8102` before #66 merged, without #66's
 packetizer optimization. The same harness and patch were used on both revisions.

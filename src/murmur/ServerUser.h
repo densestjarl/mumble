@@ -22,6 +22,7 @@
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QStringList>
+#include <QtCore/QUuid>
 
 #ifdef Q_OS_WIN
 #	include <winsock2.h>
@@ -106,8 +107,8 @@ public:
 	std::int64_t activityTime() const;
 	void resetActivityTime();
 
-	void sendMessage(const ::google::protobuf::Message &msg, Mumble::Protocol::TCPMessageType msgType);
-	void sendMessage(const ::google::protobuf::Message &msg, Mumble::Protocol::TCPMessageType msgType,
+	void sendMessage(const ::google::protobuf::Message &msg, mumble::Protocol::TCPMessageType msgType);
+	void sendMessage(const ::google::protobuf::Message &msg, mumble::Protocol::TCPMessageType msgType,
 					 QByteArray &cache);
 
 	float dUDPPingAvg, dUDPPingVar;
@@ -149,10 +150,13 @@ public:
 	BandwidthRecord bwr;
 	/// Video traffic is metered separately from voice (bwr) so one cannot starve the other.
 	BandwidthRecord bwrVideo;
+	/// Receiver preference. A null selection with reception enabled means all.
+	bool bReceiveVideo = true;
+	QUuid m_selectedVideoStream;
+	/// Changes each time sharing starts, even when a session number is reused.
+	QUuid m_videoStream;
 	/// Chat file-transfer traffic, metered separately from voice and video.
 	FileBandwidthRecord bwrFile;
-	/// True when the client announced UserState.file_transfer_capable.
-	bool bFileTransferCapable = false;
 	struct sockaddr_storage saiUdpAddress;
 	struct sockaddr_storage saiTcpLocalAddress;
 

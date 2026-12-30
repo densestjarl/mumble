@@ -42,9 +42,7 @@
 #include "Screen.h"
 #include "ScreenCapture.h"
 #include "ScreenPickerDialog.h"
-#ifdef Q_OS_MAC
-#	include "SCKitCapture.h"
-#elif defined(HAS_WAYLAND_PORTAL)
+#ifdef HAS_WAYLAND_PORTAL
 #	include "XdgPortalCapture.h"
 #endif
 #include "ScreenShareReceiver.h"
@@ -99,7 +97,6 @@
 #include <QtCore/QUrlQuery>
 #include <QtGui/QClipboard>
 #include <QtGui/QDesktopServices>
-#include <QtGui/QGuiApplication>
 #include <QtGui/QImageReader>
 #include <QtGui/QScreen>
 #include <QtGui/QWindow>
@@ -123,8 +120,11 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "widgets/EventFilters.h"
+
+using namespace mumble;
 
 MessageBoxEvent::MessageBoxEvent(QString m) : QEvent(static_cast< QEvent::Type >(MB_QEVENT)) {
 	msg = m;
@@ -177,7 +177,7 @@ MainWindow::MainWindow(QWidget *p)
 	forceQuit     = false;
 	restartOnQuit = false;
 
-	Channel::add(Mumble::ROOT_CHANNEL_ID, tr("Root"));
+	Channel::add(ROOT_CHANNEL_ID, tr("Root"));
 
 	aclEdit   = nullptr;
 	banEdit   = nullptr;
@@ -260,9 +260,26 @@ MainWindow::MainWindow(QWidget *p)
 			&MainWindow::onFileTransferUpdated);
 	connect(Global::get().fileTransferManager, &FileTransferManager::firstContact, this,
 			&MainWindow::onFileFirstContact);
+	connect(Global::get().fileTransferManager, &FileTransferManager::safetyNumberRequested, this,
+			[this](const QString &name, const QByteArray &fingerprint) {
+				if (fingerprint.isEmpty()) {
+					Global::get().l->log(
+						Log::Information,
+						tr("Start a file transfer with %1 to compare safety numbers.").arg(name.toHtmlEscaped()));
+					return;
+				}
+				auto *manager = Global::get().fileTransferManager;
+				if (!manager || !manager->hasUsableIdentity())
+					return;
+
+				const QByteArray own = manager->identity()->fingerprint();
+				auto *dialog         = new SafetyNumberDialog(name, PQFT::safetyNumber(own, fingerprint),
+															  PQFT::safetyQrPayload(own, fingerprint), this,
+															  SafetyNumberDialog::Purpose::Comparison);
+				dialog->setAttribute(Qt::WA_DeleteOnClose);
+				dialog->open();
+			});
 	connect(Global::get().fileTransferManager, &FileTransferManager::peerBlocked, this, &MainWindow::onFilePeerBlocked);
-	connect(Global::get().fileTransferManager, &FileTransferManager::passwordRequired, this,
-			&MainWindow::onFilePasswordRequired);
 	connect(Global::get().fileTransferManager, &FileTransferManager::trustChanged, this,
 			[this]() { qtvUsers->viewport()->update(); });
 	connect(
@@ -750,7 +767,7 @@ MainWindow::~MainWindow() {
 	delete qdwLog->titleBarWidget();
 	delete pmModel;
 	delete qtvUsers;
-	delete Channel::get(Mumble::ROOT_CHANNEL_ID);
+	delete Channel::get(ROOT_CHANNEL_ID);
 }
 
 void MainWindow::msgBox(QString msg) {
@@ -1306,7 +1323,7 @@ void MainWindow::toggleSearchDialogVisibility() {
 			position = mapToGlobal(QPoint(0, 0));
 		}
 
-		if (Mumble::QtUtils::positionIsOnScreen(position)) {
+		if (QtUtils::positionIsOnScreen(position)) {
 			// Move the search dialog to the same origin as the MainWindow is
 			m_searchDialog->move(position);
 		}
@@ -1477,7 +1494,7 @@ void MainWindow::openUrl(const QUrl &url) {
 	}
 
 	QString host        = url.host();
-	unsigned short port = static_cast< unsigned short >(url.port(Mumble::DEFAULT_PORT));
+	unsigned short port = static_cast< unsigned short >(url.port(DEFAULT_PORT));
 	QString user        = url.userName();
 	QString pw          = url.password();
 	qsDesiredChannel    = url.path();
@@ -1499,14 +1516,21 @@ void MainWindow::openUrl(const QUrl &url) {
 		}
 	}
 
+	// Remember the link's server so that it is still there the next time Mumble starts.
+	m_linkedServer = LinkedServer{ name.isEmpty() ? host : name, host, port };
+
 	Global::get().db->fuzzyMatch(name, user, pw, host, port);
 
 	if (user.isEmpty()) {
 		bool ok;
-		user = QInputDialog::getText(this, tr("Connecting to %1").arg(url.toString()), tr("Enter username"),
-									 QLineEdit::Normal, Global::get().s.qsUsername, &ok);
-		if (!ok || user.isEmpty())
+		// The link may contain the server password, so do not show it in full.
+		user = QInputDialog::getText(this, tr("Connecting to %1").arg(m_linkedServer->name), tr("Enter username"),
+									 QLineEdit::Normal, Global::get().s.qsUsername, &ok)
+				   .trimmed();
+		if (!ok || user.isEmpty()) {
+			m_linkedServer.reset();
 			return;
+		}
 		Global::get().s.qsUsername = user;
 	}
 
@@ -1533,7 +1557,7 @@ void MainWindow::openUrl(const QUrl &url) {
 void MainWindow::findDesiredChannel() {
 	bool found          = false;
 	QStringList qlChans = qsDesiredChannel.split(QLatin1String("/"));
-	Channel *chan       = Channel::get(Mumble::ROOT_CHANNEL_ID);
+	Channel *chan       = Channel::get(ROOT_CHANNEL_ID);
 	QString str         = QString();
 	while (chan && qlChans.count() > 0) {
 		QString elem = qlChans.takeFirst().toLower();
@@ -1964,6 +1988,9 @@ void MainWindow::qmUser_aboutToShow() {
 														  "was not marked as verified.")
 														   .arg(shown->name.toHtmlEscaped()));
 			});
+		} else if (shown && manager->hasUsableIdentity()) {
+			QAction *compare = qmUser->addAction(tr("Show file safety number…"));
+			connect(compare, &QAction::triggered, this, [manager, shown]() { manager->requestSafetyNumber(*shown); });
 		}
 		if (shown && !shown->fingerprint.isEmpty()) {
 			QAction *reset = qmUser->addAction(tr("Reset file identity…"));
@@ -2694,7 +2721,7 @@ void MainWindow::qmChannel_aboutToShow() {
 			remove = true;
 		}
 		if (!c) {
-			c = Channel::get(Mumble::ROOT_CHANNEL_ID);
+			c = Channel::get(ROOT_CHANNEL_ID);
 		}
 		unlinkall = (home->qhLinks.count() > 0);
 		if (home != c) {
@@ -2835,7 +2862,7 @@ void MainWindow::on_qaChannelRemove_triggered() {
 void MainWindow::on_qaChannelACL_triggered() {
 	Channel *c = getContextMenuChannel();
 	if (!c)
-		c = Channel::get(Mumble::ROOT_CHANNEL_ID);
+		c = Channel::get(ROOT_CHANNEL_ID);
 	unsigned int id = c->iId;
 
 	if (!c->qbaDescHash.isEmpty() && c->qsDesc.isEmpty()) {
@@ -2860,7 +2887,7 @@ void MainWindow::on_qaChannelLink_triggered() {
 	Channel *c = ClientUser::get(Global::get().uiSession)->cChannel;
 	Channel *l = getContextMenuChannel();
 	if (!l)
-		l = Channel::get(Mumble::ROOT_CHANNEL_ID);
+		l = Channel::get(ROOT_CHANNEL_ID);
 
 	Global::get().sh->addChannelLink(c->iId, l->iId);
 }
@@ -2869,7 +2896,7 @@ void MainWindow::on_qaChannelUnlink_triggered() {
 	Channel *c = ClientUser::get(Global::get().uiSession)->cChannel;
 	Channel *l = getContextMenuChannel();
 	if (!l)
-		l = Channel::get(Mumble::ROOT_CHANNEL_ID);
+		l = Channel::get(ROOT_CHANNEL_ID);
 
 	Global::get().sh->removeChannelLink(c->iId, l->iId);
 }
@@ -3290,7 +3317,7 @@ Channel *MainWindow::mapChannel(int idx) const {
 	if (idx < 0) {
 		switch (idx) {
 			case SHORTCUT_TARGET_ROOT:
-				c = Channel::get(Mumble::ROOT_CHANNEL_ID);
+				c = Channel::get(ROOT_CHANNEL_ID);
 				break;
 			case SHORTCUT_TARGET_PARENT:
 			case SHORTCUT_TARGET_CURRENT:
@@ -3875,7 +3902,7 @@ void MainWindow::serverConnected() {
 	updateFavoriteButton();
 	qaServerBanList->setEnabled(true);
 
-	Channel *root = Channel::get(Mumble::ROOT_CHANNEL_ID);
+	Channel *root = Channel::get(ROOT_CHANNEL_ID);
 	pmModel->renameChannel(root, tr("Root"));
 	pmModel->setCommentHash(root, QByteArray());
 	root->uiPermissions = 0;
@@ -4240,7 +4267,7 @@ void MainWindow::customEvent(QEvent *evt) {
 
 #ifdef QT_NO_DEBUG
 #	define PROCESS_MUMBLE_TCP_MESSAGE(name, value)                                                    \
-		case Mumble::Protocol::TCPMessageType::name: {                                                 \
+		case Protocol::TCPMessageType::name: {                                                         \
 			MumbleProto::name msg;                                                                     \
 			if (msg.ParseFromArray(shme->qbaMsg.constData(), static_cast< int >(shme->qbaMsg.size()))) \
 				msg##name(msg);                                                                        \
@@ -4248,12 +4275,12 @@ void MainWindow::customEvent(QEvent *evt) {
 		}
 #else
 #	define PROCESS_MUMBLE_TCP_MESSAGE(name, value)                                                      \
-		case Mumble::Protocol::TCPMessageType::name: {                                                   \
+		case Protocol::TCPMessageType::name: {                                                           \
 			MumbleProto::name msg;                                                                       \
 			if (msg.ParseFromArray(shme->qbaMsg.constData(), static_cast< int >(shme->qbaMsg.size()))) { \
 				printf("%s:\n", #name);                                                                  \
-				if (shme->type != Mumble::Protocol::TCPMessageType::FileData                             \
-					&& shme->type != Mumble::Protocol::TCPMessageType::FileTransferControl)              \
+				if (shme->type != mumble::Protocol::TCPMessageType::FileData                             \
+					&& shme->type != mumble::Protocol::TCPMessageType::FileTransferControl)              \
 					msg.PrintDebugString();                                                              \
 				msg##name(msg);                                                                          \
 			}                                                                                            \
@@ -4402,6 +4429,7 @@ void MainWindow::openServerConnectDialog(bool autoconnect) {
 
 	if (res == QDialog::Accepted) {
 		recreateServerHandler();
+		m_linkedServer.reset();
 		qsDesiredChannel = QString();
 		rtLast           = MumbleProto::Reject_RejectType_None;
 		bRetryServer     = true;
@@ -4443,6 +4471,24 @@ void MainWindow::addServerAsFavorite() {
 	qaServerAddToFavorites->setEnabled(false);
 	Global::get().l->log(Log::Information,
 						 tr("Added %1 to favorites.").arg(Log::msgColor(host.toHtmlEscaped(), Log::Server)));
+}
+
+void MainWindow::saveLinkedServerAsFavorite() {
+	const std::optional< LinkedServer > linked = std::exchange(m_linkedServer, std::nullopt);
+	if (!linked || Global::get().uiSession == 0) {
+		return;
+	}
+	QString host, username, password;
+	unsigned short port;
+	Global::get().sh->getConnectionInfo(host, port, username, password);
+	// The user may have connected elsewhere through the connect dialog in the meantime.
+	if (host != linked->host || port != linked->port || Global::get().db->isFavorite(host, port)) {
+		return;
+	}
+	Global::get().db->addFavorite(ServerItem(linked->name, host, port, username, password).toFavoriteServer());
+	updateFavoriteButton();
+	Global::get().l->log(Log::Information,
+						 tr("Added %1 to favorites.").arg(Log::msgColor(linked->name.toHtmlEscaped(), Log::Server)));
 }
 
 void MainWindow::openServerInformationDialog() {
@@ -4582,48 +4628,32 @@ void MainWindow::screenShare() {
 				Qt::SingleShotConnection);
 		};
 
-#	ifdef Q_OS_MAC
-		// ScreenCaptureKit's picker cannot select cameras, so first present Mumble's
-		// source-mode picker. A camera starts directly; screen/window selection is
-		// delegated to the native privacy-preserving picker on macOS 14+.
-		{
-			ScreenPickerDialog dlg(this);
-			if (dlg.exec() != QDialog::Accepted) {
-				qaScreenShare->setChecked(false);
-				return;
-			}
-
-			const CaptureSource source = dlg.selectedSource();
-			sc->setSource(source);
-			waitForCapture(source.type == CaptureSource::Type::Webcam);
-			if (source.type == CaptureSource::Type::NativePicker) {
-				sc->startCaptureNative();
-			} else {
-				sc->startCapture();
-			}
-			return;
-		}
-#	elif defined(HAS_WAYLAND_PORTAL)
-		{
-			const bool useNativePicker = xdg_portal_isNativePickerAvailable();
-			if (useNativePicker) {
-				// Async path: show the xdg-desktop-portal picker on Wayland Linux.
-				// The picker is a non-blocking overlay; we return immediately and wait for signals.
-				waitForCapture(false);
-				sc->startCaptureNative();
-				return; // Don't send UserState yet — wait for captureStarted.
-			}
+#	ifdef HAS_WAYLAND_PORTAL
+		if (xdg_portal_isNativePickerAvailable()) {
+			// Async path: show the xdg-desktop-portal picker on Wayland Linux.
+			// The picker is a non-blocking overlay; we return immediately and wait for signals.
+			waitForCapture(false);
+			sc->startCaptureNative();
+			return; // Don't send UserState yet — wait for captureStarted.
 		}
 #	endif
 
-		// Sync path: show ScreenPickerDialog on platforms without a native picker.
+		// Present Mumble's source picker; on macOS 14+ screen/window selection delegates
+		// to ScreenCaptureKit's native picker via CaptureSource::Type::NativePicker.
 		ScreenPickerDialog dlg(this);
 		if (dlg.exec() != QDialog::Accepted) {
 			qaScreenShare->setChecked(false);
 			return;
 		}
-		sc->setSource(dlg.selectedSource());
-		waitForCapture(dlg.selectedSource().type == CaptureSource::Type::Webcam);
+		const CaptureSource source = dlg.selectedSource();
+		sc->setSource(source);
+		waitForCapture(source.type == CaptureSource::Type::Webcam);
+#	ifdef Q_OS_MACOS
+		if (source.type == CaptureSource::Type::NativePicker) {
+			sc->startCaptureNative();
+			return;
+		}
+#	endif
 		sc->startCapture();
 #else
 		Global::get().sc->startCapture();
@@ -4650,21 +4680,21 @@ void MainWindow::sendScreenShareFrame(QByteArray encodedData, quint64 frameNumbe
 		m_videoPacerConnectionId = sh->getConnectionID();
 		const std::weak_ptr< ServerHandler > destination = sh;
 		const auto &profile =
-			m_selfShareIsWebcam ? Mumble::VideoQuality::webcamProfile() : Mumble::VideoQuality::screenShareProfile();
-		m_videoPacketPacer = std::make_unique< Mumble::Video::PacketPacer >(
-			Mumble::VideoQuality::wireBitRate(profile), [this, destination](const Mumble::Video::VideoPacket &packet) {
+			m_selfShareIsWebcam ? mumble::VideoQuality::webcamProfile() : mumble::VideoQuality::screenShareProfile();
+		m_videoPacketPacer = std::make_unique< mumble::Video::PacketPacer >(
+			mumble::VideoQuality::wireBitRate(profile), [this, destination](const mumble::Video::VideoPacket &packet) {
 				if (!m_selfShareAnnounced || !Global::get().sc || !Global::get().sc->isCapturing())
 					return;
 				if (auto handler = destination.lock();
 					handler && handler == Global::get().sh && Global::get().uiSession)
 					handler->sendMessage(packet.data(), static_cast< int >(packet.size()));
 			});
-		connect(m_videoPacketPacer.get(), &Mumble::Video::PacketPacer::keyframeRequested, Global::get().sc,
+		connect(m_videoPacketPacer.get(), &mumble::Video::PacketPacer::keyframeRequested, Global::get().sc,
 				&ScreenCapture::requestKeyframe);
 	}
 	// Rejections and abandoned backlog are counted and rate-limited warnings come from the pacer.
 	m_videoPacketPacer->enqueue(
-		Mumble::Video::packetizeFrame(p->uiSession, encodedData, frameNumber, width, height, isKeyFrame), isKeyFrame);
+		mumble::Video::packetizeFrame(p->uiSession, encodedData, frameNumber, width, height, isKeyFrame), isKeyFrame);
 }
 
 void MainWindow::onRemoteFrameDecoded(quint32 senderSession, QImage frame) {
@@ -5090,7 +5120,7 @@ void MainWindow::onFileTransferUpdated(const PQFT::FTTransferInfo &info) {
 		} else {
 			intro = tr("You are sending a file:");
 		}
-		Global::get().l->log(Log::Information, intro + Log::fileCardToHtml(info.transferId));
+		Global::get().l->log(Log::Information, intro + PQFT::fileCardToHtml(info.transferId));
 	}
 }
 
@@ -5195,6 +5225,11 @@ void MainWindow::onFileFirstContact(unsigned int peerSession, const QByteArray &
 																		 : SafetyNumberDialog::Purpose::Receiving);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 		m_fileVerificationActive = true;
+		connect(dialog, &SafetyNumberDialog::comparisonRequested, manager,
+				[manager, dialog, peerSession, peerFingerprint, token]() {
+					if (!manager->beginFirstContactComparison(peerSession, peerFingerprint, token))
+						dialog->reject();
+				});
 		connect(
 			manager, &FileTransferManager::firstContactCancelled, dialog,
 			[dialog, token](quint64 cancelled) {
@@ -5222,12 +5257,6 @@ void MainWindow::onFilePeerBlocked(unsigned int peerSession, const QString &peer
 						 tr("Blocked a file transfer from %1: their file-transfer identity has CHANGED. Contact them "
 							"through a channel you trust and re-verify before accepting files again.")
 							 .arg(peerName.toHtmlEscaped()));
-}
-
-void MainWindow::onFilePasswordRequired(const QByteArray &transferId, const QString &fileName) {
-	// The WaitingPassword card update opens the inline password bar.
-	Q_UNUSED(transferId);
-	Q_UNUSED(fileName);
 }
 
 void MainWindow::requestFilePassword(const PQFT::FTTransferInfo &info, bool focus) {
@@ -5273,10 +5302,6 @@ void MainWindow::onFileTransferAvailabilityChanged(bool available) {
 	if (available && Global::get().uiSession != 0) {
 		bootstrapFileTransferIdentity();
 	}
-}
-
-void MainWindow::startFileSend(const QString &path) {
-	startFileSends(QStringList{ path });
 }
 
 void MainWindow::startFileSends(const QStringList &paths) {

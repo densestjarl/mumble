@@ -47,6 +47,7 @@ extern "C" {
 /// Requires the build option -Dscreen-sharing=ON (links libavcodec/libswscale).
 class ScreenCapture : public QObject {
 private:
+	friend class TestScreenCapture;
 	Q_OBJECT
 	Q_DISABLE_COPY(ScreenCapture)
 
@@ -64,7 +65,7 @@ public:
 	/// Sets the capture source for the non-native picker path. Call before startCapture().
 	void setSource(const CaptureSource &source);
 
-#	if defined(Q_OS_MAC) || defined(HAS_WAYLAND_PORTAL)
+#	if defined(Q_OS_MACOS) || defined(HAS_WAYLAND_PORTAL)
 	/// Shows the platform-native picker and starts capturing asynchronously.
 	/// On macOS 14+: uses SCContentSharingPicker / SCStream.
 	/// On Linux (Wayland): uses xdg-desktop-portal ScreenCast + PipeWire.
@@ -99,9 +100,10 @@ private slots:
 
 private:
 #ifdef USE_SCREEN_SHARING
-	bool initEncoder(int width, int height, const Mumble::VideoQuality::Profile &profile);
+	bool initEncoder(int width, int height, const mumble::VideoQuality::Profile &profile);
 	void destroyEncoder();
 	void scheduleCaptureAbort();
+	void submitAndDrainFrame();
 	void encodeImage(const QImage &srcImage); ///< Shared encode path used by both capture modes.
 	/// Encode a planar YUV 4:2:0 frame supplied by the V4L2 webcam capture thread.
 	void encodeYuvFrame(int width, int height, const uint8_t *const data[4], const int linesize[4]);

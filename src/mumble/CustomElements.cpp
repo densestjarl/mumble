@@ -35,6 +35,8 @@ namespace {
 constexpr int ORIGINAL_IMAGE_SIZE_PROPERTY = QTextFormat::UserProperty + 1;
 }
 
+using namespace mumble;
+
 LogTextBrowser::LogTextBrowser(QWidget *p) : QTextBrowser(p) {
 }
 
@@ -96,9 +98,9 @@ void LogTextBrowser::mousePressEvent(QMouseEvent *event) {
 }
 
 void LogTextBrowser::mouseMoveEvent(QMouseEvent *event) {
-	const QTextImageFormat format = imageFormatAt(event->pos());
-	bool overChatVideo             = false;
+	bool overChatVideo = false;
 #ifdef USE_CHAT_WEBM
+	const QTextImageFormat format = imageFormatAt(event->pos());
 	if (format.isValid()) {
 		if (const LogDocument *document = qobject_cast< LogDocument * >(this->document())) {
 			overChatVideo = document->isChatVideo(QUrl(format.name()));
@@ -360,7 +362,7 @@ void ChatbarTextEdit::applyPlaceholder() {
 	setWordWrapMode(QTextOption::NoWrap);
 	setHtml(qsDefaultText);
 
-	Mumble::QtUtils::elideText(*document(), static_cast< uint32_t >(size().width()));
+	QtUtils::elideText(*document(), static_cast< uint32_t >(size().width()));
 
 	bDefaultVisible = true;
 }

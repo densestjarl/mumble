@@ -23,7 +23,11 @@
 #include <cassert>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <memory>
+#include <vector>
+
+using namespace mumble;
 
 // Remember that we cannot use static member classes that are not pointers, as the constructor
 // for AudioOutputRegistrar() might be called before they are initialized, as the constructor
@@ -169,7 +173,7 @@ const float *AudioOutput::getSpeakerPos(unsigned int &speakers) {
 	return nullptr;
 }
 
-void AudioOutput::addFrameToBuffer(ClientUser *sender, const Mumble::Protocol::AudioData &audioData) {
+void AudioOutput::addFrameToBuffer(ClientUser *sender, const Protocol::AudioData &audioData) {
 	if (iChannels == 0) {
 		return;
 	}
@@ -486,7 +490,11 @@ bool AudioOutput::mix(void *outbuff, unsigned int frameCount) {
 		const float adjustFactor = std::pow(10.f, -18.f / 20);
 		const float mul          = Global::get().s.fVolume;
 		const unsigned int nchan = iChannels;
-		ServerHandlerPtr sh      = Global::get().sh;
+		static std::vector< float > fOutput;
+		if (nchan != 0 && frameCount > fOutput.max_size() / nchan)
+			return false;
+		const std::size_t sampleCount = static_cast< std::size_t >(frameCount) * nchan;
+		ServerHandlerPtr sh           = Global::get().sh;
 		VoiceRecorderPtr recorder;
 		if (sh) {
 			recorder = Global::get().sh->recorder;
@@ -512,15 +520,14 @@ bool AudioOutput::mix(void *outbuff, unsigned int frameCount) {
 
 		// If the audio backend uses a float-array we can sample and mix the audio sources directly into the output.
 		// Otherwise we'll have to use an intermediate buffer which we will convert to an array of shorts later
-		static std::vector< float > fOutput;
-		fOutput.resize(iChannels * frameCount);
+		fOutput.resize(sampleCount);
 		float *output = (eSampleFormat == SampleFloat) ? reinterpret_cast< float * >(outbuff) : fOutput.data();
-		memset(output, 0, sizeof(float) * frameCount * iChannels);
+		std::fill_n(output, sampleCount, 0.0f);
 
 		if (haveAudio) {
 			// There are audio sources available -> mix those sources together and feed them into the audio backend
 			static std::vector< float > speaker;
-			speaker.resize(iChannels * 3);
+			speaker.resize(static_cast< std::size_t >(nchan) * 3);
 			static std::vector< float > svol;
 			svol.resize(iChannels);
 
@@ -647,16 +654,16 @@ bool AudioOutput::mix(void *outbuff, unsigned int frameCount) {
 
 					volumeAdjustment *= user->getLocalVolumeAdjustments();
 
-					const bool receivingViaListener = speech->m_audioContext == Mumble::Protocol::AudioContext::LISTEN;
+					const bool receivingViaListener = speech->m_audioContext == Protocol::AudioContext::LISTEN;
 
-					if (sh && sh->m_version >= Mumble::Protocol::PROTOBUF_INTRODUCTION_VERSION) {
+					if (sh && sh->m_version >= Protocol::PROTOBUF_INTRODUCTION_VERSION) {
 						// The new protocol supports sending volume adjustments which is used to figure out the correct
 						// volume adjustment for listeners on the server. Thus, we only have to apply that here.
 						volumeAdjustment *= speech->m_suggestedVolumeAdjustment;
 					} else if (user->cChannel
 							   && Global::get().channelListenerManager->isListening(Global::get().uiSession,
 																					user->cChannel->iId)
-							   && (speech->m_audioContext == Mumble::Protocol::AudioContext::LISTEN)) {
+							   && (speech->m_audioContext == Protocol::AudioContext::LISTEN)) {
 						// We are receiving this audio packet only because we are listening to the channel
 						// the speaking user is in. Thus we receive the audio via our "listener proxy".
 						// Thus we'll apply the volume adjustment for our listener proxy as well
@@ -806,7 +813,7 @@ bool AudioOutput::mix(void *outbuff, unsigned int frameCount) {
 						   speaker[s*3+0], speaker[s*3+1], speaker[s*3+2], dot, len, channelVol);
 						*/
 						if ((old >= 0.00000001f) || (channelVol >= 0.00000001f)) {
-							for (unsigned int i = 0; i < frameCount; ++i) {
+							for (std::size_t i = 0; i < frameCount; ++i) {
 								unsigned int currentOffset = static_cast< unsigned int >(
 									static_cast< float >(oldOffset) + incOffset * static_cast< float >(i));
 								if (speech && speech->bStereo) {
@@ -832,12 +839,12 @@ bool AudioOutput::mix(void *outbuff, unsigned int frameCount) {
 							// Linear-panning stereo stream according to the projection of fSpeaker vector on left-right
 							// direction.
 							// frame: for a stereo stream, the [LR] pair inside ...[LR]LRLRLR.... is a frame
-							for (unsigned int i = 0; i < frameCount; ++i)
+							for (std::size_t i = 0; i < frameCount; ++i)
 								o[i * nchan] += (pfBuffer[2 * i] * fStereoPanningFactor[2 * s + 0]
 												 + pfBuffer[2 * i + 1] * fStereoPanningFactor[2 * s + 1])
 												* channelVol;
 						} else {
-							for (unsigned int i = 0; i < frameCount; ++i)
+							for (std::size_t i = 0; i < frameCount; ++i)
 								o[i * nchan] += pfBuffer[i] * channelVol;
 						}
 					}
@@ -861,11 +868,11 @@ bool AudioOutput::mix(void *outbuff, unsigned int frameCount) {
 		if (haveAudio) {
 			// Clip the output audio
 			if (eSampleFormat == SampleFloat)
-				for (unsigned int i = 0; i < frameCount * iChannels; i++)
+				for (std::size_t i = 0; i < sampleCount; i++)
 					output[i] = qBound(-1.0f, output[i], 1.0f);
 			else
 				// Also convert the intermediate float array into an array of shorts before writing it to the outbuff
-				for (unsigned int i = 0; i < frameCount * iChannels; i++)
+				for (std::size_t i = 0; i < sampleCount; i++)
 					reinterpret_cast< short * >(outbuff)[i] =
 						static_cast< short >(qBound(-32768.f, (output[i] * 32768.f), 32767.f));
 		}

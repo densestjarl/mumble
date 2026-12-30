@@ -16,8 +16,8 @@
 class TestScreenShareReceiver : public QObject {
 	Q_OBJECT
 
-	static Mumble::Protocol::VideoData packet(quint32 count = 3) {
-		Mumble::Protocol::VideoData data;
+	static mumble::Protocol::VideoData packet(quint32 count = 3) {
+		mumble::Protocol::VideoData data;
 		data.senderSession = 1;
 		data.frameNumber   = 1;
 		data.fragmentCount = count;
@@ -27,15 +27,15 @@ class TestScreenShareReceiver : public QObject {
 		// Isolate reassembly from codec work. Completed frames still take the
 		// production cleanup path, but no decoder accepts this codec.
 		data.codec   = static_cast< MumbleUDP::Video::Codec >(127);
-		data.payload = std::span< const Mumble::Protocol::byte >(m_payload);
+		data.payload = std::span< const mumble::Protocol::byte >(m_payload);
 		return data;
 	}
-	static constexpr std::array< Mumble::Protocol::byte, 1024 > m_payload{};
+	static constexpr std::array< mumble::Protocol::byte, 1024 > m_payload{};
 
 private slots:
 	void duplicateAndOutOfOrder() {
 		ScreenShareReceiver receiver;
-		Mumble::Protocol::VideoData data = packet();
+		mumble::Protocol::VideoData data = packet();
 		data.fragmentIndex               = 2;
 		receiver.handleVideoPacket(data);
 		receiver.handleVideoPacket(data);
@@ -50,7 +50,7 @@ private slots:
 
 	void malformedMetadata() {
 		ScreenShareReceiver receiver;
-		Mumble::Protocol::VideoData data = packet();
+		mumble::Protocol::VideoData data = packet();
 		receiver.handleVideoPacket(data);
 		data.width++;
 		receiver.handleVideoPacket(data);
@@ -71,8 +71,8 @@ private slots:
 
 	void encodedByteLimit() {
 		ScreenShareReceiver receiver;
-		Mumble::Protocol::VideoData data = packet(2);
-		const std::vector< Mumble::Protocol::byte > payload(4 * 1024 * 1024, 1);
+		mumble::Protocol::VideoData data = packet(2);
+		const std::vector< mumble::Protocol::byte > payload(4 * 1024 * 1024, 1);
 		data.payload = payload;
 		receiver.handleVideoPacket(data);
 		QCOMPARE(receiver.m_fragmentBuffer.at(1).at(1).receivedBytes, payload.size());
@@ -87,7 +87,7 @@ private slots:
 
 	void boundedWindowAndReset() {
 		ScreenShareReceiver receiver;
-		Mumble::Protocol::VideoData data = packet();
+		mumble::Protocol::VideoData data = packet();
 		for (quint64 number = 1; number <= 40; ++number) {
 			data.frameNumber = number;
 			receiver.handleVideoPacket(data);
@@ -116,10 +116,10 @@ private slots:
 			"cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0wIHdlaWdodHA9MSBrZXlpbnQ9MjUwIGtleWludF9taW49"
 			"MTUgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjPWNyZiBtYnRyZWU9MCBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAg"
 			"cXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAAWWIhAS/5P8F4PqBgWCN/2/KLIi9IyPB");
-		const auto *encodedBytes = reinterpret_cast< const Mumble::Protocol::byte * >(encoded.constData());
+		const auto *encodedBytes = reinterpret_cast< const mumble::Protocol::byte * >(encoded.constData());
 		ScreenShareReceiver receiver;
 		QSignalSpy decoded(&receiver, &ScreenShareReceiver::frameDecoded);
-		Mumble::Protocol::VideoData data = packet();
+		mumble::Protocol::VideoData data = packet();
 		data.codec                       = MumbleUDP::Video::H264;
 		data.width = data.height         = 16;
 		data.isKeyFrame                  = true;
@@ -129,7 +129,7 @@ private slots:
 			data.fragmentIndex     = remaining - 1;
 			const qsizetype offset = data.fragmentIndex * fragmentSize;
 			const auto size        = static_cast< std::size_t >(qMin(fragmentSize, encoded.size() - offset));
-			data.payload           = std::span< const Mumble::Protocol::byte >(encodedBytes + offset, size);
+			data.payload           = std::span< const mumble::Protocol::byte >(encodedBytes + offset, size);
 			receiver.handleVideoPacket(data);
 			if (remaining > 1) {
 				receiver.handleVideoPacket(data);
@@ -171,7 +171,7 @@ private slots:
 			std::shuffle(indices.begin(), indices.end(), random);
 		}
 		ScreenShareReceiver receiver;
-		Mumble::Protocol::VideoData data = packet(count);
+		mumble::Protocol::VideoData data = packet(count);
 		QBENCHMARK {
 			for (quint32 index : indices) {
 				data.fragmentIndex = index;

@@ -56,7 +56,7 @@ class VoiceRecorderDialog;
 class PositionalAudioViewer;
 class PTTButtonWidget;
 
-namespace Mumble::Video {
+namespace mumble::Video {
 class PacketPacer;
 }
 
@@ -190,12 +190,21 @@ public:
 	/// Whether the connected server advertised video relay support (ServerConfig::video_relay_version).
 	bool m_videoRelaySupported = false;
 	void updateScreenShareAvailability();
-	std::unique_ptr< Mumble::Video::PacketPacer > m_videoPacketPacer;
+	std::unique_ptr< mumble::Video::PacketPacer > m_videoPacketPacer;
 	int m_videoPacerConnectionId = 0;
 
 	MumbleProto::Reject_RejectType rtLast;
 	bool bRetryServer;
 	QString qsDesiredChannel;
+
+	/// A server opened through a mumble:// link that is saved as a favorite once the connection succeeds.
+	struct LinkedServer {
+		QString name;
+		QString host;
+		unsigned short port;
+	};
+	std::optional< LinkedServer > m_linkedServer;
+	void saveLinkedServerAsFavorite();
 
 	bool forceQuit;
 	/// Restart the client after shutdown
@@ -380,7 +389,6 @@ public slots:
 #ifdef USE_FILE_SHARING
 	void on_qtbSendFile_clicked();
 
-	void startFileSend(const QString &path);
 	void startFileSends(const QStringList &paths);
 	/// Explains why sending is unavailable and returns false; returns true when sending is possible.
 	bool ensureFileSendAvailable();
@@ -424,7 +432,6 @@ public slots:
 	void onFileFirstContact(unsigned int peerSession, const QByteArray &peerFingerprint,
 							const QString &safetyNumber);
 	void onFilePeerBlocked(unsigned int peerSession, const QString &peerName);
-	void onFilePasswordRequired(const QByteArray &transferId, const QString &fileName);
 	void onFileTransferAvailabilityChanged(bool available);
 #endif
 	void on_gsToggleTalkingUI_triggered(bool, QVariant);

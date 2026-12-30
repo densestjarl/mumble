@@ -36,7 +36,7 @@ private slots:
 		}
 		for (bool keyFrame : { false, true }) {
 			const std::vector< std::vector< unsigned char > > packets =
-				Mumble::Video::packetizeFrame(42, data, 99, 1920, 1080, keyFrame);
+				mumble::Video::packetizeFrame(42, data, 99, 1920, 1080, keyFrame);
 			QCOMPARE(packets.size(), static_cast< std::size_t >((size + 899) / 900));
 			for (std::size_t i = 0; i < packets.size(); ++i) {
 				// Fresh messages describe the original wire contract. In particular,
@@ -62,9 +62,9 @@ private slots:
 	}
 
 	void rejectsInvalidFrames() const {
-		QVERIFY(Mumble::Video::packetizeFrame(1, {}, 2, 1280, 720, false).empty());
-		QVERIFY(Mumble::Video::packetizeFrame(1, QByteArray("frame"), 2, 0, 720, false).empty());
-		QVERIFY(Mumble::Video::packetizeFrame(1, QByteArray("frame"), 2, 1280, 0, false).empty());
+		QVERIFY(mumble::Video::packetizeFrame(1, {}, 2, 1280, 720, false).empty());
+		QVERIFY(mumble::Video::packetizeFrame(1, QByteArray("frame"), 2, 0, 720, false).empty());
+		QVERIFY(mumble::Video::packetizeFrame(1, QByteArray("frame"), 2, 1280, 0, false).empty());
 	}
 
 	void preservesFrameMetadataAcrossFragments() const {
@@ -73,14 +73,14 @@ private slots:
 			encodedData[i] = static_cast< char >(i % 127);
 
 		const std::vector< std::vector< unsigned char > > packets =
-			Mumble::Video::packetizeFrame(42, encodedData, 99, 1920, 1080, true);
+			mumble::Video::packetizeFrame(42, encodedData, 99, 1920, 1080, true);
 		QCOMPARE(packets.size(), std::size_t(3));
 
 		QByteArray reconstructed;
 		for (std::size_t i = 0; i < packets.size(); ++i) {
 			const std::vector< unsigned char > &packet = packets[i];
 			QVERIFY(!packet.empty());
-			QCOMPARE(packet[0], static_cast< unsigned char >(Mumble::Protocol::UDPMessageType::Video));
+			QCOMPARE(packet[0], static_cast< unsigned char >(mumble::Protocol::UDPMessageType::Video));
 
 			MumbleUDP::Video videoMsg;
 			QVERIFY(videoMsg.ParseFromArray(packet.data() + 1, static_cast< int >(packet.size() - 1)));

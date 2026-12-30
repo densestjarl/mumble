@@ -19,7 +19,6 @@
 #include <QHash>
 #include <QObject>
 #include <QPair>
-#include <QSet>
 #include <QTemporaryDir>
 #include <QTimer>
 
@@ -58,7 +57,6 @@ struct FTTransferInfo {
 	QByteArray peerFingerprint;
 	bool incoming			  = false;
 	QString fileName;
-	QString mimeType;
 	quint64 fileSize		  = 0;
 	quint64 bytesDone		  = 0;
 	bool passwordMode		  = false;
@@ -87,7 +85,6 @@ public:
 		QByteArray pinnedFingerprint;
 		bool available = true;
 	};
-	void setPeerLookup(std::function< PeerSnapshot(unsigned int) > lookup) { m_peerLookup = std::move(lookup); }
 	struct Config {
 		bool authorizeSendPeers   = false;
 		quint64 aggregateSendRate = 0;
@@ -142,6 +139,10 @@ public:
 	/// Otherwise creation is exclusive; failed writes leave the receive retryable.
 	void saveTransferAs(const QByteArray &transferId, const QString &targetPath, bool replaceConfirmed = false);
 	void providePassword(const QByteArray &transferId, QByteArray password);
+	/// An explicit request to share M2 for comparison. Does not authorize the transfer.
+	void beginFirstContactComparison(unsigned int peerSession, quint64 requestToken);
+	/// For a read-only comparison while a new peer is waiting to send the manifest.
+	QByteArray comparisonFingerprint(unsigned int peerSession, const QString &name) const;
 	/// Resume a first-contact handshake the user verified (verified=true) or
 	/// drop it (verified=false).
 	void resolveFirstContact(unsigned int peerSession, bool verified, quint64 requestToken);
@@ -193,6 +194,7 @@ private:
 		QByteArray password;   // zeroized once the wrap is done
 		QList< SendPeer > peers;
 		QByteArray fileKey;
+		QByteArray chunkNoncePrefix;
 		::QFile *file = nullptr;           // kept open until the send finishes
 		QByteArray merkleRoot;
 		quint64 fileSize		= 0;
@@ -222,18 +224,20 @@ private:
 		FTManifest manifest;
 		bool haveManifest		= false;
 		QString fileName;
-		QString mimeType;
 		quint64 fileSize		= 0;
 		quint64 bytesDone		= 0;
 		quint64 lastProgressBytes = 0;
 		bool passwordMode		= false;
 		QByteArray fileKey;   // recovered (possibly after password)
+		QByteArray chunkNoncePrefix;
+		QByteArray transferDigest;
 		bool waitingPassword   = false;
 		int passwordAttempts   = 0;
 		// Own a random, private receive directory; destruction removes unsaved data.
 		std::unique_ptr< QTemporaryDir > tempDirectory;
 		QString tempDir;
 		QString tempFile;
+		std::unique_ptr< ::QFile > tempHandle; // kept open while receiving chunks, closed before Ready
 		/// Ciphertext spool while the password is pending: the sender keeps
 		/// streaming (no readiness acknowledgement exists), so every chunk
 		/// must survive on disk until the key can be unwrapped.
@@ -260,6 +264,9 @@ private:
 		unsigned int peerSession = 0;
 		QByteArray peerFingerprint;
 		QByteArray m1Frame;
+		// Outside m_receiveJobs until approved. Hold at most one M3, never file data.
+		std::shared_ptr< ReceiveJob > comparing;
+		QByteArray heldM3;
 		QString peerName;
 		quint64 requestToken = 0;
 		QTimer *timeout = nullptr;   // parented to the engine
@@ -270,6 +277,11 @@ private:
 	/// Handles an already-authenticated control record (routed by
 	/// onControlMessage, which probed the sessions non-destructively).
 	void processControlForReceive(std::shared_ptr< ReceiveJob > jobPtr, quint8 type, const QByteArray &body);
+	std::shared_ptr< ReceiveJob > prepareResponder(unsigned int actorSession, const QByteArray &m1Frame,
+												   const QByteArray &peerFingerprint, const QString &peerName,
+												   QByteArray &m2);
+	bool activateResponder(const std::shared_ptr< ReceiveJob > &job);
+	void finishResponder(const std::shared_ptr< ReceiveJob > &job, const QByteArray &m3);
 	void startResponder(unsigned int actorSession, const QByteArray &m1Frame, const QByteArray &peerFingerprint,
 						const QString &peerName = QString());
 	void handleIncomingM1(unsigned int actorSession, const QByteArray &payload,
@@ -280,7 +292,7 @@ private:
 	void refillSendCredit();
 	void sendNextChunk(SendJob &job);
 	void completeSendUpload(SendJob &job);
-	void finishSend(SendJob &job, bool success, const QString &error);
+	void finishSend(SendJob &job, FTTransferInfo::State state, const QString &error = QString());
 	void updateSendState(SendJob &job, FTTransferInfo::State state, const QString &error = QString());
 	void updateReceiveState(ReceiveJob &job, FTTransferInfo::State state, const QString &error = QString());
 	/// Takes the owning pointer: failure paths remove the job from the map,
@@ -311,7 +323,6 @@ private:
 	TargetedChunk m_targetedChunk;
 	bool m_requireRelayAcknowledgement = false;
 	PinLookup m_pinLookup;
-	std::function< PeerSnapshot(unsigned int) > m_peerLookup;
 	quint64 m_nextHandshakeToken = 0;
 	std::function< QString(unsigned int) > m_peerNameLookup;
 	std::unique_ptr< QTimer > m_sendPaceTimer;

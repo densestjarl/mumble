@@ -6,9 +6,6 @@
 #include "Log.h"
 
 #include "Accessibility.h"
-#ifdef USE_FILE_SHARING
-#	include "PQFileTransfer/engine/FTCardRender.h"
-#endif
 #include "AudioOutput.h"
 #include "AudioOutputSample.h"
 #include "AudioOutputToken.h"
@@ -39,6 +36,7 @@
 #include <QtCore/QBuffer>
 #include <QtCore/QMutexLocker>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QStringView>
 #include <QtCore/QTimer>
 #include <QtGui/QImageReader>
 #include <QtGui/QImageWriter>
@@ -48,6 +46,8 @@
 #include <QtGui/QTextDocumentFragment>
 #include <QtGui/QTextFragment>
 #include <QtNetwork/QNetworkReply>
+
+using namespace mumble;
 
 const QString LogConfig::name = QLatin1String("LogConfig");
 
@@ -399,18 +399,17 @@ void LogConfig::browseForAudioFile() {
 
 void LogConfig::on_qsNotificationVolume_valueChanged(int value) {
 	qsbNotificationVolume->setValue(value);
-	Mumble::Accessibility::setSliderSemanticValue(qsNotificationVolume,
-												  QString("%1 %2").arg(value).arg(tr("decibels")));
+	Accessibility::setSliderSemanticValue(qsNotificationVolume, QString("%1 %2").arg(value).arg(tr("decibels")));
 }
 
 void LogConfig::on_qsCueVolume_valueChanged(int value) {
 	qsbCueVolume->setValue(value);
-	Mumble::Accessibility::setSliderSemanticValue(qsCueVolume, QString("%1 %2").arg(value).arg(tr("decibels")));
+	Accessibility::setSliderSemanticValue(qsCueVolume, QString("%1 %2").arg(value).arg(tr("decibels")));
 }
 
 void LogConfig::on_qsTTSVolume_valueChanged(int value) {
 	qsbTTSVolume->setValue(value);
-	Mumble::Accessibility::setSliderSemanticValue(qsTTSVolume, Mumble::Accessibility::SliderMode::READ_PERCENT, "%");
+	Accessibility::setSliderSemanticValue(qsTTSVolume, Accessibility::SliderMode::READ_PERCENT, "%");
 }
 
 void LogConfig::on_qsbNotificationVolume_valueChanged(int value) {
@@ -605,20 +604,24 @@ void Log::clearIgnore() {
 
 /// Embeds the given payload as a base64-encoded data-URL in an HTML image tag
 static QString embedDataUrl(const QString &mimeType, const QByteArray &payload) {
-	QByteArray rawbase = payload.toBase64();
-	QByteArray encoded;
-	int i     = 0;
-	int begin = 0, end = 0;
-	do {
-		begin = i * 72;
-		end   = begin + 72;
-
-		encoded.append(QUrl::toPercentEncoding(QLatin1String(rawbase.mid(begin, 72))));
-		if (end < rawbase.length())
-			encoded.append('\n');
-
-		++i;
-	} while (end < rawbase.length());
+	QByteArray wrapped;
+	{
+		const QByteArray base64    = payload.toBase64();
+		const qsizetype lineBreaks = base64.isEmpty() ? 0 : (base64.size() - 1) / 72;
+		wrapped.resize(base64.size() + lineBreaks);
+		char *next = wrapped.data();
+		for (qsizetype offset = 0; offset < base64.size(); offset += 72) {
+			const qsizetype length = qMin(qsizetype(72), base64.size() - offset);
+			std::memcpy(next, base64.constData() + offset, static_cast< size_t >(length));
+			next += length;
+			if (offset + length < base64.size()) {
+				*next++ = '\n';
+			}
+		}
+	} // Release the unwrapped buffer before allocating the escaped representation.
+	// Base64 is ASCII. Escape it in one batch, retaining the historical line breaks
+	// without allocating substrings and UTF-16 temporaries for every 72 characters.
+	const QByteArray encoded = wrapped.toPercentEncoding("\n");
 
 	return QString::fromLatin1("<img src=\"data:%1;base64,%2\" />").arg(mimeType).arg(QLatin1String(encoded));
 }
@@ -794,7 +797,7 @@ QByteArray Log::imageDataFromDataUrl(const QUrl &url, QByteArray &imageFormat) {
 QString Log::validHtml(const QString &html, QTextCursor *tc) {
 	LogDocument qtd;
 
-	QRectF qr = Mumble::Screen::screenFromWidget(*Global::get().mw)->availableGeometry();
+	QRectF qr = Screen::screenFromWidget(*Global::get().mw)->availableGeometry();
 	qtd.setTextWidth(qr.width() / 2);
 	qtd.setDefaultStyleSheet(qApp->styleSheet());
 
@@ -1279,13 +1282,11 @@ ChatVideoPlayer *LogDocument::createChatVideo(const QUrl &url, const QByteArray 
 
 	QObject::connect(player, &ChatVideoPlayer::frameReady, this, &LogDocument::onChatVideoFrame);
 	QObject::connect(player, &ChatVideoPlayer::stateChanged, this, &LogDocument::onChatVideoStateChanged);
-	QObject::connect(player, &ChatVideoPlayer::playbackUnsupported, this, [this](const QUrl &url) {
+	QObject::connect(player, &ChatVideoPlayer::playbackUnsupported, this, [this]() {
 		// loadResource() may run deep inside the document's layout, so the log
 		// entry (which modifies this very document) has to be deferred.
-		QTimer::singleShot(0, this, [url]() {
-			Log::logOrDefer(Log::Information, tr("A video in the chat log could not be played."));
-			Q_UNUSED(url);
-		});
+		QTimer::singleShot(
+			0, this, []() { Log::logOrDefer(Log::Information, tr("A video in the chat log could not be played.")); });
 	});
 
 	return player;
@@ -1388,11 +1389,56 @@ void LogDocument::toggleChatVideo(const QUrl &url) {
 }
 #endif // USE_CHAT_WEBM
 
-#ifdef USE_FILE_SHARING
-QString Log::fileCardToHtml(const QByteArray &transferId) {
-	return PQFT::fileCardToHtml(transferId);
+namespace {
+QByteArray dataUrlSubtype(const QUrl &url) {
+	if (url.scheme() != QLatin1String("data") || !url.host().isEmpty()) {
+		return QByteArray();
+	}
+
+	QByteArray header;
+	bool foundComma = false;
+	if (url.authority().isEmpty()) {
+		// Fast path: QUrl::PrettyDecoded avoids re-encoding the full path string
+		// when the ',' delimiter sits in the path component (all normal data URLs).
+		const QString path    = url.path(QUrl::PrettyDecoded);
+		const qsizetype comma = path.indexOf(QLatin1Char(','));
+		if (comma != -1) {
+			header     = QByteArray::fromPercentEncoding(QStringView(path).left(comma).toLatin1());
+			foundComma = true;
+		}
+	}
+
+	if (!foundComma) {
+		// Fallback for unusual URLs (e.g., percent-encoded '%2C' delimiter or
+		// '?'/'#' before ','). Matches Log::imageDataFromDataUrl().
+		const QByteArray full =
+			QByteArray::fromPercentEncoding(url.toString(QUrl::FullyEncoded | QUrl::RemoveScheme).toLatin1());
+		const qsizetype comma = full.indexOf(',');
+		if (comma == -1) {
+			return QByteArray();
+		}
+		header = full.left(comma);
+	}
+
+	// Honor the first comma if a percent-encoded '%2C' preceded the literal one.
+	const qsizetype decodedComma = header.indexOf(',');
+	if (decodedComma != -1) {
+		header.truncate(decodedComma);
+	}
+
+	header = header.trimmed();
+	if (header.endsWith(";base64")) {
+		header.chop(7);
+	}
+
+	const qsizetype slash = header.indexOf('/');
+	if (slash == -1) {
+		return QByteArray();
+	}
+
+	return header.mid(slash + 1).toLower();
 }
-#endif
+} // namespace
 
 QVariant LogDocument::loadResource(int type, const QUrl &url) {
 	// Ignore requests for all external resources
@@ -1404,19 +1450,6 @@ QVariant LogDocument::loadResource(int type, const QUrl &url) {
 
 	// Only accept data URLs, not external resources
 	if (url.isValid() && url.scheme() == QLatin1String("data")) {
-#ifdef USE_FILE_SHARING
-		{
-			QByteArray format;
-			const QByteArray payload = Log::imageDataFromDataUrl(url, format);
-			if (!payload.isEmpty() && format == QByteArray("mumble-file") && m_fileCardLookup) {
-				QImage card;
-				if (m_fileCardLookup(payload, card) && !card.isNull()) {
-					addResource(type, url, card);
-					return card;
-				}
-			}
-		}
-#endif
 		if (m_animateImages) {
 			if (QMovie *movie = m_qmAnimatedImages.value(url)) {
 				// The image is already being animated. The document's resource cache may have been
@@ -1436,20 +1469,64 @@ QVariant LogDocument::loadResource(int type, const QUrl &url) {
 				return image;
 			}
 #endif
+		}
 
-			QByteArray imageFormat;
-			const QByteArray imageData = Log::imageDataFromDataUrl(url, imageFormat);
-			if (!imageData.isEmpty() && imageFormat == QByteArray("gif")) {
-				QMovie *movie = createAnimation(url, imageData);
-				if (movie) {
-					const QImage frame = movie->currentImage();
-					addResource(type, url, frame);
-					return frame;
-				}
+		// Inspect only the data-URL MIME subtype first so static images (PNG/JPEG, etc.)
+		// and formats inactive in this document skip full payload decoding and go straight
+		// to Qt's own loader.
+		bool mayHandle = m_animateImages;
+#ifdef USE_FILE_SHARING
+		mayHandle = mayHandle || static_cast< bool >(m_fileCardLookup);
+#endif
+#ifdef USE_CHAT_WEBM
+		mayHandle = true;
+#endif
+		if (!mayHandle) {
+			return QTextDocument::loadResource(type, url);
+		}
+
+		const QByteArray subtype = dataUrlSubtype(url);
+		bool needsDecode         = false;
+#ifdef USE_FILE_SHARING
+		const bool isFileCard = (subtype == QByteArray("mumble-file") && m_fileCardLookup);
+		needsDecode           = needsDecode || isFileCard;
+#endif
+		const bool isAnimatedGif = (m_animateImages && subtype == QByteArray("gif"));
+		needsDecode              = needsDecode || isAnimatedGif;
+#ifdef USE_CHAT_WEBM
+		const bool isWebm = (subtype == QByteArray("webm"));
+		needsDecode       = needsDecode || isWebm;
+#endif
+		if (!needsDecode) {
+			return QTextDocument::loadResource(type, url);
+		}
+
+		// Decode the URL once for file cards and media dispatch. Existing players
+		// above already own their payload and only need to restore the cached image.
+		QByteArray imageFormat;
+		QByteArray imageData = Log::imageDataFromDataUrl(url, imageFormat);
+#ifdef USE_FILE_SHARING
+		if (isFileCard && !imageData.isEmpty() && imageFormat == QByteArray("mumble-file")) {
+			QImage card;
+			if (m_fileCardLookup(imageData, card) && !card.isNull()) {
+				addResource(type, url, card);
+				return card;
 			}
+		}
+#endif
+
+		if (isAnimatedGif && !imageData.isEmpty() && imageFormat == QByteArray("gif")) {
+			QMovie *movie = createAnimation(url, imageData);
+			if (movie) {
+				const QImage frame = movie->currentImage();
+				addResource(type, url, frame);
+				return frame;
+			}
+		}
 
 #ifdef USE_CHAT_WEBM
-			if (!imageData.isEmpty() && imageFormat == QByteArray("webm")) {
+		if (isWebm && !imageData.isEmpty() && imageFormat == QByteArray("webm")) {
+			if (m_animateImages) {
 				QImage poster;
 				if (!ChatVideoDecoder::isSupported()) {
 					logWebmUnsupported();
@@ -1463,35 +1540,27 @@ QVariant LogDocument::loadResource(int type, const QUrl &url) {
 						return image;
 					}
 				}
-
-				// Undecodable data (or a build without decoders): show the same
-				// placeholder that non-data URLs get.
-				QImage placeholder(1, 1, QImage::Format_Mono);
-				addResource(type, url, placeholder);
-				return placeholder;
-			}
-#endif
-		} else {
-#ifdef USE_CHAT_WEBM
-			// Documents that do not animate (i.e. the ones validHtml parses into for
-			// validation) get a static poster at most - they never spawn players.
-			QByteArray imageFormat;
-			const QByteArray imageData = Log::imageDataFromDataUrl(url, imageFormat);
-			if (!imageData.isEmpty() && imageFormat == QByteArray("webm")) {
-				if (ChatVideoDecoder::isSupported()) {
-					const QImage poster = ChatVideoDecoder::decodePoster(imageData);
-					if (!poster.isNull()) {
-						addResource(type, url, poster);
-						return poster;
-					}
+			} else if (ChatVideoDecoder::isSupported()) {
+				// Documents that do not animate (i.e. the ones validHtml parses into for
+				// validation) get a static poster at most - they never spawn players.
+				const QImage poster = ChatVideoDecoder::decodePoster(imageData);
+				if (!poster.isNull()) {
+					addResource(type, url, poster);
+					return poster;
 				}
-
-				QImage placeholder(1, 1, QImage::Format_Mono);
-				addResource(type, url, placeholder);
-				return placeholder;
 			}
-#endif
+
+			// Undecodable data (or a build without decoders): show the same
+			// placeholder that non-data URLs get.
+			QImage placeholder(1, 1, QImage::Format_Mono);
+			addResource(type, url, placeholder);
+			return placeholder;
 		}
+#endif
+
+		// Qt decodes static image URLs itself (e.g. a single-frame GIF); release our
+		// dispatch buffer first.
+		imageData.clear();
 
 		return QTextDocument::loadResource(type, url);
 	}

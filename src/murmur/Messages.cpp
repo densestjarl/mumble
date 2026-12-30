@@ -96,6 +96,8 @@
 		sendMessage(uSource, mppd);                                               \
 	}
 
+using namespace mumble;
+
 /// A helper class for managing temporary access tokens.
 /// It will add the tokens in the comstructor and remove them again in the destructor effectively
 /// turning the tokens into a scope-based property.
@@ -354,6 +356,8 @@ void Server::msgAuthenticate(ServerUser *uSource, MumbleProto::Authenticate &msg
 
 	{
 		QWriteLocker wl(&qrwlVoiceThread);
+		// Install the login preference before publishing the new user.
+		uSource->bReceiveVideo = msg.receive_video();
 		qhUsers.insert(uSource->uiSession, uSource);
 		qhHostUsers[uSource->haAddress].insert(uSource);
 		m_pendingConnections.erase(uSource);
@@ -637,7 +641,7 @@ void Server::msgAuthenticate(ServerUser *uSource, MumbleProto::Authenticate &msg
 	mpsc.set_recording_allowed(allowRecording);
 	mpsc.set_max_file_transfer_size(iMaxFileSize);
 	mpsc.set_file_transfer_relay_version(1);
-	mpsc.set_video_relay_version(1);
+	mpsc.set_video_relay_version(2);
 	mpsc.set_file_transfer_rate(static_cast< uint64_t >(iMaxFileBandwidth > 0 ? qMax(1, iMaxFileBandwidth / 8) : 0));
 	mpsc.set_file_transfer_aggregate_rate(
 		static_cast< uint64_t >(iMaxFileBandwidthAggregate > 0 ? qMax(1, iMaxFileBandwidthAggregate / 8) : 0));
@@ -832,16 +836,28 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 		return;
 	}
 
-	if (uSource == pDstServerUser) {
-		RATELIMIT(uSource);
+	if (uSource == pDstServerUser && uSource->leakyBucket.ratelimit(1)) {
+		// A receiver must be able to stop an expensive stream immediately,
+		// even after a burst of state changes. Drop every other field.
+		if (msg.has_receive_video() && !msg.receive_video() && uSource->bReceiveVideo) {
+			QWriteLocker wl(&qrwlVoiceThread);
+			uSource->bReceiveVideo         = false;
+			uSource->m_selectedVideoStream = {};
+		}
+		return;
 	}
 
 	// Prevent self-targeting state changes from being applied to others
 	if ((pDstServerUser != uSource)
 		&& (msg.has_self_deaf() || msg.has_self_mute() || msg.has_plugin_context() || msg.has_plugin_identity()
 			|| msg.has_recording() || msg.has_screen_sharing() || msg.has_file_transfer_capable()
-			|| msg.has_file_transfer_delivery_receipts() || msg.listening_channel_add_size() > 0
-			|| msg.listening_channel_remove_size() > 0 || msg.listening_volume_adjustment_size() > 0)) {
+			|| msg.has_file_transfer_delivery_receipts() || msg.has_receive_video() || msg.has_video_source_session()
+			|| msg.listening_channel_add_size() > 0 || msg.listening_channel_remove_size() > 0
+			|| msg.listening_volume_adjustment_size() > 0)) {
+		return;
+	}
+
+	if (msg.has_video_source_session() && !msg.has_receive_video()) {
 		return;
 	}
 
@@ -1020,7 +1036,7 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 		bBroadcast = true;
 	}
 
-	// Writing to bSelfMute, bSelfDeaf and ssContext
+	// Writing to voice flags, video preferences and ssContext
 	// requires holding a write lock on qrwlVoiceThread.
 	{
 		QWriteLocker wl(&qrwlVoiceThread);
@@ -1039,6 +1055,15 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 				pDstServerUser->bSelfDeaf = false;
 			}
 			bBroadcast = true;
+		}
+
+		// A combined move can publish the receiver to the UDP thread
+		// before destination validation. Do not carry receive-all into
+		// the new channel while a narrower preference is pending.
+		if (msg.has_channel_id() && msg.has_receive_video()
+			&& (!msg.receive_video() || msg.has_video_source_session())) {
+			uSource->bReceiveVideo         = false;
+			uSource->m_selectedVideoStream = {};
 		}
 
 		if (msg.has_plugin_context()) {
@@ -1144,10 +1169,12 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 	if (msg.has_screen_sharing() && (pDstServerUser->bScreenSharing != msg.screen_sharing())) {
 		assert(uSource == pDstServerUser);
 
+		const QUuid stream = msg.screen_sharing() ? QUuid::createUuid() : QUuid();
 		{
-			// The UDP thread reads this flag while holding qrwlVoiceThread.
+			// The UDP thread reads the flag and stream together.
 			QWriteLocker wl(&qrwlVoiceThread);
 			pDstServerUser->bScreenSharing = msg.screen_sharing();
+			pDstServerUser->m_videoStream  = stream;
 		}
 
 		bBroadcast = true;
@@ -1159,6 +1186,26 @@ void Server::msgUserState(ServerUser *uSource, MumbleProto::UserState &msg) {
 		userEnterChannel(pDstServerUser, c, msg);
 		log(uSource, QString("Moved %1 to %2").arg(QString(*pDstServerUser), QString(*c)));
 		bBroadcast = true;
+	}
+
+	// Apply a mixed move and selection in the destination channel. Pin
+	// the actual share, since a session number can be reused.
+	if (msg.has_receive_video()) {
+		QWriteLocker wl(&qrwlVoiceThread);
+		uSource->bReceiveVideo         = msg.receive_video();
+		uSource->m_selectedVideoStream = {};
+		if (uSource->bReceiveVideo && msg.has_video_source_session()) {
+			const ServerUser *sender = qhUsers.value(msg.video_source_session());
+			if (sender && sender != uSource && sender->sState == ServerUser::Authenticated && sender->bScreenSharing
+				&& sender->cChannel == uSource->cChannel && !sender->m_videoStream.isNull()) {
+				uSource->m_selectedVideoStream = sender->m_videoStream;
+			} else {
+				uSource->bReceiveVideo = false;
+			}
+		}
+		// Other fields in this update may still require a broadcast.
+		msg.clear_receive_video();
+		msg.clear_video_source_session();
 	}
 
 	// Handle channel listening
@@ -2312,7 +2359,7 @@ void Server::msgUserList(ServerUser *uSource, MumbleProto::UserList &msg) {
 		std::vector< UserInfo > users = getAllRegisteredUserProperties();
 		for (const UserInfo &info : users) {
 			// Skip the SuperUser
-			if (info.user_id > 0 && static_cast< unsigned int >(info.user_id) != Mumble::SUPERUSER_ID) {
+			if (info.user_id > 0 && static_cast< unsigned int >(info.user_id) != SUPERUSER_ID) {
 				::MumbleProto::UserList_User *user = msg.add_users();
 				user->set_user_id(static_cast< unsigned int >(info.user_id));
 				user->set_name(u8(info.name));
@@ -2626,12 +2673,12 @@ void Server::msgPluginDataTransmission(ServerUser *uSource, MumbleProto::PluginD
 		return;
 	}
 
-	if (msg.data().size() > Mumble::Plugins::PluginMessage::MAX_DATA_LENGTH) {
+	if (msg.data().size() > Plugins::PluginMessage::MAX_DATA_LENGTH) {
 		qWarning("Dropping plugin message sent from \"%s\" (%u) - data too large", qUtf8Printable(uSource->qsName),
 				 uSource->uiSession);
 		return;
 	}
-	if (msg.dataid().size() > Mumble::Plugins::PluginMessage::MAX_DATA_ID_LENGTH) {
+	if (msg.dataid().size() > Plugins::PluginMessage::MAX_DATA_ID_LENGTH) {
 		qWarning("Dropping plugin message sent from \"%s\" (%u) - data ID too long", qUtf8Printable(uSource->qsName),
 				 uSource->uiSession);
 		return;
@@ -2704,6 +2751,7 @@ void Server::msgFileTransferControl(ServerUser *uSource, MumbleProto::FileTransf
 	msg.set_actor(uSource->uiSession);
 
 	QSet< unsigned int > selected;
+	QByteArray cache;
 	for (int i = 0; i < msg.target_session_size(); ++i) {
 		const unsigned int session = msg.target_session(i);
 		if (selected.contains(session))
@@ -2718,7 +2766,7 @@ void Server::msgFileTransferControl(ServerUser *uSource, MumbleProto::FileTransf
 			continue;
 		}
 
-		sendMessage(receiver, msg);
+		receiver->sendMessage(msg, mumble::Protocol::TCPMessageType::FileTransferControl, cache);
 	}
 }
 
@@ -2817,8 +2865,9 @@ void Server::msgFileData(ServerUser *uSource, MumbleProto::FileData &msg) {
 	}
 	msg.set_actor(uSource->uiSession);
 	msg.clear_target_session();
+	QByteArray cache;
 	for (ServerUser *receiver : recipients)
-		sendMessage(receiver, msg);
+		receiver->sendMessage(msg, mumble::Protocol::TCPMessageType::FileData, cache);
 	MumbleProto::FileData accepted;
 	accepted.set_actor(uSource->uiSession);
 	accepted.set_transfer_id(msg.transfer_id());

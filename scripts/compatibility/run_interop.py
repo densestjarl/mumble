@@ -168,11 +168,12 @@ def main():
             # Even SuperUser must not set another client's self-only fields.
             # Combine each with a valid move to prove rejection is atomic, then
             # use a ping response as a barrier for ordered TCP processing.
-            protected = ("screen_sharing", "file_transfer_capable", "file_transfer_delivery_receipts")
+            protected = ("screen_sharing", "file_transfer_capable", "file_transfer_delivery_receipts",
+                         "receive_video", "video_source_session")
             for field in protected:
                 original = getattr(peer.users[user.session], field)
                 change = proto.UserState(session=user.session, channel_id=channel.channel_id)
-                setattr(change, field, not original)
+                setattr(change, field, peer.session if field == "video_source_session" else not original)
                 peer.send(9, change)
                 marker = time.monotonic_ns()
                 peer.send(3, proto.Ping(timestamp=marker))
@@ -182,7 +183,7 @@ def main():
             result["self_only_extension_state_rejected"] = True
         # Use Mumble's supported desktop RPC: Qt 6.4's accessible cell rectangles
         # can point at a different row after the model inserts users/channels.
-        desktop_rpc = dbus.Interface(dbus.SessionBus().get_object("net.sourceforge.mumble.mumble", "/"), "net.sourceforge.mumble.Mumble")
+        desktop_rpc = dbus.Interface(session_bus.get_object("net.sourceforge.mumble.mumble", "/"), "net.sourceforge.mumble.Mumble")
         desktop_rpc.openUrl(f"mumble://GuiInterop@127.0.0.1:{port}/Interop?version=1.5.0")
         wait(lambda: peer.users[user.session].channel_id == channel.channel_id)
         result["join_channel"] = True
