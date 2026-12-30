@@ -5,7 +5,11 @@
 
 find_package(Qt6 COMPONENTS Widgets REQUIRED)
 
-add_executable(TestVideoViewUi TestVideoViewUi.cpp)
+add_executable(TestVideoViewUi
+	TestVideoViewUi.cpp
+	../../mumble/SelfSharePreview.cpp
+	../../mumble/SelfSharePreview.h
+)
 set_target_properties(TestVideoViewUi PROPERTIES AUTOMOC ON)
 target_include_directories(TestVideoViewUi PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../mumble")
 target_link_libraries(TestVideoViewUi PRIVATE Qt6::Widgets Qt6::Test)
